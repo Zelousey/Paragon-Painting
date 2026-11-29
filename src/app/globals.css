@@ -1,0 +1,120 @@
+/* Paragon Painting: design tokens and base styles (draft).
+   Direction (docs/planning/04): light, warm, photography-led; square corners, hairlines,
+   one accent used only for primary actions. Motion scale borrowed from Zelos. */
+:root {
+  color-scheme: light;
+  --paper: #f6f3ec;
+  --paper-2: #efeae0;
+  --card: #fbf9f5;
+  --ink: #1b2220;
+  --ink-2: #39423f;
+  --muted: #646b66;
+  --line: #d8d1c3;
+  --line-soft: #e6e0d4;
+  --accent: #23463f;      /* placeholder brand colour: deep spruce, until the logo arrives */
+  --accent-hover: #1a3631;
+  --accent-ink: #f7f5ef;
+  --ochre: #b07a2a;       /* small markers only */
+  --danger: #9b2c1f;
+  --ok: #2f6b3a;
+
+  --serif: 'Fraunces', Georgia, 'Times New Roman', serif;
+  --sans: 'Source Sans 3', system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+  --radius: 2px;
+  --gutter: clamp(16px, 4vw, 40px);
+  --max: 1200px;
+
+  --dur-fast: 120ms;
+  --dur-base: 180ms;
+  --dur-slow: 260ms;
+  --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 1.0625rem;
+  line-height: 1.6;
+  overflow-x: hidden;
+}
+img, svg { max-width: 100%; display: block; }
+a { color: inherit; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+a:hover { color: var(--accent); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+h1, h2, h3 { font-family: var(--serif); font-weight: 500; line-height: 1.08; letter-spacing: -0.015em; margin: 0; }
+h1 { font-size: clamp(2.4rem, 6.2vw, 4.6rem); }
+h2 { font-size: clamp(1.8rem, 3.6vw, 2.8rem); }
+h3 { font-size: 1.35rem; letter-spacing: -0.005em; }
+p { margin: 0; }
+
+.wrap { width: 100%; max-width: var(--max); margin: 0 auto; padding: 0 var(--gutter); }
+.section { padding: clamp(56px, 9vw, 112px) 0; }
+.section + .section { border-top: 1px solid var(--line); }
+.eyebrow { font-size: 0.78rem; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
+.lede { font-size: 1.2rem; color: var(--ink-2); max-width: 60ch; }
+.muted { color: var(--muted); }
+.stack > * + * { margin-top: var(--gap, 16px); }
+
+/* Buttons */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+  min-height: 48px; padding: 0 22px; border: 1px solid var(--ink); border-radius: var(--radius);
+  font: 600 1rem/1 var(--sans); text-decoration: none; cursor: pointer;
+  background: transparent; color: var(--ink);
+  transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out), border-color var(--dur-fast);
+}
+.btn:hover { background: var(--ink); color: var(--paper); }
+.btn-primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.btn-primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); color: var(--accent-ink); }
+.btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.btn-row { display: flex; flex-wrap: wrap; gap: 12px; }
+
+/* Draft banner */
+.draft-bar { background: var(--ink); color: var(--paper); font-size: 0.85rem; text-align: center; padding: 6px var(--gutter); }
+
+/* Placeholder "photo" panels: replaced by real Paragon photography */
+.ph {
+  position: relative; overflow: hidden; background: var(--tone, #cfc7b6);
+  aspect-ratio: var(--ratio, 4 / 3); border-radius: var(--radius);
+}
+.ph::after {
+  content: attr(data-label); position: absolute; left: 12px; bottom: 10px;
+  font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase; color: rgba(255,255,255,0.88);
+  text-shadow: 0 1px 2px rgba(0,0,0,0.35);
+}
+.ph-stripes { background-image: repeating-linear-gradient(135deg, rgba(255,255,255,0.07) 0 2px, transparent 2px 14px); position: absolute; inset: 0; }
+
+/* Grids */
+.grid { display: grid; gap: clamp(16px, 2.4vw, 28px); }
+.grid-3 { grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); }
+.grid-2 { grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); }
+
+/* Forms */
+.field { display: grid; gap: 6px; }
+.field label, .field legend { font-weight: 600; font-size: 0.98rem; }
+.field .hint { font-size: 0.88rem; color: var(--muted); }
+input[type='text'], input[type='email'], input[type='tel'], input[type='number'], select, textarea {
+  width: 100%; min-height: 48px; padding: 10px 12px; font: inherit; color: var(--ink);
+  background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+}
+textarea { min-height: 110px; resize: vertical; }
+input:focus, select:focus, textarea:focus { border-color: var(--accent); outline: none; box-shadow: 0 0 0 3px rgba(35,70,63,0.15); }
+fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+
+/* Skeleton */
+.skeleton { background: linear-gradient(90deg, var(--paper-2), var(--line-soft), var(--paper-2)); background-size: 200% 100%; animation: shimmer 1.2s linear infinite; border-radius: var(--radius); }
+@keyframes shimmer { to { background-position: -200% 0; } }
+
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+.skip { position: absolute; left: -9999px; top: 8px; z-index: 100; background: var(--ink); color: var(--paper); padding: 8px 12px; }
+.skip:focus { left: 8px; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; scroll-behavior: auto !important; }
+}

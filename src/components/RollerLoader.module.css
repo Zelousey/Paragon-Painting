@@ -1,0 +1,20 @@
+.wrap { display: grid; justify-items: center; gap: 10px; padding: 24px 0; }
+.svg { width: 220px; height: 70px; overflow: visible; }
+.label { font-size: 0.95rem; color: var(--muted); }
+.stroke { transform-origin: 52px 0; transform: scaleX(0); animation: stroke 1.4s var(--ease-out) infinite; }
+.roller { animation: roll 1.4s var(--ease-out) infinite; }
+@keyframes roll {
+  0% { transform: translate(18px, 22px); }
+  20% { transform: translate(18px, 30px); }
+  35% { transform: translate(52px, 0); }
+  85% { transform: translate(196px, 0); }
+  100% { transform: translate(196px, 0); opacity: 0; }
+}
+@keyframes stroke {
+  0%, 35% { transform: scaleX(0); }
+  85%, 100% { transform: scaleX(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .roller { display: none; }
+  .stroke { animation: none; transform: scaleX(0.6); }
+}
