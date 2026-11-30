@@ -22,7 +22,7 @@ export default function StaffSignIn() {
     setError(''); setBusy(true);
     try {
       await signInWithEmailAndPassword(firebase().auth, email.trim(), password);
-      router.push('/admin'); // signed in without two-step: the dashboard will ask them to set it up
+      router.push('/admin');
     } catch (err) {
       if ((err as { code?: string }).code === 'auth/multi-factor-auth-required') {
         setResolver(getMultiFactorResolver(firebase().auth, err as MultiFactorError));

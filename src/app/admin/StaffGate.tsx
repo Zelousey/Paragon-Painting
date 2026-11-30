@@ -15,14 +15,12 @@ export type StaffUser = { uid: string; email: string; role: string };
 /** Owner and admin can change the website; estimators can view. */
 export const canEdit = (role: string) => role === 'owner' || role === 'admin';
 
-/** Shows the page only to staff signed in with two-step; otherwise explains the next step. */
+/** Shows the page only to signed-in staff; otherwise explains the next step. */
 export function StaffGate({ children }: { children: (s: StaffUser) => React.ReactNode }) {
   const staff = useStaff();
   if (!firebaseConfigured) return <Gate title="Dashboard">The dashboard needs Firebase settings.</Gate>;
   if (staff.status === 'loading') return <RollerLoader label="Checking your sign-in" />;
   if (staff.status === 'signed-out') return <Gate title="Staff dashboard"><Link className="btn btn-primary" href="/staff/sign-in">Sign in</Link></Gate>;
-  if (!staff.enrolled) return <Gate title="One more step">Customer information is only shown to staff who use two-step sign-in. <Link className="btn btn-primary" href="/staff/two-step">Set up two-step sign-in</Link></Gate>;
-  if (!staff.twoStep) return <Gate title="Sign in with your code">This session didn’t use your authenticator code. <button className="btn btn-primary" onClick={() => signOut(firebase().auth)}>Sign out and sign in again</button></Gate>;
   if (!staff.role || !STAFF_ROLES.includes(staff.role)) return <NoRole email={staff.email} />;
   return <>{children({ uid: staff.user.uid, email: staff.email, role: staff.role })}</>;
 }
@@ -51,7 +49,7 @@ function NoRole({ email }: { email: string }) {
   }
   return (
     <Gate title="No staff access yet">
-      <p>{email} is signed in with two-step, but has no staff role. The owner can give you access.</p>
+      <p>{email} is signed in, but has no staff role yet. The owner can give you access.</p>
       <p className="muted">Are you the owner setting this up for the first time?</p>
       <button className="btn btn-primary" onClick={claim} disabled={busy}>{busy ? 'Checking…' : 'I’m the owner: claim owner access'}</button>
       {msg && <p style={{ color: 'var(--danger)', fontWeight: 600 }} role="alert">{msg}</p>}

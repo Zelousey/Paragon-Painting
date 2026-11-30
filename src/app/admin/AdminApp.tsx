@@ -95,7 +95,7 @@ function StaffRoles() {
         <div className="field"><label htmlFor="sr">Role</label><select id="sr" value={role} onChange={(e) => setRole(e.target.value)}><option value="estimator">Estimator</option><option value="admin">Admin</option><option value="none">Remove access</option></select></div>
         <button className="btn btn-primary" disabled={busy}>Save</button>
       </form>
-      <p className="muted" style={{ marginTop: 10, fontSize: '0.9rem' }}>Create the person’s account first in Firebase console → Authentication → Add user. They then set up two-step sign-in themselves.</p>
+      <p className="muted" style={{ marginTop: 10, fontSize: '0.9rem' }}>Create the person’s account first in Firebase console → Authentication → Add user. They sign in with that email and password.</p>
       {msg && <p role="status" style={{ marginTop: 8 }}>{msg}</p>}
     </section>
   );
