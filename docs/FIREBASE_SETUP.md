@@ -38,7 +38,25 @@ These values are public identifiers, not passwords.
 - **Rate-limit records:** Firestore → TTL policies → collection `rateLimits`, field `expireAt`.
 - **Backups:** Firestore → Disaster recovery → enable **point-in-time recovery** and a **daily backup**.
 
-## 7. Deploying (to decide in Milestone 1b)
-Two options: (a) the owner runs `firebase deploy` from a computer once Claude has prepared it, or
-(b) GitHub Actions deploys automatically after review, using a key stored as a GitHub secret.
-The website itself can be hosted by **Firebase App Hosting** connected to this GitHub repository.
+## 7. Deploys (decided 2026-11-30: automatic from GitHub)
+
+**Rules, indexes and functions** are deployed by `.github/workflows/deploy.yml` after a change is
+merged into `main` and its tests pass. It signs in with a Google Cloud service account whose key is
+stored as the GitHub secret `FIREBASE_SERVICE_ACCOUNT`. One-time set-up:
+
+1. console.cloud.google.com → choose project **paragon-611c8** (top bar).
+2. **IAM & Admin → Service Accounts → Create service account**: name `github-deploy` → Create and continue.
+3. Grant these roles (Add another role for each), then Done:
+   Firebase Admin · Cloud Functions Admin · Cloud Run Admin · Service Account User ·
+   Artifact Registry Administrator · Service Usage Admin
+4. Open `github-deploy` → **Keys → Add key → Create new key → JSON**. A file downloads.
+   Treat it like a password: never email it or paste it in a chat.
+5. GitHub → `Zelousey/paragon-painting` → **Settings → Secrets and variables → Actions → New repository
+   secret**: name `FIREBASE_SERVICE_ACCOUNT`, value = the whole contents of the file (open it in a text
+   editor, select all, copy). Save, then **delete the downloaded file** from the computer.
+6. If a deploy later fails with "permission denied", the log names the missing role; add it in step 3.
+   To revoke access at any time: delete the key (step 4 page) or the whole service account.
+
+**The website** is deployed by **Firebase App Hosting** (set up when the first version is merged into
+`main`): Firebase console → Build → App Hosting → Get started → connect GitHub → repository
+`Zelousey/paragon-painting`, root directory `/`, live branch `main`, automatic rollouts on.
