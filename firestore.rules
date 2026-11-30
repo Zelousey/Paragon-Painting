@@ -37,7 +37,7 @@ service cloud.firestore {
 
     // Portfolio projects (Our work, the map, town and service pages).
     // Anyone can read published ones; the owner/admin edit them in the
-    // dashboard. Every change is checked here and logged by the auditProjectWrites function.
+    // dashboard. Every change is checked here. (Edit logging to be re-added through a server function.)
     function isEditor() { return role() in ['owner', 'admin'] && staffSignIn(); }
     function validProject(d) {
       return d.keys().hasOnly(['slug', 'title', 'type', 'services', 'townSlug', 'completed', 'size', 'summary',
