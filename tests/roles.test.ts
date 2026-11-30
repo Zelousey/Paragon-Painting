@@ -1,6 +1,5 @@
 // claimOwner / setStaffRole refuse everything they should, against the emulators.
-// (The success path needs a real two-step sign-in, which the Auth emulator can't produce for
-// authenticator apps; it is checked by hand on the real project.)
+// OWNER_EMAILS in the emulator: owner@example.com, owner2@example.com (functions/.env.demo-paragon).
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { initializeApp, deleteApp, type FirebaseApp } from 'firebase/app';
 import { getAuth, connectAuthEmulator, createUserWithEmailAndPassword, signInAnonymously, signOut } from 'firebase/auth';
@@ -27,9 +26,13 @@ describe('claimOwner', () => {
     await createUserWithEmailAndPassword(getAuth(app), `intruder${Date.now()}@example.com`, 'pass-word-123');
     await expect(call('claimOwner')).rejects.toThrow(/not on the owner list/);
   });
-  it('refuses the listed owner email without two-step sign-in', async () => {
+  it('lets the first listed owner claim, and refuses any later claim', async () => {
     await createUserWithEmailAndPassword(getAuth(app), 'owner@example.com', 'pass-word-123');
-    await expect(call('claimOwner')).rejects.toThrow(/two-step/);
+    await expect(call('claimOwner')).resolves.toBeTruthy();
+    const t = await getAuth(app).currentUser!.getIdTokenResult(true);
+    expect(t.claims.role).toBe('owner');
+    await createUserWithEmailAndPassword(getAuth(app), 'owner2@example.com', 'pass-word-123');
+    await expect(call('claimOwner')).rejects.toThrow(/already set up/);
   });
 });
 

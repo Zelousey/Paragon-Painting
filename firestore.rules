@@ -7,16 +7,17 @@ rules_version = '2';
 // these rules only decide who may READ. Anything not matched below is denied.
 //
 // Roles live in the signed-in user's token as the custom claim `role`, set only by a
-// Cloud Function. Staff must also have signed in with a second factor (two-step sign-in).
+// Cloud Function. Staff must be signed in with their email account (not an anonymous visitor).
+// (Two-step sign-in was removed 2026-11-30 by the owner: it needs a paid Firebase upgrade.)
 
 service cloud.firestore {
   match /databases/{database}/documents {
 
     function signedIn() { return request.auth != null; }
     function role() { return signedIn() ? request.auth.token.get('role', '') : ''; }
-    function twoStep() { return signedIn() && request.auth.token.firebase.get('sign_in_second_factor', null) != null; }
-    function isStaff() { return role() in ['owner', 'admin', 'estimator'] && twoStep(); }
-    function isOwner() { return role() == 'owner' && twoStep(); }
+    function staffSignIn() { return signedIn() && request.auth.token.firebase.sign_in_provider != 'anonymous'; }
+    function isStaff() { return role() in ['owner', 'admin', 'estimator'] && staffSignIn(); }
+    function isOwner() { return role() == 'owner' && staffSignIn(); }
 
     // Private business records: staff read, server-only write.
     match /estimateRequests/{id} { allow read: if isStaff(); allow write: if false; }
@@ -35,9 +36,9 @@ service cloud.firestore {
     match /rateLimits/{id} { allow read, write: if false; }
 
     // Portfolio projects (Our work, the map, town and service pages).
-    // Anyone can read published ones; the owner/admin (with two-step) edit them in the
+    // Anyone can read published ones; the owner/admin edit them in the
     // dashboard. Every change is checked here and logged by the onProjectWrite function.
-    function isEditor() { return role() in ['owner', 'admin'] && twoStep(); }
+    function isEditor() { return role() in ['owner', 'admin'] && staffSignIn(); }
     function validProject(d) {
       return d.keys().hasOnly(['slug', 'title', 'type', 'services', 'townSlug', 'completed', 'size', 'summary',
                                'photos', 'published', 'featured', 'order', 'updatedAt', 'updatedBy'])

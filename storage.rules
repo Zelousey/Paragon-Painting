@@ -9,14 +9,14 @@ rules_version = '2';
 //   estimates/{requestId}/originals/ (server-only) and deletes the upload copies.
 //   Unsubmitted uploads are removed by a bucket lifecycle rule (see docs/FIREBASE_SETUP.md).
 //
-// estimates/**  Customer originals. Staff with two-step sign-in may read; nobody writes
+// estimates/**  Customer originals. Signed-in staff may read; nobody writes
 //   from a browser. Originals are never overwritten.
 
 service firebase.storage {
   match /b/{bucket}/o {
     function role() { return request.auth != null ? request.auth.token.get('role', '') : ''; }
-    function twoStep() { return request.auth != null && request.auth.token.firebase.get('sign_in_second_factor', null) != null; }
-    function isStaff() { return role() in ['owner', 'admin', 'estimator'] && twoStep(); }
+    function staffSignIn() { return request.auth != null && request.auth.token.firebase.sign_in_provider != 'anonymous'; }
+    function isStaff() { return role() in ['owner', 'admin', 'estimator'] && staffSignIn(); }
 
     match /estimate-uploads/{uid}/{draftId}/{file} {
       allow create: if resource == null
@@ -31,16 +31,16 @@ service firebase.storage {
     }
 
     // Portfolio photos uploaded in the dashboard (resized, metadata stripped in the browser
-    // before upload). Public read; only the owner/admin with two-step can add or remove.
+    // before upload). Public read; only the owner/admin can add or remove.
     match /public/projects/{projectId}/{file} {
       allow read: if true;
       allow create: if resource == null
-        && role() in ['owner', 'admin'] && twoStep()
+        && role() in ['owner', 'admin'] && staffSignIn()
         && projectId.matches('^[A-Za-z0-9_-]{1,64}$')
         && file.matches('^[A-Za-z0-9._-]{1,100}$')
         && request.resource.size > 0 && request.resource.size <= 15 * 1024 * 1024
         && request.resource.contentType.matches('image/(jpeg|webp)');
-      allow delete: if role() in ['owner', 'admin'] && twoStep();
+      allow delete: if role() in ['owner', 'admin'] && staffSignIn();
       allow update: if false;
     }
 

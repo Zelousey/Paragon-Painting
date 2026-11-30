@@ -21,7 +21,7 @@ function Lead() {
   const staff = useStaff();
   const [data, setData] = useState<{ req: DocumentData; customer?: DocumentData; property?: DocumentData; photos: string[] } | null>(null);
   const [error, setError] = useState('');
-  const allowed = staff.status === 'signed-in' && staff.twoStep && !!staff.role && STAFF_ROLES.includes(staff.role);
+  const allowed = staff.status === 'signed-in' && !!staff.role && STAFF_ROLES.includes(staff.role);
 
   useEffect(() => {
     if (!allowed || !id) return;

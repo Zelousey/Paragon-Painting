@@ -6,8 +6,8 @@ import { doc, getDoc, setDoc, deleteDoc, collection, getDocs, query, where, serv
 import { ref, uploadBytes, getBytes } from 'firebase/storage';
 
 let env: RulesTestEnvironment;
-// The token type only lists the common fields; the rules read sign_in_second_factor too.
-const staffToken = (role: string, twoStep = true) => ({ role, firebase: { sign_in_provider: 'password', ...(twoStep ? { sign_in_second_factor: 'totp' } : {}) } }) as unknown as TokenOptions;
+// Staff sign in with email + password. A role on an anonymous session must never count.
+const staffToken = (role: string, provider = 'password') => ({ role, firebase: { sign_in_provider: provider } }) as unknown as TokenOptions;
 const anonToken = { firebase: { sign_in_provider: 'anonymous' } } as unknown as TokenOptions;
 const img = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
 
@@ -33,13 +33,13 @@ beforeEach(async () => {
 
 describe('Firestore: private records', () => {
   for (const path of ['estimateRequests/r1', 'customers/c1', 'properties/p1']) {
-    it(`${path}: nobody without a staff role and two-step sign-in can read`, async () => {
+    it(`${path}: nobody without a staff role (on a real staff sign-in) can read`, async () => {
       await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(), path)));
       await assertFails(getDoc(doc(env.authenticatedContext('visitor', anonToken).firestore(), path)));
       await assertFails(getDoc(doc(env.authenticatedContext('crew1', staffToken('crew_member')).firestore(), path)));
-      await assertFails(getDoc(doc(env.authenticatedContext('est1', staffToken('estimator', false)).firestore(), path)));
+      await assertFails(getDoc(doc(env.authenticatedContext('est1', staffToken('estimator', 'anonymous')).firestore(), path)));
     });
-    it(`${path}: staff with two-step sign-in can read`, async () => {
+    it(`${path}: signed-in staff can read`, async () => {
       await assertSucceeds(getDoc(doc(env.authenticatedContext('est1', staffToken('estimator')).firestore(), path)));
       await assertSucceeds(getDoc(doc(env.authenticatedContext('own1', staffToken('owner')).firestore(), path)));
     });
@@ -105,10 +105,10 @@ describe('Storage: estimate photo uploads', () => {
     await assertFails(up('v1', 'estimate-uploads/v1/draft-12345/2-a.jpg'));
     await assertFails(getBytes(ref(env.authenticatedContext('v1', anonToken).storage(), 'estimate-uploads/v1/draft-12345/2-a.jpg')));
   });
-  it('originals: staff with two-step sign-in read; nobody writes', async () => {
+  it('originals: signed-in staff read; nobody writes', async () => {
     const p = 'estimates/r1/originals/01-a.jpg';
     await assertFails(getBytes(ref(env.authenticatedContext('v1', anonToken).storage(), p)));
-    await assertFails(getBytes(ref(env.authenticatedContext('e1', staffToken('estimator', false)).storage(), p)));
+    await assertFails(getBytes(ref(env.authenticatedContext('e1', staffToken('estimator', 'anonymous')).storage(), p)));
     await assertSucceeds(getBytes(ref(env.authenticatedContext('e1', staffToken('estimator')).storage(), p)));
     await assertFails(uploadBytes(ref(env.authenticatedContext('o1', staffToken('owner')).storage(), p), img, { contentType: 'image/jpeg' }));
   });
@@ -137,7 +137,7 @@ describe('Firestore: portfolio projects', () => {
     await assertSucceeds(getDoc(doc(env.authenticatedContext('e1', staffToken('estimator')).firestore(), 'publicProjects/draft')));
   });
 
-  it('owner and admin with two-step can create, edit and delete', async () => {
+  it('owner and admin can create, edit and delete', async () => {
     const own = env.authenticatedContext('o1', staffToken('owner')).firestore();
     await assertSucceeds(setDoc(doc(own, 'publicProjects/new1'), project('o1')));
     await assertSucceeds(setDoc(doc(own, 'publicProjects/new1'), project('o1', { townSlug: 'holland' })));
@@ -146,9 +146,9 @@ describe('Firestore: portfolio projects', () => {
     await assertSucceeds(deleteDoc(doc(adm, 'publicProjects/new2')));
   });
 
-  it('estimators, visitors and editors without two-step cannot edit', async () => {
+  it('estimators, visitors and anonymous sessions cannot edit', async () => {
     await assertFails(setDoc(doc(env.authenticatedContext('e1', staffToken('estimator')).firestore(), 'publicProjects/x'), project('e1')));
-    await assertFails(setDoc(doc(env.authenticatedContext('o1', staffToken('owner', false)).firestore(), 'publicProjects/x'), project('o1')));
+    await assertFails(setDoc(doc(env.authenticatedContext('o1', staffToken('owner', 'anonymous')).firestore(), 'publicProjects/x'), project('o1')));
     await assertFails(setDoc(doc(env.authenticatedContext('v', anonToken).firestore(), 'publicProjects/x'), project('v')));
     await assertFails(deleteDoc(doc(env.authenticatedContext('v', anonToken).firestore(), 'publicProjects/pub')));
   });
@@ -169,13 +169,13 @@ describe('Storage: portfolio photos', () => {
     const ctx = uid ? env.authenticatedContext(uid, token) : env.unauthenticatedContext();
     return uploadBytes(ref(ctx.storage(), path), img, { contentType: type });
   };
-  it('owner/admin with two-step upload; anyone reads', async () => {
+  it('owner/admin upload; anyone reads', async () => {
     await assertSucceeds(put('o1', staffToken('owner'), 'public/projects/p1/after-1.webp'));
     await assertSucceeds(getBytes(ref(env.unauthenticatedContext().storage(), 'public/projects/p1/after-1.webp')));
   });
   it('others cannot upload; no overwrite; images only', async () => {
     await assertFails(put('e1', staffToken('estimator'), 'public/projects/p1/a.webp'));
-    await assertFails(put('o1', staffToken('owner', false), 'public/projects/p1/b.webp'));
+    await assertFails(put('o1', staffToken('owner', 'anonymous'), 'public/projects/p1/b.webp'));
     await assertFails(put('v', anonToken, 'public/projects/p1/c.webp'));
     await assertSucceeds(put('o1', staffToken('owner'), 'public/projects/p1/d.webp'));
     await assertFails(put('o1', staffToken('owner'), 'public/projects/p1/d.webp'));

@@ -11,14 +11,14 @@ const OWNER_EMAILS = defineString('OWNER_EMAILS', { default: '' });
 export const STAFF_ROLES = ['owner', 'admin', 'estimator'] as const;
 const ASSIGNABLE = ['admin', 'estimator'] as const;
 
-function twoStep(req: CallableRequest) {
-  return Boolean((req.auth?.token.firebase as { sign_in_second_factor?: string } | undefined)?.sign_in_second_factor);
+function emailSignIn(req: CallableRequest) {
+  return (req.auth?.token.firebase as { sign_in_provider?: string } | undefined)?.sign_in_provider === 'password';
 }
 
 /**
- * The owner's first step after signing in with two-step: grants the `owner` role to an account
- * whose email is on the OWNER_EMAILS list. Requires two-step sign-in, so a stolen password alone
- * is not enough.
+ * The owner's first step after signing in: grants the `owner` role to an account whose email is
+ * on the OWNER_EMAILS list. Works only once: when an owner already exists it refuses, so nobody
+ * can claim it later. (Two-step sign-in was removed by the owner on 2026-11-30.)
  */
 export const claimOwner = onCall({ region: 'us-east1', maxInstances: 2 }, async (req) => {
   const uid = req.auth?.uid;
@@ -26,7 +26,9 @@ export const claimOwner = onCall({ region: 'us-east1', maxInstances: 2 }, async 
   if (!uid || !email) throw new HttpsError('unauthenticated', 'Sign in with your staff email first.');
   const allowed = OWNER_EMAILS.value().split(',').map((e) => e.trim().toLowerCase()).filter(Boolean);
   if (!allowed.includes(email)) throw new HttpsError('permission-denied', 'This account is not on the owner list.');
-  if (!twoStep(req)) throw new HttpsError('failed-precondition', 'Set up two-step sign-in, sign out and back in, then try again.');
+  if (!emailSignIn(req)) throw new HttpsError('failed-precondition', 'Sign in with your email and password first.');
+  const existing = await db.collection('users').where('role', '==', 'owner').limit(1).get();
+  if (!existing.empty && existing.docs[0].id !== uid) throw new HttpsError('already-exists', 'The owner account is already set up. Ask the owner for access.');
 
   await getAuth().setCustomUserClaims(uid, { role: 'owner' });
   const batch = db.batch();
@@ -39,7 +41,7 @@ export const claimOwner = onCall({ region: 'us-east1', maxInstances: 2 }, async 
 /** Owner only: give an existing account the admin or estimator role, or remove its role. */
 export const setStaffRole = onCall({ region: 'us-east1', maxInstances: 2 }, async (req) => {
   const uid = req.auth?.uid;
-  if (!uid || req.auth?.token.role !== 'owner' || !twoStep(req)) throw new HttpsError('permission-denied', 'Only the owner can change staff roles.');
+  if (!uid || req.auth?.token.role !== 'owner' || !emailSignIn(req)) throw new HttpsError('permission-denied', 'Only the owner can change staff roles.');
   const email = typeof req.data?.email === 'string' ? req.data.email.trim().toLowerCase() : '';
   const role = req.data?.role;
   if (!email || !(role === 'none' || (ASSIGNABLE as readonly string[]).includes(role))) {
