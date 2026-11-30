@@ -1,15 +1,15 @@
 'use client';
 
 import { useState } from 'react';
-import { sampleProjects } from '@/content/projects';
 import { townBySlug } from '@/content/towns';
 import { ProjectCard, typeLabel } from '@/components/ProjectCard';
+import type { PublicProject } from '../../../shared/projects';
 
-export function WorkGallery() {
+export function WorkGallery({ projects }: { projects: PublicProject[] }) {
   const [type, setType] = useState('all');
   const [town, setTown] = useState('all');
-  const townsWithWork = [...new Set(sampleProjects.map((p) => p.town))];
-  const shown = sampleProjects.filter((p) => (type === 'all' || p.type === type) && (town === 'all' || p.town === town));
+  const townsWithWork = [...new Set(projects.map((p) => p.townSlug).filter((t): t is string => !!t))];
+  const shown = projects.filter((p) => (type === 'all' || p.type === type) && (town === 'all' || p.townSlug === town));
   return (
     <>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, marginTop: 24 }}>
@@ -24,7 +24,7 @@ export function WorkGallery() {
           <label htmlFor="f-town">Town</label>
           <select id="f-town" value={town} onChange={(e) => setTown(e.target.value)}>
             <option value="all">All towns</option>
-            {townsWithWork.map((t) => <option key={t} value={t}>{townBySlug(t)?.name}</option>)}
+            {townsWithWork.map((t) => <option key={t} value={t}>{townBySlug(t)?.name ?? t}</option>)}
           </select>
         </div>
       </div>

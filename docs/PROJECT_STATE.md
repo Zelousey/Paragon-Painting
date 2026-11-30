@@ -23,8 +23,14 @@ _Last updated 2026-11-30._
   TOTP switched on by the deploy. Browser-checked against the emulators up to the two-step set-up;
   the code step itself can only be tested on the real project.
 
+- **Portfolio editing (this update):** real photos on the home, work, project, service, town and
+  about pages; dashboard Projects & map editor (photos with before/after/progress/crew labels,
+  captions, order, town, month, services, featured, publish/hide, delete); browser-side photo
+  resizing with metadata removal; Firestore/Storage rules + 6 new rule tests; audit trigger.
+  Also fixes the failed first deploy (missing ENFORCE_APP_CHECK value).
+
 ## Not done yet
-- First deploy (merge to `main`), App Hosting set-up, owner's first sign-in (docs/FIREBASE_SETUP.md §8).
+- Successful deploy (needs this update merged), App Hosting set-up, owner's first sign-in (docs/FIREBASE_SETUP.md §8).
 - Email to the owner on each new request; App Check.
 - Placeholder photos, sample projects and reviews; schematic map; no HIC/lead-safe numbers yet.
 - Online deposits deliberately left out.

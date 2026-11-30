@@ -18,13 +18,15 @@ leads, customers, the audit log or counters from a browser, including the owner.
 | `auditLog` | Append-only log of important actions | owner + 2-step | functions only |
 | `users` | Staff profiles | self, owner | functions only |
 | `counters`, `rateLimits` | Reference numbers, daily limits (hashed keys) | nobody | functions only |
-| `publicProjects`, `publicReviews` | Website content (later) | anyone | functions only |
+| `publicProjects` | Portfolio projects (title, town, photos, wording, published) | anyone if published; staff + 2-step all | **owner/admin + 2-step**, every field checked by the rules; each change logged by `onProjectWrite` |
+| `publicReviews` | Website reviews (later) | anyone | functions only |
 
 ## Storage
 | Path | Who |
 |---|---|
 | `estimate-uploads/{uid}/{draftId}/{n}-{name}` | create only, by that visitor; images ≤ 25 MB; no overwrite/read/delete |
 | `estimates/{requestId}/originals/…` | staff + 2-step read; never written from a browser; never overwritten |
+| `public/projects/{projectId}/…` | anyone reads; owner/admin + 2-step add (JPEG/WebP ≤ 15 MB, no overwrite) or delete. Photos are resized and stripped of metadata (incl. GPS) in the browser before upload |
 
 ## Staff roles
 `owner` (claimed once by an account on `OWNER_EMAILS`, with two-step sign-in), `admin`, `estimator`
@@ -36,6 +38,6 @@ role also signs that person out everywhere. Every role change is in the audit lo
 is wired as a switch (`ENFORCE_APP_CHECK`) and turned on once the real site key exists.
 
 ## Tests
-`npm run test:emulators` runs 35 tests: validation, every rule above (allowed and denied cases), and
+`npm run test:emulators` runs 41 tests: validation, every rule above (allowed and denied cases), and
 an end-to-end submission (anonymous sign-in → uploads → function → records, photos, audit line,
 rate limit), and the owner/role functions refusing anyone they should. A real-browser run of the form on a phone-sized screen also passed on 2026-11-30.

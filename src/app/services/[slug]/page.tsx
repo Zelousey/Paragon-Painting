@@ -2,9 +2,12 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
 import { services, serviceBySlug } from '@/content/services';
-import { sampleProjects } from '@/content/projects';
 import { Photo } from '@/components/Photo';
-import { ProjectCard } from '@/components/ProjectCard';
+import { ProjectCard, ProjectImage } from '@/components/ProjectCard';
+import { getPublicProjects } from '@/lib/publicProjects';
+import { coverPhoto } from '../../../../shared/projects';
+
+export const revalidate = 60;
 
 export function generateStaticParams() {
   return services.map((s) => ({ slug: s.slug }));
@@ -18,7 +21,9 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 export default async function ServicePage({ params }: { params: Promise<{ slug: string }> }) {
   const s = serviceBySlug((await params).slug);
   if (!s) notFound();
-  const related = sampleProjects.filter((p) => p.type === s.type).slice(0, 3);
+  const all = await getPublicProjects();
+  const related = all.filter((p) => p.services?.includes(s.slug)).slice(0, 3);
+  const heroPhoto = related[0] ? coverPhoto(related[0]) : undefined;
   return (
     <>
       <section className="section">
@@ -32,7 +37,7 @@ export default async function ServicePage({ params }: { params: Promise<{ slug: 
               <Link href="/work" className="btn">See projects</Link>
             </div>
           </div>
-          <Photo tone="#6f7c72" label={`${s.name}: project photo`} />
+          {heroPhoto ? <ProjectImage src={heroPhoto.src} alt={`${s.name}: ${heroPhoto.caption}`} ratio="4 / 3" /> : <Photo tone="#6f849f" label={`${s.name}: photo coming soon`} />}
         </div>
       </section>
       <section className="section">

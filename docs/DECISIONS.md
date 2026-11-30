@@ -14,6 +14,8 @@
 | 2026-11-30 | Services: commercial = smaller jobs case by case; decks and drywall repair kept; **power washing** confirmed by the owner | |
 | 2026-11-30 | **Logo = the owner's image, used exactly** (`docs/brand/logo-original.jpg`), background removed for the site (`public/brand/`). The app icon stays the small mark | Replaces the earlier redrawn lettering |
 | 2026-11-30 | Milestone 1 split: **1a** (Firebase rules, estimate saving, tests) done; **1b** staff sign-in with two-step, owner role, admin reading real leads, App Check, first deploy | 1b needs the real Firebase project |
+| 2026-11-30 | **Portfolio uses the owner's real photos** (16 sent): 6 starter projects + a crew photo, stored in `public/projects/` after removing all photo metadata (one original had GPS) and blurring a visible house number. Original files are not kept in the repository | Towns, dates and details to be added by the owner in the dashboard |
+| 2026-11-30 | **Projects are edited in the dashboard** (Projects & map): owner/admin add, edit, hide, reorder and delete projects; the town puts a project on the map; changes show on the site within about a minute | Starter projects show until the owner adds them to the editor |
 | 2026-11-30 | Firebase project created: **paragon-611c8**; web app "Paragon website" | Public web settings in `apphosting.yaml`; Google Analytics was switched on at creation but the site does not load it |
 
 ## Still open
