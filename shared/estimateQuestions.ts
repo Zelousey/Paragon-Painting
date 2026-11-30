@@ -1,4 +1,4 @@
-import type { ProjectType } from '@/content/services';
+export type ProjectType = 'interior' | 'exterior' | 'cabinets' | 'trim' | 'commercial' | 'other';
 
 // Questions per project type (docs/planning/01 §4.1). Only the branches for the chosen
 // project types are shown. Each answer is stored by its id.

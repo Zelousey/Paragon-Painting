@@ -1,4 +1,5 @@
-export type ProjectType = 'interior' | 'exterior' | 'cabinets' | 'trim' | 'commercial' | 'other';
+import type { ProjectType } from '../../shared/estimateQuestions';
+export type { ProjectType };
 
 export type Service = {
   slug: string;

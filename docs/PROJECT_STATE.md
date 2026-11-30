@@ -3,23 +3,25 @@
 _Last updated 2026-11-30._
 
 ## Done
-- Planning docs moved from the Zelos repository (`docs/planning/`).
-- Rough-draft site (Next.js 16, React 19, TypeScript, CSS Modules, self-hosted Fraunces + Source Sans 3):
-  home, services (9), portfolio + project pages, service-area map, town pages (20), about, careers form,
-  contact, 5-step estimate questionnaire, admin dashboard preview, roller loader, before/after slider.
-- Checked in Chromium at 1366 px and iPhone 13 size: no page errors, no horizontal overflow on 8 pages; the
-  estimate flow tested end to end (validation, photo type rejection, branch questions, review, submit screen).
+- Planning docs (`docs/planning/`), decisions (`docs/DECISIONS.md`).
+- Rough-draft site: home, 10 services (incl. power washing), portfolio, service-area map, 20 town
+  pages, about, careers, contact, estimate form, admin dashboard preview. Blue theme, the owner's
+  logo image, app icon as favicon, Archivo headings.
+- **Milestone 1a (Firebase foundation):**
+  - `firestore.rules`, `storage.rules`: deny by default; staff need a role + two-step sign-in.
+  - `functions/`: `submitEstimate` (validation shared with the form, photo checks from Storage, daily
+    limits, EST-YYYY-NNNN numbers, originals copied to a server-only folder, audit log).
+  - The estimate form uploads and submits for real when Firebase is configured (draft mode otherwise).
+  - Tests: `npm test` (validation) and `npm run test:emulators` (31 tests: rules + end to end), both in CI.
+  - Real-browser run on a phone-sized screen against the emulators: request saved as EST-2026-0001.
+  - Docs: `docs/FIREBASE_SETUP.md`, `docs/SECURITY.md`, `docs/WISP_DRAFT.md`.
 
-## Not done / placeholders
-- No backend: nothing is stored or sent. Photos only preview in the browser.
-- Placeholder photos (striped colour panels), sample projects and reviews, placeholder phone/email/HIC/licence.
-- Map is a schematic SVG (real MapLibre map in Milestone 7).
-- Logos are SVG recreations of the van lettering and the app-icon concept (see `/brand`, not linked from the site).
-- No HIC number or lead-safe licence yet, so none is shown.
-- No automated test suite yet (Playwright + axe planned in M1–M3).
-- Online deposits deliberately left out (owner decision).
+## Not done yet
+- Milestone 1b: staff sign-in with two-step (TOTP), owner role set-up, admin reading real leads,
+  App Check, notification email to the owner on a new request, first deploy. Needs the real project.
+- Placeholder photos, sample projects and reviews; schematic map; no HIC/lead-safe numbers yet.
+- Online deposits deliberately left out.
 
 ## Next recommended action
-Owner reviews the draft and sends: logo file, HIC number, lead-safe firm licence number, insurance wording,
-phone/email, which services to keep, and any real project photos. Then Milestone 1: Firebase project,
-auth with staff MFA, Firestore/Storage rules with emulator tests, and the estimate form saving for real.
+Owner creates the Firebase project (`docs/FIREBASE_SETUP.md`, steps 1–5) and sends the web-app
+settings. Then Milestone 1b.

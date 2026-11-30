@@ -6,7 +6,10 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ProjectType } from '@/content/services';
 import { towns } from '@/content/towns';
 import { RollerLoader } from '@/components/RollerLoader';
-import { branches, branchTitles, projectTypes, timelines, type Question } from './questions';
+import { firebaseConfigured } from '@/lib/firebase';
+import { sendEstimate, photoContentType } from '@/lib/submitEstimate';
+import { MAX_PHOTOS, MAX_PHOTO_MB as MAX_MB, PHOTO_TYPES, CONTACT_PREFS } from '../../../shared/estimateValidation';
+import { branches, branchTitles, projectTypes, timelines, type Question } from '../../../shared/estimateQuestions';
 import styles from './estimate.module.css';
 
 type Photo = { id: string; file: File; url: string };
@@ -14,8 +17,6 @@ type Answers = Record<string, string | string[]>;
 type Contact = { name: string; email: string; phone: string; address: string; town: string; contactPref: string; smsOk: boolean; timeline: string; heard: string };
 
 const STEPS = ['Project', 'Photos', 'Details', 'Contact', 'Review'] as const;
-const MAX_PHOTOS = 30;
-const MAX_MB = 25;
 
 export function EstimateForm() {
   const params = useSearchParams();
@@ -29,6 +30,8 @@ export function EstimateForm() {
   const [contact, setContact] = useState<Contact>({ name: '', email: '', phone: '', address: '', town: '', contactPref: 'Phone call', smsOk: false, timeline: '', heard: '' });
   const [state, setState] = useState<'editing' | 'sending' | 'done'>('editing');
   const [error, setError] = useState('');
+  const [progress, setProgress] = useState('');
+  const [ref, setRef] = useState('');
   const headingRef = useRef<HTMLHeadingElement>(null);
   const src = params.get('src');
 
@@ -48,7 +51,7 @@ export function EstimateForm() {
     setPhotoError('');
     const next: Photo[] = [];
     for (const f of Array.from(list)) {
-      if (!/^image\/(jpeg|png|webp|heic|heif)$/.test(f.type) && !/\.(heic|heif)$/i.test(f.name)) { setPhotoError(`${f.name} isn't a photo we can use (JPEG, PNG, WebP or HEIC).`); continue; }
+      if (!PHOTO_TYPES.includes(photoContentType(f))) { setPhotoError(`${f.name} isn't a photo we can use (JPEG, PNG, WebP or HEIC).`); continue; }
       if (f.size > MAX_MB * 1024 * 1024) { setPhotoError(`${f.name} is over ${MAX_MB} MB.`); continue; }
       next.push({ id: `${f.name}-${f.size}-${f.lastModified}`, file: f, url: URL.createObjectURL(f) });
     }
@@ -76,22 +79,39 @@ export function EstimateForm() {
   }
   function next() { const e = validate(step); setError(e); if (!e) setStep((s) => Math.min(s + 1, STEPS.length - 1)); }
   function back() { setError(''); setStep((s) => Math.max(0, s - 1)); }
-  function submit() {
-    // DRAFT: nothing is sent anywhere yet. Milestone 3 uploads photos to private storage and
-    // creates the estimate request through a Cloud Function.
+  async function submit() {
+    setError('');
     setState('sending');
-    setTimeout(() => setState('done'), 1800);
+    if (!firebaseConfigured) {
+      // Draft mode (no Firebase settings): show the flow without sending anything.
+      setTimeout(() => { setRef(''); setState('done'); }, 1500);
+      return;
+    }
+    try {
+      const built = pre1978 === 'Before 1978' ? 'before-1978' : pre1978 === '1978 or later' ? '1978-or-later' : 'unsure';
+      const r = await sendEstimate(
+        { projectTypes: types, built, answers, notes, contact: { ...contact, contactPref: contact.contactPref as (typeof CONTACT_PREFS)[number], heard: src ? '' : contact.heard }, smsConsent: contact.smsOk, source: src },
+        photos.map((p) => p.file),
+        setProgress,
+      );
+      setRef(r);
+      setState('done');
+    } catch (e) {
+      const msg = e instanceof Error ? e.message.replace(/^.*?:\s*/, '') : '';
+      setError(msg && msg.length < 200 ? msg : 'Something went wrong sending your request. Please try again, or call us.');
+      setState('editing');
+    }
   }
 
-  if (state === 'sending') return <RollerLoader label="Sending your photos and details" />;
+  if (state === 'sending') return <RollerLoader label={progress || 'Sending your photos and details'} />;
   if (state === 'done') {
     return (
       <div className="stack" style={{ '--gap': '18px' } as React.CSSProperties}>
         <p className="eyebrow">Request received</p>
         <h1 ref={headingRef} tabIndex={-1} className={styles.h}>Thank you, {contact.name.split(' ')[0] || 'and welcome'}.</h1>
         <p className="lede">A person at Paragon will review your {photos.length} photo{photos.length === 1 ? '' : 's'} and reply by {contact.contactPref.toLowerCase()}, usually within two business days.</p>
-        <p className={styles.notice}><strong>Rough draft:</strong> nothing was actually sent. This screen shows what a customer would see.</p>
-        <p className="muted">Reference: EST-DRAFT-0001. Any price we give you before visiting is a preliminary estimate. Your final price is in the written quote you accept.</p>
+        {!ref && <p className={styles.notice}><strong>Rough draft:</strong> nothing was actually sent. This screen shows what a customer would see.</p>}
+        <p className="muted">{ref ? <>Your reference number is <strong>{ref}</strong>. </> : null}Any price we give you before visiting is a preliminary estimate. Your final price is in the written quote you accept.</p>
         <div className="btn-row"><Link className="btn" href="/work">Browse our work</Link></div>
       </div>
     );

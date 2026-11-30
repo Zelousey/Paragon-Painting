@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { VanLogo } from './Brand';
+import { Logo } from './Brand';
 import styles from './SiteHeader.module.css';
 
 const nav = [
@@ -26,7 +26,7 @@ export function SiteHeader() {
       <header className={styles.header}>
         <div className={`wrap ${styles.bar}`}>
           <Link href="/" className={styles.home} aria-label="Paragon Painting, home">
-            <VanLogo size="sm" />
+            <Logo height={58} priority />
           </Link>
           <nav className={styles.nav} aria-label="Main">
             {nav.map((n) => (

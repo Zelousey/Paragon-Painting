@@ -7,3 +7,8 @@ next-env.d.ts
 !.env.example
 .firebase/
 *-debug.log
+.next-e2e/
+firebase-debug.log
+firestore-debug.log
+storage-debug.log
+ui-debug.log
