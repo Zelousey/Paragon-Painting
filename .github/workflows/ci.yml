@@ -22,7 +22,7 @@ jobs:
           NEXT_TELEMETRY_DISABLED: '1'
       - name: No secret files committed
         run: |
-          bad=$(git ls-files | grep -E '(^|/)(\.env(\..*)?|.*service-?account.*\.json|.*-firebase-adminsdk-.*\.json)$' | grep -v '\.env\.example$' || true)
+          bad=$(git ls-files | grep -E '(^|/)(\.env(\..*)?|.*service-?account.*\.json|.*-firebase-adminsdk-.*\.json)$' | grep -vE '(\.env\.example|functions/\.env\.(paragon-611c8|demo-paragon))$' || true)
           if [ -n "$bad" ]; then echo "Secret-looking files:"; echo "$bad"; exit 1; fi
 
   # Security rules + end-to-end submission against the Firebase emulators (no real project).

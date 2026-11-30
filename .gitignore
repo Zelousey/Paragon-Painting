@@ -12,3 +12,6 @@ firebase-debug.log
 firestore-debug.log
 storage-debug.log
 ui-debug.log
+# Function settings that hold no secrets (owner email list only) are committed:
+!functions/.env.paragon-611c8
+!functions/.env.demo-paragon
