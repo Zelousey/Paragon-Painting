@@ -62,7 +62,7 @@ stored as the GitHub secret `FIREBASE_SERVICE_ACCOUNT`. One-time set-up:
 `Zelousey/paragon-painting`, root directory `/`, live branch `main`, automatic rollouts on.
 
 ## 8. First sign-in as the owner
-1. Authentication → **Users → Add user**: `paragonpainting@yahoo.com` and a long, unique password
+1. Authentication → **Users → Add user**: `groccia07@gmail.com` and a long, unique password
    (the email on the owner list in `functions/.env.paragon-611c8`).
 2. On the website, go to `/staff/sign-in` and sign in.
 3. The dashboard offers **"I'm the owner: claim owner access"**. This works only once: after the owner
