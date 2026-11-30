@@ -1,11 +1,13 @@
 import Link from 'next/link';
 import { services } from '@/content/services';
-import { sampleProjects } from '@/content/projects';
 import { towns } from '@/content/towns';
 import { site, mainPhone, credentials } from '@/content/site';
-import { Photo } from '@/components/Photo';
 import { BeforeAfter } from '@/components/BeforeAfter';
-import { ProjectCard } from '@/components/ProjectCard';
+import { ProjectCard, ProjectImage } from '@/components/ProjectCard';
+import { getPublicProjects } from '@/lib/publicProjects';
+import { beforeAfterPair, coverPhoto } from '../../shared/projects';
+
+export const revalidate = 60; // portfolio edits in the dashboard show up within a minute
 import { ServiceAreaMap } from '@/components/ServiceAreaMap';
 import styles from './home.module.css';
 
@@ -23,8 +25,14 @@ const reviews = [
   { q: 'Placeholder review: one review per finished job, never edited by us.', who: 'Sample customer', town: 'Monson' },
 ];
 
-export default function Home() {
-  const featured = sampleProjects[0];
+export default async function Home() {
+  const projects = await getPublicProjects();
+  const withPair = projects.filter((p) => beforeAfterPair(p));
+  const featured = withPair.find((p) => p.featured) ?? withPair[0] ?? projects[0];
+  const pair = featured ? beforeAfterPair(featured) : null;
+  const hero = projects.find((p) => p.featured && p !== featured) ?? featured;
+  const heroPhoto = hero ? coverPhoto(hero) : undefined;
+  const more = projects.filter((p) => p !== featured).slice(0, 2);
   return (
     <>
       <section className={styles.hero}>
@@ -44,7 +52,7 @@ export default function Home() {
               {credentials.map((c) => <li key={c}>{c}</li>)}
             </ul>
           </div>
-          <Photo tone={featured.tone[1]} label="Hero photo: finished exterior" ratio="4 / 5" className={styles.heroPhoto} />
+          {heroPhoto && <div className={styles.heroPhoto}><ProjectImage src={heroPhoto.src} alt={`${hero!.title}: ${heroPhoto.caption}`} ratio="4 / 5" priority /></div>}
         </div>
       </section>
 
@@ -72,13 +80,13 @@ export default function Home() {
 
       <section className="section">
         <div className={`wrap grid grid-2 ${styles.alignCenter}`}>
-          <BeforeAfter before={featured.tone[0]} after={featured.tone[1]} label={`${featured.title}. Sample image; drag to compare.`} />
+          {pair && <BeforeAfter before={pair.before.src} after={pair.after.src} label={`${featured.title}. Drag to compare.`} />}
           <div className="stack" style={{ '--gap': '20px' } as React.CSSProperties}>
             <p className="eyebrow">Before & after</p>
             <h2>Real projects, photographed before and after.</h2>
-            <p className="lede">Every project in our portfolio shows the town, the work done and, when the customer agrees, their review.</p>
+            <p className="lede">Our own photos from real jobs: decks, docks, porches, interiors and commercial spaces.</p>
             <div className="grid grid-3" style={{ marginTop: 24 }}>
-              {sampleProjects.slice(1, 3).map((p) => <ProjectCard key={p.slug} p={p} />)}
+              {more.map((p) => <ProjectCard key={p.slug} p={p} />)}
             </div>
           </div>
         </div>
@@ -93,7 +101,7 @@ export default function Home() {
             </div>
             <p className="muted">{towns.length} towns within about 40 minutes of Holland</p>
           </div>
-          <ServiceAreaMap />
+          <ServiceAreaMap projects={projects} />
         </div>
       </section>
 

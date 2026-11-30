@@ -3,8 +3,8 @@
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import { towns } from '@/content/towns';
-import { sampleProjects } from '@/content/projects';
 import type { ProjectType } from '@/content/services';
+import { coverPhoto, type PublicProject } from '../../shared/projects';
 import styles from './ServiceAreaMap.module.css';
 
 // DRAFT map: a schematic of town centres around Holland. The real map (Milestone 7) uses
@@ -23,16 +23,17 @@ const filters: { id: 'all' | ProjectType; label: string }[] = [
   { id: 'commercial', label: 'Commercial' },
 ];
 
-export function ServiceAreaMap() {
+export function ServiceAreaMap({ projects }: { projects: PublicProject[] }) {
   const [filter, setFilter] = useState<'all' | ProjectType>('all');
   const [selected, setSelected] = useState<string | null>(null);
   const counts = useMemo(() => {
     const m = new Map<string, number>();
-    for (const p of sampleProjects) if (filter === 'all' || p.type === filter) m.set(p.town, (m.get(p.town) ?? 0) + 1);
+    for (const p of projects) if (p.townSlug && (filter === 'all' || p.type === filter)) m.set(p.townSlug, (m.get(p.townSlug) ?? 0) + 1);
     return m;
-  }, [filter]);
+  }, [filter, projects]);
+  const located = projects.filter((p) => p.townSlug).length;
   const sel = towns.find((t) => t.slug === selected);
-  const selProjects = sampleProjects.filter((p) => p.town === selected && (filter === 'all' || p.type === filter));
+  const selProjects = projects.filter((p) => p.townSlug === selected && (filter === 'all' || p.type === filter));
   const holland = towns[0];
 
   return (
@@ -74,14 +75,15 @@ export function ServiceAreaMap() {
               <p className="eyebrow">{sel.name}</p>
               {selProjects.map((p) => (
                 <Link key={p.slug} href={`/work/${p.slug}`} className={styles.proj}>
-                  <span className={styles.swatch} style={{ background: p.tone[1] }} />
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img className={styles.swatch} src={coverPhoto(p)?.srcSm ?? coverPhoto(p)?.src} alt="" />
                   <span><strong>{p.title}</strong><br /><span className="muted">{p.size}</span></span>
                 </Link>
               ))}
               <Link href={`/areas/${sel.slug}`}>Painting in {sel.name} →</Link>
             </div>
           ) : (
-            <p className="muted">Select a numbered town to see projects there. Markers show the town, never a home address.</p>
+            <p className="muted">{located ? 'Select a numbered town to see projects there.' : 'Project markers appear here as towns are added to our projects.'} Markers show the town, never a home address.</p>
           )}
         </aside>
       </div>

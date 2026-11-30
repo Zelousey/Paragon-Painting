@@ -34,8 +34,34 @@ service cloud.firestore {
     match /counters/{id}   { allow read, write: if false; }
     match /rateLimits/{id} { allow read, write: if false; }
 
-    // Public website content (published by staff through functions later).
-    match /publicProjects/{id} { allow read: if true; allow write: if false; }
+    // Portfolio projects (Our work, the map, town and service pages).
+    // Anyone can read published ones; the owner/admin (with two-step) edit them in the
+    // dashboard. Every change is checked here and logged by the onProjectWrite function.
+    function isEditor() { return role() in ['owner', 'admin'] && twoStep(); }
+    function validProject(d) {
+      return d.keys().hasOnly(['slug', 'title', 'type', 'services', 'townSlug', 'completed', 'size', 'summary',
+                               'photos', 'published', 'featured', 'order', 'updatedAt', 'updatedBy'])
+        && d.keys().hasAll(['slug', 'title', 'type', 'photos', 'published', 'updatedAt', 'updatedBy'])
+        && d.slug is string && d.slug.matches('^[a-z0-9][a-z0-9-]{1,79}$')
+        && d.title is string && d.title.size() >= 1 && d.title.size() <= 120
+        && d.type in ['interior', 'exterior', 'cabinets', 'trim', 'commercial', 'other']
+        && (!('services' in d) || (d.services is list && d.services.size() <= 12))
+        && (!('townSlug' in d) || d.townSlug == null || (d.townSlug is string && d.townSlug.matches('^[a-z0-9-]{2,40}$')))
+        && (!('completed' in d) || (d.completed is string && d.completed.matches('^([0-9]{4}-[0-9]{2})?$')))
+        && (!('size' in d) || (d.size is string && d.size.size() <= 120))
+        && (!('summary' in d) || (d.summary is string && d.summary.size() <= 1500))
+        && d.photos is list && d.photos.size() <= 40
+        && d.published is bool
+        && (!('featured' in d) || d.featured is bool)
+        && (!('order' in d) || d.order is number)
+        && d.updatedAt == request.time
+        && d.updatedBy == request.auth.uid;
+    }
+    match /publicProjects/{id} {
+      allow read: if resource.data.published == true || isStaff();
+      allow create, update: if isEditor() && validProject(request.resource.data);
+      allow delete: if isEditor();
+    }
     match /publicReviews/{id}  { allow read: if true; allow write: if false; }
   }
 }

@@ -30,6 +30,20 @@ service firebase.storage {
       allow read, update, delete: if false;
     }
 
+    // Portfolio photos uploaded in the dashboard (resized, metadata stripped in the browser
+    // before upload). Public read; only the owner/admin with two-step can add or remove.
+    match /public/projects/{projectId}/{file} {
+      allow read: if true;
+      allow create: if resource == null
+        && role() in ['owner', 'admin'] && twoStep()
+        && projectId.matches('^[A-Za-z0-9_-]{1,64}$')
+        && file.matches('^[A-Za-z0-9._-]{1,100}$')
+        && request.resource.size > 0 && request.resource.size <= 15 * 1024 * 1024
+        && request.resource.contentType.matches('image/(jpeg|webp)');
+      allow delete: if role() in ['owner', 'admin'] && twoStep();
+      allow update: if false;
+    }
+
     match /estimates/{rest=**} {
       allow read: if isStaff();
       allow write: if false;

@@ -19,5 +19,5 @@
 .trust a { color: var(--ink); font-weight: 600; }
 @media (max-width: 880px) {
   .heroGrid { grid-template-columns: 1fr; }
-  .heroPhoto { --ratio: 4 / 3 !important; }
+  .heroPhoto img { aspect-ratio: 4 / 3 !important; }
 }

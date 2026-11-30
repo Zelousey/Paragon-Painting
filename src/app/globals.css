@@ -105,7 +105,7 @@ p { margin: 0; }
 .field { display: grid; gap: 6px; }
 .field label, .field legend { font-weight: 600; font-size: 0.98rem; }
 .field .hint { font-size: 0.88rem; color: var(--muted); }
-input[type='text'], input[type='email'], input[type='tel'], input[type='number'], select, textarea {
+input:not([type]), input[type='text'], input[type='email'], input[type='tel'], input[type='number'], input[type='month'], input[type='password'], select, textarea {
   width: 100%; min-height: 48px; padding: 10px 12px; font: inherit; color: var(--ink);
   background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
 }

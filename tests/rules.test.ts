@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest';
 import { assertFails, assertSucceeds, initializeTestEnvironment, type RulesTestEnvironment, type TokenOptions } from '@firebase/rules-unit-testing';
-import { doc, getDoc, setDoc, collection, getDocs } from 'firebase/firestore';
+import { doc, getDoc, setDoc, deleteDoc, collection, getDocs, query, where, serverTimestamp } from 'firebase/firestore';
 import { ref, uploadBytes, getBytes } from 'firebase/storage';
 
 let env: RulesTestEnvironment;
@@ -26,7 +26,7 @@ beforeEach(async () => {
     await setDoc(doc(c.firestore(), 'customers/c1'), { name: 'Pat', phone: '4135550123' });
     await setDoc(doc(c.firestore(), 'properties/p1'), { address: '1 Main St' });
     await setDoc(doc(c.firestore(), 'auditLog/a1'), { action: 'x' });
-    await setDoc(doc(c.firestore(), 'publicProjects/x1'), { title: 'Kitchen' });
+    await setDoc(doc(c.firestore(), 'publicProjects/x1'), { title: 'Kitchen', published: true });
     await uploadBytes(ref(c.storage(), 'estimates/r1/originals/01-a.jpg'), img, { contentType: 'image/jpeg' });
   });
 });
@@ -70,7 +70,7 @@ describe('Firestore: private records', () => {
     await assertFails(setDoc(doc(env.authenticatedContext('u1', anonToken).firestore(), 'users/u1'), { role: 'owner' }));
   });
 
-  it('public portfolio is readable by anyone, writable by no browser', async () => {
+  it('published portfolio is readable by anyone; incomplete edits are refused even for the owner', async () => {
     await assertSucceeds(getDoc(doc(env.unauthenticatedContext().firestore(), 'publicProjects/x1')));
     await assertFails(setDoc(doc(env.authenticatedContext('own1', staffToken('owner')).firestore(), 'publicProjects/x2'), { title: 'x' }));
   });
@@ -111,5 +111,74 @@ describe('Storage: estimate photo uploads', () => {
     await assertFails(getBytes(ref(env.authenticatedContext('e1', staffToken('estimator', false)).storage(), p)));
     await assertSucceeds(getBytes(ref(env.authenticatedContext('e1', staffToken('estimator')).storage(), p)));
     await assertFails(uploadBytes(ref(env.authenticatedContext('o1', staffToken('owner')).storage(), p), img, { contentType: 'image/jpeg' }));
+  });
+});
+
+describe('Firestore: portfolio projects', () => {
+  const project = (uid: string, extra: Record<string, unknown> = {}) => ({
+    slug: 'lake-deck', title: 'Lake deck', type: 'exterior', services: ['decks-and-fences'], townSlug: 'sturbridge',
+    completed: '2026-07', size: 'Large', summary: 'Deck repaint', photos: [{ src: '/projects/a.webp', kind: 'after', caption: '' }],
+    published: true, featured: true, order: 1, updatedAt: serverTimestamp(), updatedBy: uid, ...extra,
+  });
+  beforeEach(async () => {
+    await env.withSecurityRulesDisabled(async (c) => {
+      await setDoc(doc(c.firestore(), 'publicProjects/pub'), { title: 'Published', published: true });
+      await setDoc(doc(c.firestore(), 'publicProjects/draft'), { title: 'Draft', published: false });
+    });
+  });
+
+  it('anyone reads published projects; drafts only by editors', async () => {
+    const anon = env.unauthenticatedContext().firestore();
+    await assertSucceeds(getDoc(doc(anon, 'publicProjects/pub')));
+    await assertFails(getDoc(doc(anon, 'publicProjects/draft')));
+    await assertSucceeds(getDocs(query(collection(anon, 'publicProjects'), where('published', '==', true))));
+    await assertFails(getDocs(collection(anon, 'publicProjects')));
+    await assertSucceeds(getDoc(doc(env.authenticatedContext('o1', staffToken('owner')).firestore(), 'publicProjects/draft')));
+    await assertSucceeds(getDoc(doc(env.authenticatedContext('e1', staffToken('estimator')).firestore(), 'publicProjects/draft')));
+  });
+
+  it('owner and admin with two-step can create, edit and delete', async () => {
+    const own = env.authenticatedContext('o1', staffToken('owner')).firestore();
+    await assertSucceeds(setDoc(doc(own, 'publicProjects/new1'), project('o1')));
+    await assertSucceeds(setDoc(doc(own, 'publicProjects/new1'), project('o1', { townSlug: 'holland' })));
+    const adm = env.authenticatedContext('a1', staffToken('admin')).firestore();
+    await assertSucceeds(setDoc(doc(adm, 'publicProjects/new2'), project('a1', { townSlug: null, completed: '' })));
+    await assertSucceeds(deleteDoc(doc(adm, 'publicProjects/new2')));
+  });
+
+  it('estimators, visitors and editors without two-step cannot edit', async () => {
+    await assertFails(setDoc(doc(env.authenticatedContext('e1', staffToken('estimator')).firestore(), 'publicProjects/x'), project('e1')));
+    await assertFails(setDoc(doc(env.authenticatedContext('o1', staffToken('owner', false)).firestore(), 'publicProjects/x'), project('o1')));
+    await assertFails(setDoc(doc(env.authenticatedContext('v', anonToken).firestore(), 'publicProjects/x'), project('v')));
+    await assertFails(deleteDoc(doc(env.authenticatedContext('v', anonToken).firestore(), 'publicProjects/pub')));
+  });
+
+  it('rejects bad data: unknown fields, bad slug/type/town, someone else as author', async () => {
+    const own = env.authenticatedContext('o1', staffToken('owner')).firestore();
+    await assertFails(setDoc(doc(own, 'publicProjects/x'), project('o1', { price: 5000 })));
+    await assertFails(setDoc(doc(own, 'publicProjects/x'), project('o1', { slug: '../hack' })));
+    await assertFails(setDoc(doc(own, 'publicProjects/x'), project('o1', { type: 'roofing' })));
+    await assertFails(setDoc(doc(own, 'publicProjects/x'), project('o1', { townSlug: '12 Elm St, Holland' })));
+    await assertFails(setDoc(doc(own, 'publicProjects/x'), project('o1', { completed: 'last summer' })));
+    await assertFails(setDoc(doc(own, 'publicProjects/x'), project('someone-else')));
+  });
+});
+
+describe('Storage: portfolio photos', () => {
+  const put = (uid: string | null, token: TokenOptions | undefined, path: string, type = 'image/webp') => {
+    const ctx = uid ? env.authenticatedContext(uid, token) : env.unauthenticatedContext();
+    return uploadBytes(ref(ctx.storage(), path), img, { contentType: type });
+  };
+  it('owner/admin with two-step upload; anyone reads', async () => {
+    await assertSucceeds(put('o1', staffToken('owner'), 'public/projects/p1/after-1.webp'));
+    await assertSucceeds(getBytes(ref(env.unauthenticatedContext().storage(), 'public/projects/p1/after-1.webp')));
+  });
+  it('others cannot upload; no overwrite; images only', async () => {
+    await assertFails(put('e1', staffToken('estimator'), 'public/projects/p1/a.webp'));
+    await assertFails(put('o1', staffToken('owner', false), 'public/projects/p1/b.webp'));
+    await assertFails(put('v', anonToken, 'public/projects/p1/c.webp'));
+    await assertSucceeds(put('o1', staffToken('owner'), 'public/projects/p1/d.webp'));
+    await assertFails(put('o1', staffToken('owner'), 'public/projects/p1/d.webp'));
+    await assertFails(put('o1', staffToken('owner'), 'public/projects/p1/e.html', 'text/html'));
   });
 });

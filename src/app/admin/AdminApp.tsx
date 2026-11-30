@@ -2,13 +2,11 @@
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { signOut } from 'firebase/auth';
 import { collection, limit, onSnapshot, orderBy, query, type Timestamp } from 'firebase/firestore';
 import { httpsCallable } from 'firebase/functions';
-import { AppIcon } from '@/components/Brand';
-import { RollerLoader } from '@/components/RollerLoader';
-import { firebase, firebaseConfigured } from '@/lib/firebase';
-import { friendlyAuthError, useStaff, STAFF_ROLES } from '@/lib/staff';
+import { firebase } from '@/lib/firebase';
+import { friendlyAuthError } from '@/lib/staff';
+import { StaffGate, AdminShell } from './StaffGate';
 import type { ProjectType } from '../../../shared/estimateQuestions';
 import { CapacitySample } from './CapacitySample';
 import { ago, statusLabel, townName, typesLabel } from './format';
@@ -20,51 +18,10 @@ type Lead = {
 };
 
 export function AdminApp() {
-  const staff = useStaff();
-
-  if (!firebaseConfigured) return <Gate title="Dashboard">The dashboard needs Firebase settings.</Gate>;
-  if (staff.status === 'loading') return <RollerLoader label="Checking your sign-in" />;
-  if (staff.status === 'signed-out') return <Gate title="Staff dashboard"><Link className="btn btn-primary" href="/staff/sign-in">Sign in</Link></Gate>;
-  if (!staff.enrolled) return <Gate title="One more step">Customer information is only shown to staff who use two-step sign-in. <Link className="btn btn-primary" href="/staff/two-step">Set up two-step sign-in</Link></Gate>;
-  if (!staff.twoStep) return <Gate title="Sign in with your code">This session didn’t use your authenticator code. <button className="btn btn-primary" onClick={() => signOut(firebase().auth)}>Sign out and sign in again</button></Gate>;
-  if (!staff.role || !STAFF_ROLES.includes(staff.role)) return <NoRole email={staff.email} />;
-  return <Dashboard role={staff.role} email={staff.email} />;
+  return <StaffGate>{(staff) => <AdminShell active="/admin" staff={staff}><Dashboard role={staff.role} /></AdminShell>}</StaffGate>;
 }
 
-function Gate({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <section className="section">
-      <div className="wrap stack" style={{ '--gap': '18px', maxWidth: 560 } as React.CSSProperties}>
-        <AppIcon size={48} />
-        <h1>{title}</h1>
-        <div className="stack" style={{ '--gap': '14px' } as React.CSSProperties}>{children}</div>
-      </div>
-    </section>
-  );
-}
-
-function NoRole({ email }: { email: string }) {
-  const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState('');
-  async function claim() {
-    setBusy(true); setMsg('');
-    try {
-      await httpsCallable(firebase().functions, 'claimOwner')();
-      await firebase().auth.currentUser?.getIdToken(true); // pick up the new role
-    } catch (e) { setMsg(friendlyAuthError(e)); } finally { setBusy(false); }
-  }
-  return (
-    <Gate title="No staff access yet">
-      <p>{email} is signed in with two-step, but has no staff role. The owner can give you access.</p>
-      <p className="muted">Are you the owner setting this up for the first time?</p>
-      <button className="btn btn-primary" onClick={claim} disabled={busy}>{busy ? 'Checking…' : 'I’m the owner: claim owner access'}</button>
-      {msg && <p style={{ color: 'var(--danger)', fontWeight: 600 }} role="alert">{msg}</p>}
-      <button className="btn" onClick={() => signOut(firebase().auth)}>Sign out</button>
-    </Gate>
-  );
-}
-
-function Dashboard({ role, email }: { role: string; email: string }) {
+function Dashboard({ role }: { role: string }) {
   const [leads, setLeads] = useState<Lead[] | null>(null);
   const [error, setError] = useState('');
 
@@ -77,16 +34,7 @@ function Dashboard({ role, email }: { role: string; email: string }) {
   const weekAgo = Date.now() - 7 * 86400000;
 
   return (
-    <div className={styles.shell}>
-      <aside className={styles.side} aria-label="Dashboard sections">
-        <p className={styles.sideHead}><AppIcon size={28} /> Paragon · Staff</p>
-        <ul>
-          <li aria-current="page">Leads</li>
-          {['Estimates & quotes', 'Projects', 'Schedule', 'Customers', 'Photos', 'Reviews', 'Crew', 'Applications'].map((s) => <li key={s} className={styles.later}>{s}<span>later</span></li>)}
-        </ul>
-        <p className={styles.sideFoot}>{email}<br />{role}<br /><button className={styles.linkBtn} onClick={() => signOut(firebase().auth)}>Sign out</button></p>
-      </aside>
-      <div className={styles.main}>
+    <>
         <h1 className={styles.h1}>Leads</h1>
         {error && <p className={styles.preview} role="alert">{error}</p>}
         <div className={styles.stats}>
@@ -122,8 +70,7 @@ function Dashboard({ role, email }: { role: string; email: string }) {
         </section>
         {role === 'owner' && <StaffRoles />}
         <CapacitySample />
-      </div>
-    </div>
+    </>
   );
 }
 

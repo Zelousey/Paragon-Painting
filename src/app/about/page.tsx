@@ -1,7 +1,8 @@
 import Link from 'next/link';
 import type { Metadata } from 'next';
 import { credentials } from '@/content/site';
-import { Photo } from '@/components/Photo';
+import { ProjectImage } from '@/components/ProjectCard';
+import { crewPhoto } from '../../../shared/projects';
 
 export const metadata: Metadata = { title: 'About' };
 
@@ -13,10 +14,10 @@ export default function AboutPage() {
           <div className="stack" style={{ '--gap': '20px' } as React.CSSProperties}>
             <p className="eyebrow">About</p>
             <h1>A small crew from Holland, MA</h1>
-            <p className="lede">Draft text for the owner to rewrite: who we are, how long we have been painting, and why we started Paragon.</p>
+            <p className="lede">A local painting and power washing crew based in Holland, Massachusetts.</p>
             <p>We are a three-person crew. The people who quote your job are the people who paint it, and we would rather tell you a later start date than rush the work.</p>
           </div>
-          <Photo tone="#7d8a80" label="Crew photo (with consent)" ratio="4 / 3" />
+          <ProjectImage src={crewPhoto.src} alt="A Paragon painter at work on a garage trim job" ratio="3 / 4" />
         </div>
       </section>
       <section className="section">
