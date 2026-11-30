@@ -2,7 +2,7 @@ import Link from 'next/link';
 import type { Metadata } from 'next';
 import { credentials } from '@/content/site';
 import { ProjectImage } from '@/components/ProjectCard';
-import { crewPhoto } from '../../../shared/projects';
+import { crewPhotos } from '../../../shared/projects';
 
 export const metadata: Metadata = { title: 'About' };
 
@@ -17,7 +17,12 @@ export default function AboutPage() {
             <p className="lede">A local painting and power washing crew based in Holland, Massachusetts.</p>
             <p>We are a three-person crew. The people who quote your job are the people who paint it, and we would rather tell you a later start date than rush the work.</p>
           </div>
-          <ProjectImage src={crewPhoto.src} alt="A Paragon painter at work on a garage trim job" ratio="3 / 4" />
+          <ProjectImage src={crewPhotos[0].src} alt="Paragon crew" ratio="3 / 4" />
+        </div>
+      </section>
+      <section className="section">
+        <div className="wrap grid grid-3">
+          {crewPhotos.slice(1).map((c, i) => <ProjectImage key={c.src} src={c.srcSm ?? c.src} alt={`Paragon crew ${i + 2}`} ratio="3 / 4" />)}
         </div>
       </section>
       <section className="section">

@@ -110,6 +110,14 @@ export const starterProjects: PublicProject[] = [
 
 export const crewPhoto = p('crew', 'ladder', 'crew', 'Paragon crew at work');
 
+// TEMPORARY filler crew photos chosen by the owner (2026-11-30); to be replaced with
+// normal crew photos before the site is shared with customers.
+export const crewPhotos: ProjectPhoto[] = [
+  p('crew', 'filler-1', 'crew', 'Paragon crew'),
+  p('crew', 'filler-2', 'crew', 'Paragon crew'),
+  p('crew', 'filler-3', 'crew', 'Paragon crew'),
+];
+
 export function coverPhoto(pr: PublicProject): ProjectPhoto | undefined {
   return pr.photos.find((x) => x.kind === 'after') ?? pr.photos[0];
 }
