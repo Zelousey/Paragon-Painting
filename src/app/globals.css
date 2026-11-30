@@ -3,23 +3,29 @@
    one accent used only for primary actions. Motion scale borrowed from Zelos. */
 :root {
   color-scheme: light;
-  --paper: #f6f3ec;
-  --paper-2: #efeae0;
-  --card: #fbf9f5;
-  --ink: #1b2220;
-  --ink-2: #39423f;
-  --muted: #646b66;
-  --line: #d8d1c3;
-  --line-soft: #e6e0d4;
-  --accent: #23463f;      /* placeholder brand colour: deep spruce, until the logo arrives */
-  --accent-hover: #1a3631;
-  --accent-ink: #f7f5ef;
-  --ochre: #b07a2a;       /* small markers only */
-  --danger: #9b2c1f;
+  /* Blue theme taken from the van lettering and the app icon (docs/brand/). */
+  --paper: #f5f7fa;
+  --paper-2: #e9eef5;
+  --card: #ffffff;
+  --ink: #0e1a2e;
+  --ink-2: #2c3a52;
+  --muted: #5b6778;
+  --line: #d3dbe6;
+  --line-soft: #e4e9f0;
+  --navy: #0a2148;          /* app icon background */
+  --brand-blue: #2a62c4;    /* van lettering panel */
+  --brush-light: #67a7e4;   /* light end of the brush stroke */
+  --accent: #2a62c4;
+  --accent-hover: #1f4fa3;
+  --accent-ink: #ffffff;
+  --ochre: #67a7e4;         /* small highlight markers (kept name for existing styles) */
+  --danger: #b3261e;
   --ok: #2f6b3a;
 
-  --serif: 'Fraunces', Georgia, 'Times New Roman', serif;
+  --display: 'Archivo', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --serif: var(--display);  /* old name, now the heading font */
   --sans: 'Source Sans 3', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --brush: 'Permanent Marker', cursive;
 
   --radius: 2px;
   --gutter: clamp(16px, 4vw, 40px);
@@ -47,10 +53,10 @@ a { color: inherit; text-underline-offset: 3px; text-decoration-thickness: 1px; 
 a:hover { color: var(--accent); }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 
-h1, h2, h3 { font-family: var(--serif); font-weight: 500; line-height: 1.08; letter-spacing: -0.015em; margin: 0; }
+h1, h2, h3 { font-family: var(--display); font-weight: 700; line-height: 1.06; letter-spacing: -0.022em; margin: 0; font-variant-numeric: lining-nums; }
 h1 { font-size: clamp(2.4rem, 6.2vw, 4.6rem); }
 h2 { font-size: clamp(1.8rem, 3.6vw, 2.8rem); }
-h3 { font-size: 1.35rem; letter-spacing: -0.005em; }
+h3 { font-size: 1.25rem; font-weight: 650; letter-spacing: -0.01em; }
 p { margin: 0; }
 
 .wrap { width: 100%; max-width: var(--max); margin: 0 auto; padding: 0 var(--gutter); }
@@ -76,7 +82,7 @@ p { margin: 0; }
 .btn-row { display: flex; flex-wrap: wrap; gap: 12px; }
 
 /* Draft banner */
-.draft-bar { background: var(--ink); color: var(--paper); font-size: 0.85rem; text-align: center; padding: 6px var(--gutter); }
+.draft-bar { background: var(--navy); color: var(--paper); font-size: 0.85rem; text-align: center; padding: 6px var(--gutter); }
 
 /* Placeholder "photo" panels: replaced by real Paragon photography */
 .ph {
@@ -104,7 +110,7 @@ input[type='text'], input[type='email'], input[type='tel'], input[type='number']
   background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
 }
 textarea { min-height: 110px; resize: vertical; }
-input:focus, select:focus, textarea:focus { border-color: var(--accent); outline: none; box-shadow: 0 0 0 3px rgba(35,70,63,0.15); }
+input:focus, select:focus, textarea:focus { border-color: var(--accent); outline: none; box-shadow: 0 0 0 3px rgba(42,98,196,0.18); }
 fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
 
 /* Skeleton */

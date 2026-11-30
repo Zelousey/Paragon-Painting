@@ -15,7 +15,7 @@ export default function ServicesPage() {
         <div className="grid grid-3" style={{ marginTop: 32 }}>
           {services.map((s, i) => (
             <Link key={s.slug} href={`/services/${s.slug}`} style={{ textDecoration: 'none' }} className="stack">
-              <Photo tone={['#b7ad97', '#5d6c66', '#e4ddcf', '#8d8576', '#cdc5b3'][i % 5]} label={s.name} ratio="3 / 2" />
+              <Photo tone={['#9fb2c9', '#3d5778', '#d9e2ee', '#6f849f', '#c3cfdf'][i % 5]} label={s.name} ratio="3 / 2" />
               <h3 style={{ marginTop: 12 }}>{s.name}</h3>
               <p className="muted">{s.short}</p>
             </Link>

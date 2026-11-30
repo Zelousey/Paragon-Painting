@@ -13,9 +13,10 @@
 .steps li { display: grid; gap: 10px; border-top: 2px solid var(--ink); padding-top: 18px; }
 .stepN { font-family: var(--serif); font-size: 1.1rem; color: var(--ochre); }
 .reviews { margin-top: 36px; }
-.reviews blockquote { margin: 0; padding: 24px; background: var(--card); border: 1px solid var(--line); display: grid; gap: 16px; font-family: var(--serif); font-size: 1.15rem; line-height: 1.45; }
+.reviews blockquote { margin: 0; padding: 24px; background: var(--card); border: 1px solid var(--line); display: grid; gap: 16px; font-size: 1.12rem; line-height: 1.5; color: var(--ink-2); }
 .reviews footer { font-family: var(--sans); font-size: 0.92rem; }
 .final { background: var(--paper-2); }
+.trust a { color: var(--ink); font-weight: 600; }
 @media (max-width: 880px) {
   .heroGrid { grid-template-columns: 1fr; }
   .heroPhoto { --ratio: 4 / 3 !important; }

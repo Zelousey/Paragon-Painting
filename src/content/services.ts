@@ -30,7 +30,7 @@ export const services: Service[] = [
     intro:
       'New England weather is hard on paint. We scrape, sand and spot-prime bare wood, replace failed caulk and choose products suited to the surface and its exposure.',
     includes: ['Washing and scraping', 'Spot-priming bare wood', 'Caulking of gaps and joints', 'Landscaping protected'],
-    goodToKnow: ['Exterior season in Central Mass runs roughly May to October.', 'Homes built before 1978 are worked lead-safe.'],
+    goodToKnow: ['Exterior season in Central Mass runs roughly May to October.', 'Tell us if your home was built before 1978; it changes how the prep is done.'],
   },
   {
     slug: 'cabinet-painting',
@@ -82,10 +82,19 @@ export const services: Service[] = [
     slug: 'commercial-painting',
     name: 'Commercial painting',
     type: 'commercial',
-    short: 'Offices, shops, common areas and apartment turnovers, scheduled around your business.',
-    intro: 'We work evenings and weekends where needed, provide certificates of insurance, and keep units and common areas usable while we work.',
-    includes: ['After-hours scheduling', 'Certificates of insurance on request', 'Per-unit pricing for turnovers'],
-    goodToKnow: ['Property managers can set up a standing price list for unit turnovers.'],
+    short: 'Smaller commercial jobs, such as offices, shops and apartment turnovers, taken case by case.',
+    intro: 'We are a small crew, so we take on commercial work when we can schedule it properly. Send photos and your timeline and we will tell you honestly whether we can fit it in.',
+    includes: ['Evening or weekend work where possible', 'Apartment and rental turnovers', 'Common areas and small offices'],
+    goodToKnow: ['Availability depends on our schedule; larger commercial projects may not be a fit yet.'],
+  },
+  {
+    slug: 'power-washing',
+    name: 'Power washing',
+    type: 'exterior',
+    short: 'Siding, decks, fences and walkways cleaned, on its own or before painting.',
+    intro: 'A proper wash removes dirt, mildew and chalky old paint so new paint and stain bond well. We also wash houses and decks that just need a clean.',
+    includes: ['House siding', 'Decks and fences', 'Walkways and patios'],
+    goodToKnow: ['Soft-washing is used on surfaces that high pressure would damage.'],
   },
   {
     slug: 'specialty',

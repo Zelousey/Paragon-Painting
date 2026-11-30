@@ -1,5 +1,6 @@
 import Link from 'next/link';
-import { site } from '@/content/site';
+import { site, credentials } from '@/content/site';
+import { VanLogo, AppIcon } from './Brand';
 import { services } from '@/content/services';
 import styles from './SiteFooter.module.css';
 
@@ -8,11 +9,12 @@ export function SiteFooter() {
     <footer className={styles.footer}>
       <div className={`wrap ${styles.grid}`}>
         <div className="stack">
-          <p className={styles.name}>{site.name}</p>
+          <VanLogo size="md" powerWashing />
           <p className="muted">Based in {site.base}. Serving towns within about 40 minutes.</p>
           <p>
-            <a href={`tel:${site.phone.replace(/[^0-9]/g, '')}`}>{site.phone}</a>
-            <br />
+            {site.phones.map((ph) => (
+              <span key={ph.tel}><a href={`tel:${ph.tel}`}>{ph.display}</a><br /></span>
+            ))}
             <a href={`mailto:${site.email}`}>{site.email}</a>
           </p>
         </div>
@@ -35,12 +37,12 @@ export function SiteFooter() {
           </ul>
         </div>
         <div>
-          <p className={styles.head}>Credentials</p>
-          <ul className="muted">
-            <li>{site.hic}</li>
-            <li>{site.leadSafe}</li>
-            <li>{site.insured}</li>
-          </ul>
+          <p className={styles.head}>{credentials.length ? 'Credentials' : 'Paragon'}</p>
+          {credentials.length ? (
+            <ul className="muted">{credentials.map((c) => <li key={c}>{c}</li>)}</ul>
+          ) : (
+            <AppIcon size={56} />
+          )}
         </div>
       </div>
       <div className={`wrap ${styles.legal}`}>

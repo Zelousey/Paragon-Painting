@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import type { Metadata } from 'next';
-import { site } from '@/content/site';
+import { credentials } from '@/content/site';
 import { Photo } from '@/components/Photo';
 
 export const metadata: Metadata = { title: 'About' };
@@ -22,8 +22,8 @@ export default function AboutPage() {
       <section className="section">
         <div className="wrap grid grid-3">
           <div className="stack"><h3>How we work</h3><p className="muted">Protect everything, prepare properly, two finish coats as standard, clean up every day.</p></div>
-          <div className="stack"><h3>Lead-safe</h3><p className="muted">Homes built before 1978 may have lead paint. We follow lead-safe work practices and give you the required information before work starts.</p></div>
-          <div className="stack"><h3>Credentials</h3><ul className="muted" style={{ paddingLeft: 18, margin: 0 }}><li>{site.hic}</li><li>{site.leadSafe}</li><li>{site.insured}</li></ul></div>
+          <div className="stack"><h3>Older homes</h3><p className="muted">Homes built before 1978 may have lead paint. Tell us when your home was built and we will plan the work around it.</p></div>
+          <div className="stack"><h3>Painting &amp; power washing</h3><p className="muted">Interior and exterior painting, cabinets, decks, drywall repair and power washing.</p>{credentials.length > 0 && <ul className="muted" style={{ paddingLeft: 18, margin: 0 }}>{credentials.map((c) => <li key={c}>{c}</li>)}</ul>}</div>
         </div>
       </section>
       <section className="section">

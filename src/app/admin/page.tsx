@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { AppIcon } from '@/components/Brand';
 import styles from './admin.module.css';
 
 export const metadata: Metadata = { title: 'Dashboard preview', robots: { index: false, follow: false } };
@@ -26,7 +27,7 @@ export default function AdminPreview() {
   return (
     <div className={styles.shell}>
       <aside className={styles.side} aria-label="Dashboard sections">
-        <p className={styles.sideHead}>Paragon · Staff</p>
+        <p className={styles.sideHead}><AppIcon size={28} /> Paragon · Staff</p>
         <ul>{sections.map((s, i) => <li key={s} aria-current={i === 0 ? 'page' : undefined}>{s}</li>)}</ul>
       </aside>
       <div className={styles.main}>
@@ -48,7 +49,7 @@ export default function AdminPreview() {
                 {leads.map((l) => (
                   <tr key={l.ref}>
                     <td className={styles.mono}>{l.ref}</td><td>{l.name}</td><td>{l.town}</td><td>{l.type}</td><td>{l.photos}</td>
-                    <td>{l.pre1978 ? <span className={styles.flag}>Lead-safe</span> : '–'}</td><td className="muted">{l.src}</td>
+                    <td>{l.pre1978 ? <span className={styles.flag}>Pre-1978</span> : '–'}</td><td className="muted">{l.src}</td>
                     <td><span className={styles.status} data-s={l.status}>{l.status}</span></td><td className="muted">{l.age}</td>
                   </tr>
                 ))}

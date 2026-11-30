@@ -11,7 +11,7 @@ export default function ContactPage() {
         <p className="eyebrow">Contact</p>
         <h1>Talk to us</h1>
         <p className="lede">The fastest way to a price is the photo estimate. For anything else, call or email.</p>
-        <p><strong>Phone:</strong> <a href={`tel:${site.phone.replace(/[^0-9]/g, '')}`}>{site.phone}</a><br /><strong>Email:</strong> <a href={`mailto:${site.email}`}>{site.email}</a><br /><strong>Hours:</strong> {site.hours}<br /><strong>Based in:</strong> {site.base}</p>
+        <p>{site.phones.map((ph) => <span key={ph.tel}><strong>{ph.label}:</strong> <a href={`tel:${ph.tel}`}>{ph.display}</a><br /></span>)}<strong>Email:</strong> <a href={`mailto:${site.email}`}>{site.email}</a><br /><strong>Hours:</strong> {site.hours}<br /><strong>Based in:</strong> {site.base}</p>
         <div className="btn-row"><Link href="/estimate" className="btn btn-primary">Get an estimate</Link></div>
       </div>
     </section>

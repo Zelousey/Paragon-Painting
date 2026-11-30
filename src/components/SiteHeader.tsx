@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { VanLogo } from './Brand';
 import styles from './SiteHeader.module.css';
 
 const nav = [
@@ -12,16 +13,6 @@ const nav = [
   { href: '/about', label: 'About' },
   { href: '/careers', label: 'Careers' },
 ];
-
-export function Wordmark() {
-  // Text wordmark until the real logo file arrives.
-  return (
-    <span className={styles.wordmark}>
-      <span className={styles.mark} aria-hidden="true" />
-      Paragon<span className={styles.wmLight}> Painting</span>
-    </span>
-  );
-}
 
 export function SiteHeader() {
   const path = usePathname();
@@ -35,7 +26,7 @@ export function SiteHeader() {
       <header className={styles.header}>
         <div className={`wrap ${styles.bar}`}>
           <Link href="/" className={styles.home} aria-label="Paragon Painting, home">
-            <Wordmark />
+            <VanLogo size="sm" />
           </Link>
           <nav className={styles.nav} aria-label="Main">
             {nav.map((n) => (

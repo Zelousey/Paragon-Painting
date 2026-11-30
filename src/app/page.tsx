@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { services } from '@/content/services';
 import { sampleProjects } from '@/content/projects';
 import { towns } from '@/content/towns';
-import { site } from '@/content/site';
+import { site, mainPhone, credentials } from '@/content/site';
 import { Photo } from '@/components/Photo';
 import { BeforeAfter } from '@/components/BeforeAfter';
 import { ProjectCard } from '@/components/ProjectCard';
@@ -30,7 +30,7 @@ export default function Home() {
       <section className={styles.hero}>
         <div className={`wrap ${styles.heroGrid}`}>
           <div className={styles.heroText}>
-            <p className="eyebrow">House painting · Holland, MA and nearby towns</p>
+            <p className="eyebrow">Painting &amp; power washing · Holland, MA and nearby towns</p>
             <h1>Painting done carefully, the way you would do it yourself.</h1>
             <p className="lede">Interior, exterior and cabinet painting from a local crew. Start with a few photos from your phone. A person reviews every request.</p>
             <div className="btn-row">
@@ -38,9 +38,10 @@ export default function Home() {
               <Link href="/work" className="btn">View our work</Link>
             </div>
             <ul className={styles.trust}>
-              <li>{site.hic}</li>
-              <li>{site.leadSafe}</li>
-              <li>{site.insured}</li>
+              <li>Based in Holland, MA</li>
+              <li>Painting &amp; power washing</li>
+              <li>Call <a href={`tel:${mainPhone.tel}`}>{mainPhone.display}</a></li>
+              {credentials.map((c) => <li key={c}>{c}</li>)}
             </ul>
           </div>
           <Photo tone={featured.tone[1]} label="Hero photo: finished exterior" ratio="4 / 5" className={styles.heroPhoto} />
@@ -133,7 +134,7 @@ export default function Home() {
           <p className="lede">Send a few photos. We will reply with next steps, usually within two business days.</p>
           <div className="btn-row">
             <Link href="/estimate" className="btn btn-primary">Get an estimate</Link>
-            <a href={`tel:${site.phone.replace(/[^0-9]/g, '')}`} className="btn">Call {site.phone}</a>
+            <a href={`tel:${mainPhone.tel}`} className="btn">Call {mainPhone.display}</a>
           </div>
         </div>
       </section>

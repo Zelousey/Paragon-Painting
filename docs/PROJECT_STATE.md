@@ -1,6 +1,6 @@
 # Project state
 
-_Last updated 2026-11-29._
+_Last updated 2026-11-30._
 
 ## Done
 - Planning docs moved from the Zelos repository (`docs/planning/`).
@@ -14,7 +14,8 @@ _Last updated 2026-11-29._
 - No backend: nothing is stored or sent. Photos only preview in the browser.
 - Placeholder photos (striped colour panels), sample projects and reviews, placeholder phone/email/HIC/licence.
 - Map is a schematic SVG (real MapLibre map in Milestone 7).
-- Text wordmark stands in for the logo; brand colour is a placeholder deep green.
+- Logos are SVG recreations of the van lettering and the app-icon concept (see `/brand`, not linked from the site).
+- No HIC number or lead-safe licence yet, so none is shown.
 - No automated test suite yet (Playwright + axe planned in M1–M3).
 - Online deposits deliberately left out (owner decision).
 

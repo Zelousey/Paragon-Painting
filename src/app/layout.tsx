@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
-import '@fontsource/fraunces/400.css';
-import '@fontsource/fraunces/500.css';
+import '@fontsource/archivo/600.css';
+import '@fontsource/archivo/700.css';
+import '@fontsource/permanent-marker/400.css';
 import '@fontsource/source-sans-3/400.css';
 import '@fontsource/source-sans-3/600.css';
 import '@fontsource/source-sans-3/700.css';
@@ -15,7 +16,7 @@ export const metadata: Metadata = {
   robots: isDraft ? { index: false, follow: false } : undefined,
 };
 
-export const viewport: Viewport = { themeColor: '#f6f3ec', width: 'device-width', initialScale: 1 };
+export const viewport: Viewport = { themeColor: '#0a2148', width: 'device-width', initialScale: 1 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
