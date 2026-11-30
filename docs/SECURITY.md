@@ -18,7 +18,7 @@ leads, customers, the audit log or counters from a browser, including the owner.
 | `auditLog` | Append-only log of important actions | owner | functions only |
 | `users` | Staff profiles | self, owner | functions only |
 | `counters`, `rateLimits` | Reference numbers, daily limits (hashed keys) | nobody | functions only |
-| `publicProjects` | Portfolio projects (title, town, photos, wording, published) | anyone if published; signed-in staff all | **owner/admin**, every field checked by the rules; each change logged by `onProjectWrite` |
+| `publicProjects` | Portfolio projects (title, town, photos, wording, published) | anyone if published; signed-in staff all | **owner/admin**, every field checked by the rules; each change logged by `auditProjectWrites` |
 | `publicReviews` | Website reviews (later) | anyone | functions only |
 
 ## Storage
