@@ -16,9 +16,16 @@ _Last updated 2026-11-30._
   - Real-browser run on a phone-sized screen against the emulators: request saved as EST-2026-0001.
   - Docs: `docs/FIREBASE_SETUP.md`, `docs/SECURITY.md`, `docs/WISP_DRAFT.md`.
 
+- **Milestone 1b (code done, not yet deployed):** staff sign-in (`/staff/sign-in`) with
+  authenticator-app two-step, two-step set-up page with QR code, owner claim and staff-role
+  functions, dashboard showing real leads live with a lead detail page (contact, address, answers,
+  private photos), automatic deploys of rules + functions from `main` (`.github/workflows/deploy.yml`),
+  TOTP switched on by the deploy. Browser-checked against the emulators up to the two-step set-up;
+  the code step itself can only be tested on the real project.
+
 ## Not done yet
-- Milestone 1b: staff sign-in with two-step (TOTP), owner role set-up, admin reading real leads,
-  App Check, notification email to the owner on a new request, first deploy. Needs the real project.
+- First deploy (merge to `main`), App Hosting set-up, owner's first sign-in (docs/FIREBASE_SETUP.md §8).
+- Email to the owner on each new request; App Check.
 - Placeholder photos, sample projects and reviews; schematic map; no HIC/lead-safe numbers yet.
 - Online deposits deliberately left out.
 

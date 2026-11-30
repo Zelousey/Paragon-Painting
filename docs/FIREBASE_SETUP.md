@@ -60,3 +60,16 @@ stored as the GitHub secret `FIREBASE_SERVICE_ACCOUNT`. One-time set-up:
 **The website** is deployed by **Firebase App Hosting** (set up when the first version is merged into
 `main`): Firebase console → Build → App Hosting → Get started → connect GitHub → repository
 `Zelousey/paragon-painting`, root directory `/`, live branch `main`, automatic rollouts on.
+
+## 8. First sign-in as the owner (after the first deploy)
+1. Firebase console → Authentication → **Settings → upgrade to Identity Platform** (if not done yet).
+   The deploy then switches on authenticator-app two-step codes automatically
+   (`scripts/enable-totp.mjs`; the console itself only offers text-message codes).
+2. Authentication → **Users → Add user**: `paragonpainting@yahoo.com` and a strong password
+   (this is the email on the owner list in `functions/.env.paragon-611c8`).
+3. On the website, go to `/staff/sign-in`, sign in, and follow **Set up two-step sign-in** with an
+   authenticator app (Google Authenticator, Microsoft Authenticator, …).
+4. Sign in again (password + 6-digit code) → the dashboard offers **"I'm the owner: claim owner
+   access"** → leads appear.
+5. Other staff: add their account in Authentication → Users, give them a role in the dashboard's
+   **Staff access** box, and they set up their own two-step sign-in.

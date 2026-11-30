@@ -42,6 +42,11 @@ jobs:
           echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/sa.json" >> "$GITHUB_ENV"
       - name: Deploy
         run: npx firebase deploy --only firestore,storage,functions --project prod --non-interactive
+      # Authenticator-app two-step sign-in. Fails (without stopping the deploy) until the project
+      # is upgraded to Identity Platform in Authentication → Settings.
+      - name: Enable two-step (TOTP) sign-in
+        continue-on-error: true
+        run: node scripts/enable-totp.mjs paragon-611c8
       - name: Remove credentials
         if: always()
         run: rm -f "$RUNNER_TEMP/sa.json"

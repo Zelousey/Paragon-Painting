@@ -19,7 +19,7 @@ export function SiteHeader() {
   const [open, setOpen] = useState(false);
   useEffect(() => setOpen(false), [path]);
   const inEstimate = path?.startsWith('/estimate');
-  const inAdmin = path?.startsWith('/admin');
+  const inAdmin = path?.startsWith('/admin') || path?.startsWith('/staff');
 
   return (
     <>
