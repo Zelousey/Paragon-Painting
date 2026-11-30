@@ -2,7 +2,7 @@ import { onDocumentWritten } from 'firebase-functions/v2/firestore';
 import { db, FieldValue } from './admin';
 
 /** Writes an audit-log line whenever a portfolio project is created, changed or deleted. */
-export const onProjectWrite = onDocumentWritten({ document: 'publicProjects/{id}', region: 'us-east1' }, async (event) => {
+export const auditProjectWrites = onDocumentWritten({ document: 'publicProjects/{id}', region: 'us-east1' }, async (event) => {
   const before = event.data?.before.data();
   const after = event.data?.after.data();
   const action = !before ? 'project.created' : !after ? 'project.deleted' : 'project.updated';
