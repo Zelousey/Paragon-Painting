@@ -1,0 +1,38 @@
+rules_version = '2';
+
+// Paragon Painting: Cloud Storage security rules.
+//
+// estimate-uploads/{uid}/{draftId}/{file}
+//   A visitor (signed in anonymously by the estimate form) may CREATE photos only in their
+//   own folder: images only, at most 25 MB each, no overwriting, no reading back, no listing.
+//   When the request is submitted, the submitEstimate function copies them to
+//   estimates/{requestId}/originals/ (server-only) and deletes the upload copies.
+//   Unsubmitted uploads are removed by a bucket lifecycle rule (see docs/FIREBASE_SETUP.md).
+//
+// estimates/**  Customer originals. Staff with two-step sign-in may read; nobody writes
+//   from a browser. Originals are never overwritten.
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    function role() { return request.auth != null ? request.auth.token.get('role', '') : ''; }
+    function twoStep() { return request.auth != null && request.auth.token.firebase.get('sign_in_second_factor', null) != null; }
+    function isStaff() { return role() in ['owner', 'admin', 'estimator'] && twoStep(); }
+
+    match /estimate-uploads/{uid}/{draftId}/{file} {
+      allow create: if resource == null
+        && request.auth != null
+        && request.auth.uid == uid
+        && draftId.matches('^[A-Za-z0-9-]{8,64}$')
+        && file.matches('^[0-9]{1,2}-[A-Za-z0-9._-]{1,80}$')
+        && request.resource.size > 0
+        && request.resource.size <= 25 * 1024 * 1024
+        && request.resource.contentType.matches('image/(jpeg|png|webp|heic|heif)');
+      allow read, update, delete: if false;
+    }
+
+    match /estimates/{rest=**} {
+      allow read: if isStaff();
+      allow write: if false;
+    }
+  }
+}

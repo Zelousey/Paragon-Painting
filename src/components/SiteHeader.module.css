@@ -1,0 +1,19 @@
+.header { position: sticky; top: 0; z-index: 50; background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+.bar { display: flex; align-items: center; gap: 28px; min-height: 72px; }
+.home { text-decoration: none; margin-right: auto; display: block; padding: 6px 0; }
+.nav { display: flex; gap: 24px; }
+.nav a { text-decoration: none; font-weight: 600; font-size: 0.98rem; color: var(--ink-2); padding: 6px 0; border-bottom: 1px solid transparent; }
+.nav a:hover, .nav a[aria-current='page'] { color: var(--ink); border-bottom-color: var(--ink); }
+.cta { min-height: 42px; }
+.menuBtn { display: none; min-height: 42px; padding: 0 14px; font: 600 0.95rem var(--sans); background: transparent; border: 1px solid var(--line); border-radius: var(--radius); color: var(--ink); }
+.mobileNav { display: grid; border-top: 1px solid var(--line); background: var(--paper); }
+.mobileNav a { padding: 14px var(--gutter); text-decoration: none; font-weight: 600; border-bottom: 1px solid var(--line-soft); }
+.mobileCta { display: none; }
+
+@media (max-width: 880px) {
+  .nav, .cta { display: none; }
+  .menuBtn { display: inline-flex; align-items: center; }
+  .mobileCta { display: block; position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; padding: 10px var(--gutter) calc(10px + env(safe-area-inset-bottom)); background: rgba(255, 255, 255, 0.97); border-top: 1px solid var(--line); }
+  .mobileCta :global(.btn) { width: 100%; }
+}
+@media (min-width: 881px) { .mobileNav { display: none; } }

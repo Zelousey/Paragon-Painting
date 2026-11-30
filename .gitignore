@@ -1,0 +1,17 @@
+node_modules/
+.next/
+out/
+*.tsbuildinfo
+next-env.d.ts
+.env*
+!.env.example
+.firebase/
+*-debug.log
+.next-e2e/
+firebase-debug.log
+firestore-debug.log
+storage-debug.log
+ui-debug.log
+# Function settings that hold no secrets (owner email list only) are committed:
+!functions/.env.paragon-611c8
+!functions/.env.demo-paragon
