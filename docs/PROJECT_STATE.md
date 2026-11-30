@@ -23,5 +23,5 @@ _Last updated 2026-11-30._
 - Online deposits deliberately left out.
 
 ## Next recommended action
-Owner creates the Firebase project (`docs/FIREBASE_SETUP.md`, steps 1–5) and sends the web-app
-settings. Then Milestone 1b.
+Firebase project paragon-611c8 created and web settings added (apphosting.yaml). Owner confirms
+steps 3–4 (sign-in methods incl. two-step, database, storage). Then deploy set-up and Milestone 1b.

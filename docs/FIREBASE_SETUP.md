@@ -1,6 +1,6 @@
 # Firebase setup (owner steps)
 
-The code runs today against local emulators (a fake project called `demo-paragon`). To go live,
+The code runs today against local emulators (a fake project called `demo-paragon`). The real project is **paragon-611c8**. To go live,
 Paragon needs its own Firebase project. These steps are done once, in a browser, signed in with
 the Google account that should own the business data (ideally a business account, not personal).
 

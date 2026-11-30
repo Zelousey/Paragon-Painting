@@ -14,10 +14,10 @@
 | 2026-11-30 | Services: commercial = smaller jobs case by case; decks and drywall repair kept; **power washing** confirmed by the owner | |
 | 2026-11-30 | **Logo = the owner's image, used exactly** (`docs/brand/logo-original.jpg`), background removed for the site (`public/brand/`). The app icon stays the small mark | Replaces the earlier redrawn lettering |
 | 2026-11-30 | Milestone 1 split: **1a** (Firebase rules, estimate saving, tests) done; **1b** staff sign-in with two-step, owner role, admin reading real leads, App Check, first deploy | 1b needs the real Firebase project |
+| 2026-11-30 | Firebase project created: **paragon-611c8**; web app "Paragon website" | Public web settings in `apphosting.yaml`; Google Analytics was switched on at creation but the site does not load it |
 
 ## Still open
 - Domain name (check availability; short and spellable matters more than including "network")
-- Original logo files, if a designer made them (the site uses SVG recreations for now)
 - The three crew members' employment status (W-2?)
-- Services actually offered; past job photos and prices
+- Past job photos (owner gathering them) and past prices for the pricing engine
 - Reference site screenshots (objectivetrading.info vs agentictrading.info)

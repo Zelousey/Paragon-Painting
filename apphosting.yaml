@@ -1,0 +1,20 @@
+# Firebase App Hosting settings for the website (Next.js).
+# The NEXT_PUBLIC_FIREBASE_* values are the web app's public identifiers (they are sent to
+# every visitor's browser by design). Security comes from firestore.rules, storage.rules and
+# the Cloud Functions, not from keeping these secret. Never put real secrets in this file.
+runConfig:
+  minInstances: 0
+  maxInstances: 2
+env:
+  - variable: NEXT_PUBLIC_FIREBASE_API_KEY
+    value: AIzaSyAcqbPiOM_hlsUcG-kpaZc_2wReGBSLuuk
+  - variable: NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN
+    value: paragon-611c8.firebaseapp.com
+  - variable: NEXT_PUBLIC_FIREBASE_PROJECT_ID
+    value: paragon-611c8
+  - variable: NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET
+    value: paragon-611c8.firebasestorage.app
+  - variable: NEXT_PUBLIC_FIREBASE_APP_ID
+    value: 1:1001303794481:web:2afa128757c1013697c610
+  - variable: NEXT_TELEMETRY_DISABLED
+    value: "1"

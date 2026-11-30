@@ -1,5 +1,7 @@
 {
   "projects": {
-    "default": "demo-paragon"
+    "default": "paragon-611c8",
+    "prod": "paragon-611c8",
+    "emulator": "demo-paragon"
   }
 }
