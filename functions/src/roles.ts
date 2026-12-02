@@ -9,8 +9,8 @@ import { addAudit } from './audit';
 // project in functions/.env.<project> (never a password, just the account's email).
 const OWNER_EMAILS = defineString('OWNER_EMAILS', { default: '' });
 
-export const STAFF_ROLES = ['owner', 'admin', 'estimator'] as const;
-const ASSIGNABLE = ['admin', 'estimator'] as const;
+export const STAFF_ROLES = ['owner', 'admin', 'estimator', 'crew'] as const;
+const ASSIGNABLE = ['admin', 'estimator', 'crew'] as const;
 
 function emailSignIn(req: CallableRequest) {
   return (req.auth?.token.firebase as { sign_in_provider?: string } | undefined)?.sign_in_provider === 'password';
@@ -47,14 +47,15 @@ export const claimOwner = onCall({ region: 'us-east1', maxInstances: 2, invoker:
   return { role: 'owner' };
 });
 
-/** Owner only: give an existing account the admin or estimator role, or remove its role. */
+/** Owner only: give an existing account the admin, estimator or crew role (and a display name), or remove its role. */
 export const setStaffRole = onCall({ region: 'us-east1', maxInstances: 2, invoker: 'public' }, async (req) => {
   const uid = req.auth?.uid;
   if (!uid || req.auth?.token.role !== 'owner' || !emailSignIn(req)) throw new HttpsError('permission-denied', 'Only the owner can change staff roles.');
   const email = typeof req.data?.email === 'string' ? req.data.email.trim().toLowerCase() : '';
   const role = req.data?.role;
+  const name = typeof req.data?.name === 'string' ? req.data.name.trim().slice(0, 60) : '';
   if (!email || !(role === 'none' || (ASSIGNABLE as readonly string[]).includes(role))) {
-    throw new HttpsError('invalid-argument', 'Give an email and a role (admin, estimator or none).');
+    throw new HttpsError('invalid-argument', 'Give an email and a role (admin, estimator, crew or none).');
   }
   let target;
   try { target = await getAuth().getUserByEmail(email); } catch { throw new HttpsError('not-found', 'No account with that email. Create it in Firebase Authentication first.'); }
@@ -63,7 +64,7 @@ export const setStaffRole = onCall({ region: 'us-east1', maxInstances: 2, invoke
   await getAuth().setCustomUserClaims(target.uid, role === 'none' ? {} : { role });
   if (role === 'none') await getAuth().revokeRefreshTokens(target.uid); // signs them out everywhere
   const batch = db.batch();
-  batch.set(db.collection('users').doc(target.uid), { email, role: role === 'none' ? null : role, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+  batch.set(db.collection('users').doc(target.uid), { email, role: role === 'none' ? null : role, ...(name ? { name } : {}), updatedAt: FieldValue.serverTimestamp() }, { merge: true });
   addAudit(batch, { action: 'role.changed', entity: 'users', entityId: target.uid, actor: { uid, role: 'owner', anonymous: false }, details: { email, role } });
   await batch.commit();
   return { email, role };

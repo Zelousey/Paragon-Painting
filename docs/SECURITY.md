@@ -16,9 +16,15 @@ leads, customers, the audit log or counters from a browser, including the owner.
 | `customers` | Name, email, phone, contact preference, SMS consent (with the wording and time) | signed-in staff | functions only |
 | `properties` | **Exact address** (private), town, year-built answer | signed-in staff | functions only |
 | `auditLog` | Append-only log of important actions | owner | functions only |
-| `users` | Staff profiles | self, owner | functions only |
+| `users` | Staff profiles (email, display name, role) | self, any staff member (to show who is assigned) | functions only |
 | `counters`, `rateLimits` | Reference numbers, daily limits (hashed keys) | nobody | functions only |
 | `publicProjects` | Portfolio projects (title, town, photos, wording, published) | anyone if published; signed-in staff all | **owner/admin**, every field checked by the rules (edit audit log: to be re-added) |
+| `jobs` | Internal jobs (#101, #102 …): title, status, customer contact, address, dates, assigned crew uids, lead it came from. **No money** | office staff; crew only if their uid is in `assigned` | office staff create/edit (every field checked; job number can't change); owner/admin delete |
+| `jobs/{id}/private/office` | Quote and internal notes | office staff only (never crew) | office staff |
+| `jobs/{id}/checklists` | Checklists copied from templates onto the job: items, ticks, who/when, notes, values, photos, supplies | office staff; assigned crew | office staff create/edit/remove; **assigned crew may only change items** (same number of items) and the finished time |
+| `jobs/{id}/activity` | Job timeline (created, status changes, checklist ticks, notes). `internal: true` = staff only | office staff; assigned crew | append-only by office or assigned crew, signed with their own uid and the server time; nobody edits or deletes |
+| `checklistTemplates` | Reusable checklist templates | any staff | office staff |
+| `counters/jobs` | Next job number | office staff | office staff, only +1 at a time (in a transaction) |
 | `publicReviews` | Website reviews (later) | anyone | functions only |
 
 ## Storage
@@ -26,11 +32,15 @@ leads, customers, the audit log or counters from a browser, including the owner.
 |---|---|
 | `estimate-uploads/{uid}/{draftId}/{n}-{name}` | create only, by that visitor; images ≤ 25 MB; no overwrite/read/delete |
 | `estimates/{requestId}/originals/…` | signed-in staff read; never written from a browser; never overwritten |
+| `jobs/{jobId}/…` | any signed-in staff member (office or crew) reads and adds checklist photos (JPEG/WebP ≤ 15 MB, no overwrite, no delete). Resized and stripped of location data in the browser |
 | `public/projects/{projectId}/…` | anyone reads; owner/admin add (JPEG/WebP ≤ 15 MB, no overwrite) or delete. Photos are resized and stripped of metadata (incl. GPS) in the browser before upload |
 
 ## Staff roles
 `owner` (claimed **once** by an account on `OWNER_EMAILS`; later claims are refused), `admin`, `estimator`
-(given by the owner through `setStaffRole`). Roles are token claims set only by functions; removing a
+and `crew` (given by the owner through `setStaffRole`, with an optional display name). "Office staff" =
+owner, admin, estimator: they see leads, customers, all jobs and money. **Crew** see only the jobs
+they're assigned to, can tick checklist items, add notes/photos and timeline updates, and never see
+leads, customer records outside their jobs, quotes or internal notes. Roles are token claims set only by functions; removing a
 role also signs that person out everywhere. Every role change is in the audit log.
 
 ## Abuse limits
@@ -38,7 +48,7 @@ role also signs that person out everywhere. Every role change is in the audit lo
 is wired as a switch (`ENFORCE_APP_CHECK`) and turned on once the real site key exists.
 
 ## Tests
-`npm run test:emulators` runs 41 tests: validation, every rule above (allowed and denied cases), and
+`npm run test:emulators` runs 54 tests (13 for jobs, checklists, templates, activity and crew limits): validation, every rule above (allowed and denied cases), and
 an end-to-end submission (anonymous sign-in → uploads → function → records, photos, audit line,
 rate limit), and the owner/role functions refusing anyone they should. A real-browser run of the form on a phone-sized screen also passed on 2026-11-30.
 
@@ -48,3 +58,14 @@ email + password. To compensate: use a long, unique password; set a password pol
 Authentication → Settings → Password policy (free); remove staff roles the day someone leaves. A free
 alternative with two-step is "Sign in with Google" using Google accounts that have Google's own 2-Step
 Verification turned on: ask Claude to switch staff sign-in to that.
+
+## Known limits of the job rules (2026-12-02)
+- **"A job can't be completed until its required checklists are done" is enforced by the dashboard, not
+  the database rules**: rules can't look inside a job's checklists. Only office staff can change a job's
+  status at all, so the risk is an office user bypassing the screen on purpose. A server function can
+  enforce it later if needed.
+- Assigned crew could, by bypassing the screen, reword a checklist item or change its required/photo
+  flags (the rules check they keep the same number of items, not each item's wording). Every tick is
+  stamped with who did it and when, and the timeline records changes.
+- Job photos are readable by any staff member, not only the assigned crew (Storage rules can't read the
+  job's crew list cheaply). They are never public.

@@ -18,6 +18,9 @@
 | 2026-11-30 | **Projects are edited in the dashboard** (Projects & map): owner/admin add, edit, hide, reorder and delete projects; the town puts a project on the map; changes show on the site within about a minute | Starter projects show until the owner adds them to the editor |
 | 2026-11-30 | **Two-step sign-in removed** by the owner (needs a paid upgrade). Staff use email + password; owner can be claimed only once | Free option for later: Google sign-in with Google's 2-Step Verification |
 | 2026-11-30 | Firebase project created: **paragon-611c8**; web app "Paragon website" | Public web settings in `apphosting.yaml`; Google Analytics was switched on at creation but the site does not load it |
+| 2026-12-02 | **Checklist system + jobs** (owner's master spec, priority 1): jobs numbered from #101 with Current/Future/Past lists; reusable checklist templates (10 built-in from the spec) copied onto jobs; items can require photos, measurements, quantities or notes, be assigned to someone, and record who ticked them and when; templates marked "required to finish" block completing a job | Copies, not links: editing a template never changes a checklist already on a job |
+| 2026-12-02 | New staff role **crew** (painters): see only their assigned jobs; no leads, quotes or internal notes. Quote and internal notes stored separately (`jobs/{id}/private/office`) so crew can't read them | Owner + 2 staff now; more later |
+| 2026-12-02 | Customer portal, calendar, performance dashboard, notifications: **later**, in that order after checklists are in use | Spec puts checklists first; timeline entries already marked staff-only vs shareable for the portal |
 
 ## Still open
 - Domain name (check availability; short and spellable matters more than including "network")

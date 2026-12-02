@@ -1,6 +1,6 @@
 # Project state
 
-_Last updated 2026-11-30._
+_Last updated 2026-12-02._
 
 ## Done
 - Planning docs (`docs/planning/`), decisions (`docs/DECISIONS.md`).
@@ -29,12 +29,25 @@ _Last updated 2026-11-30._
   resizing with metadata removal; Firestore/Storage rules + 6 new rule tests; audit trigger.
   Also fixes the failed first deploy (missing ENFORCE_APP_CHECK value).
 
+- **Live:** site on App Hosting, rules + functions deployed from `main`, owner account claimed.
+
+- **Jobs + checklist system (2026-12-02):** Jobs (Current/Future/Past, #101 numbering, create from an
+  estimate request), job page (customer, crew, office-only quote/notes, status with completion blocked
+  by unfinished required checklists, checklists with progress bars, activity timeline with staff-only
+  notes), checklist runner (tick with who/when, photo-required and value-required checks, measurements,
+  quantities, notes, supplies needed/have/to buy/buyer/purchased, per-item assignee, phone camera
+  photos, saves each change immediately), checklist templates (10 built-in, create/edit/duplicate/
+  delete, reorder items), new crew role. 13 new rule tests.
+
 ## Not done yet
-- Successful deploy (needs this update merged), App Hosting set-up, owner's first sign-in (docs/FIREBASE_SETUP.md §8).
+- Roadmap from the master spec, in order: calendar (jobs by start/due date), customer portal (their
+  projects, estimates, shareable timeline entries, messages, reviews), performance dashboard,
+  notifications (email/text), owner email on each new request.
+- Swap the filler crew photos on the About page.
 - Email to the owner on each new request; App Check.
 - Placeholder photos, sample projects and reviews; schematic map; no HIC/lead-safe numbers yet.
 - Online deposits deliberately left out.
 
 ## Next recommended action
-Firebase project paragon-611c8 created and web settings added (apphosting.yaml). Owner confirms
-steps 3–4 (sign-in methods incl. two-step, database, storage). Then deploy set-up and Milestone 1b.
+Owner adds the two staff members (Leads → Staff access, role Crew or Estimator), adds the built-in
+checklist templates (Checklists page), creates the first job and tries a checklist on a phone.

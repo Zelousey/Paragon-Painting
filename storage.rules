@@ -44,6 +44,16 @@ service firebase.storage {
       allow update: if false;
     }
 
+    // Job photos (checklist items): any staff member may add and view. Resized in the browser
+    // first; images only; no overwrite.
+    match /jobs/{jobId}/{rest=**} {
+      allow read: if (isStaff() || role() == 'crew') && staffSignIn();
+      allow create: if resource == null && (isStaff() || role() == 'crew') && staffSignIn()
+        && request.resource.size > 0 && request.resource.size <= 15 * 1024 * 1024
+        && request.resource.contentType.matches('image/(jpeg|webp)');
+      allow update, delete: if false;
+    }
+
     match /estimates/{rest=**} {
       allow read: if isStaff();
       allow write: if false;

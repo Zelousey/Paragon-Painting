@@ -61,3 +61,36 @@
 .photoEdit select, .photoEdit input { min-height: 38px; padding: 6px 8px; font-size: 0.92rem; }
 .saveBar { position: sticky; bottom: 0; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; background: var(--card); border: 1px solid var(--line); padding: 12px 16px; z-index: 5; }
 @media (max-width: 640px) { .projList li { grid-template-columns: 56px 1fr; } .projList img, .noPhoto { width: 56px; height: 56px; } .projActions { grid-column: 1 / -1; } }
+/* Jobs and checklists */
+.h2 { font-size: 1.15rem; margin-bottom: 8px; }
+.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin: 18px 0 14px; overflow-x: auto; }
+.tab { background: none; border: 0; border-bottom: 3px solid transparent; padding: 10px 14px; font: inherit; font-weight: 600; color: var(--muted); cursor: pointer; white-space: nowrap; min-height: 44px; }
+.tab[aria-selected='true'] { color: var(--ink); border-bottom-color: var(--accent); }
+.tabCount { font-size: 0.8rem; background: var(--line-soft); padding: 1px 7px; margin-left: 4px; }
+.jobList, .checkLists, .tplList { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.jobRow, .checkRow { display: grid; grid-template-columns: 64px 1fr auto; gap: 14px; align-items: center; background: var(--card); border: 1px solid var(--line); padding: 14px 16px; color: inherit; text-decoration: none; }
+.jobRow:hover, .checkRow:hover { border-color: var(--accent); }
+.checkRow { grid-template-columns: 1fr auto; background: none; }
+.jobMain { display: grid; gap: 2px; min-width: 0; }
+.jobMeta { display: grid; gap: 4px; justify-items: end; text-align: right; font-size: 0.88rem; }
+.status[data-s='In progress'] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.status[data-s='On hold / delayed'] { background: #f6e7c8; }
+.status[data-s='Completed'] { background: #dff0e3; }
+.progressWrap { display: flex; align-items: center; gap: 10px; }
+.progressBar { width: 120px; height: 10px; background: var(--line-soft); display: block; }
+.progressBar > span { display: block; height: 100%; background: var(--accent); }
+.timeline { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.timeline li { display: grid; gap: 2px; border-left: 3px solid var(--line); padding-left: 12px; }
+.items { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.item { border: 1px solid var(--line); background: var(--card); padding: 14px; display: grid; gap: 10px; }
+.item[data-done='true'] { border-left: 4px solid #2f7d46; }
+.itemHead { display: grid; grid-template-columns: 32px 1fr; gap: 10px; align-items: start; }
+.itemHead input[type='checkbox'] { width: 26px; height: 26px; margin-top: 2px; }
+.itemBody { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); }
+.itemBody input, .itemBody select, .itemBody textarea { min-height: 40px; padding: 6px 8px; font-size: 0.95rem; }
+.thumbs { display: flex; flex-wrap: wrap; gap: 6px; }
+.thumbs img { width: 72px; height: 72px; object-fit: cover; border: 1px solid var(--line); }
+.tplItem { border: 1px solid var(--line-soft); padding: 12px; display: grid; gap: 10px; }
+.tplItem input, .tplItem select { min-height: 38px; padding: 6px 8px; font-size: 0.93rem; }
+.row { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
+@media (max-width: 640px) { .jobRow { grid-template-columns: 1fr; } .jobMeta { justify-items: start; text-align: left; } .checkRow { grid-template-columns: 1fr; } }

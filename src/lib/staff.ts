@@ -9,7 +9,9 @@ export type StaffState =
   | { status: 'signed-out' }
   | { status: 'signed-in'; user: User; email: string; role: string | null };
 
-export const STAFF_ROLES = ['owner', 'admin', 'estimator'];
+export const STAFF_ROLES = ['owner', 'admin', 'estimator', 'crew'];
+export const OFFICE_ROLES = ['owner', 'admin', 'estimator'];
+export const isOfficeRole = (r: string | null) => !!r && OFFICE_ROLES.includes(r);
 
 /** The signed-in staff member and their role. */
 export function useStaff(): StaffState {
