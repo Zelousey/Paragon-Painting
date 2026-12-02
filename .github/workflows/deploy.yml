@@ -44,6 +44,17 @@ jobs:
         # --force: lets the CLI set the build-image cleanup policy (keeps storage costs down) and
         # removes functions that no longer exist in the code.
         run: npx firebase deploy --only firestore,storage,functions --project prod --non-interactive --force
+      # The website calls these functions directly, so Cloud Run must allow public calls (each
+      # function checks the caller itself). Firebase only sets this when a function is first
+      # created, and ours were created during failed deploys, so apply it explicitly every time.
+      - name: Allow the website to call the functions
+        run: |
+          gcloud auth activate-service-account --key-file="$GOOGLE_APPLICATION_CREDENTIALS" --quiet
+          for s in submitestimate claimowner setstaffrole; do
+            gcloud run services add-iam-policy-binding "$s" --region us-east1 --project paragon-611c8 \
+              --member=allUsers --role=roles/run.invoker --quiet >/dev/null
+            echo "public invoker set on $s"
+          done
       - name: Remove credentials
         if: always()
         run: rm -f "$RUNNER_TEMP/sa.json"
