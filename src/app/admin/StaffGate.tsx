@@ -7,7 +7,7 @@ import { httpsCallable } from 'firebase/functions';
 import { AppIcon } from '@/components/Brand';
 import { RollerLoader } from '@/components/RollerLoader';
 import { firebase, firebaseConfigured } from '@/lib/firebase';
-import { friendlyAuthError, useStaff, STAFF_ROLES } from '@/lib/staff';
+import { friendlyAuthError, useStaff, STAFF_ROLES, isOfficeRole } from '@/lib/staff';
 import styles from './admin.module.css';
 
 export type StaffUser = { uid: string; email: string; role: string };
@@ -58,11 +58,14 @@ function NoRole({ email }: { email: string }) {
   );
 }
 
-const NAV = [
-  { href: '/admin', label: 'Leads' },
-  { href: '/admin/projects', label: 'Projects & map' },
+// Who sees what: crew only get Jobs and Checklists; the portfolio editor is owner/admin.
+const NAV: { href: string; label: string; show: (role: string) => boolean }[] = [
+  { href: '/admin', label: 'Leads', show: isOfficeRole },
+  { href: '/admin/jobs', label: 'Jobs', show: () => true },
+  { href: '/admin/checklists', label: 'Checklists', show: () => true },
+  { href: '/admin/projects', label: 'Projects & map', show: (r) => r === 'owner' || r === 'admin' },
 ];
-const LATER = ['Estimates & quotes', 'Jobs & schedule', 'Customers', 'Reviews', 'Crew', 'Applications'];
+const LATER = ['Calendar', 'Customers', 'Messages', 'Reviews', 'Reports'];
 
 /** Dashboard layout: navy sidebar + main area. */
 export function AdminShell({ active, staff, children }: { active: string; staff: StaffUser; children: React.ReactNode }) {
@@ -71,7 +74,7 @@ export function AdminShell({ active, staff, children }: { active: string; staff:
       <aside className={styles.side} aria-label="Dashboard sections">
         <p className={styles.sideHead}><AppIcon size={28} /> Paragon · Staff</p>
         <ul>
-          {NAV.map((n) => <li key={n.href} aria-current={active === n.href ? 'page' : undefined}><Link href={n.href} className={styles.navLink}>{n.label}</Link></li>)}
+          {NAV.filter((n) => n.show(staff.role)).map((n) => <li key={n.href} aria-current={active === n.href ? 'page' : undefined}><Link href={n.href} className={styles.navLink}>{n.label}</Link></li>)}
           {LATER.map((s) => <li key={s} className={styles.later}>{s}<span>later</span></li>)}
         </ul>
         <p className={styles.sideFoot}>{staff.email}<br />{staff.role}<br /><button className={styles.linkBtn} onClick={() => signOut(firebase().auth)}>Sign out</button></p>

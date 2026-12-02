@@ -7,7 +7,7 @@ import { doc, getDoc, type DocumentData } from 'firebase/firestore';
 import { getDownloadURL, ref } from 'firebase/storage';
 import { RollerLoader } from '@/components/RollerLoader';
 import { firebase } from '@/lib/firebase';
-import { friendlyAuthError, useStaff, STAFF_ROLES } from '@/lib/staff';
+import { friendlyAuthError, useStaff, isOfficeRole } from '@/lib/staff';
 import { branches, type ProjectType } from '../../../../shared/estimateQuestions';
 import { phoneDisplay, statusLabel, townName, typesLabel } from '../format';
 import styles from '../admin.module.css';
@@ -21,7 +21,7 @@ function Lead() {
   const staff = useStaff();
   const [data, setData] = useState<{ req: DocumentData; customer?: DocumentData; property?: DocumentData; photos: string[] } | null>(null);
   const [error, setError] = useState('');
-  const allowed = staff.status === 'signed-in' && !!staff.role && STAFF_ROLES.includes(staff.role);
+  const allowed = staff.status === 'signed-in' && isOfficeRole(staff.role);
 
   useEffect(() => {
     if (!allowed || !id) return;
@@ -54,6 +54,7 @@ function Lead() {
         <p className="eyebrow"><Link href="/admin">Leads</Link> / {req.ref}</p>
         <h1 style={{ fontSize: 'clamp(1.8rem, 4vw, 2.6rem)' }}>{customer?.name ?? req.customerName} · {townName(req.townSlug)}</h1>
         <p><span className={styles.status} data-s={statusLabel[req.status] ?? req.status}>{statusLabel[req.status] ?? req.status}</span> &nbsp;{typesLabel(types)} · {req.photoCount} photos · received {req.createdAt?.toDate().toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' })}</p>
+        <p><Link className="btn btn-primary" href={`/admin/jobs/edit?id=new&lead=${id}`}>Create job from this request</Link></p>
         {req.leadSafeFlag && <p className={styles.preview}><strong>Built {built.toLowerCase()}.</strong> Plan for lead-safe work practices before quoting.</p>}
 
         <div className="grid grid-2">

@@ -16,7 +16,11 @@ service cloud.firestore {
     function signedIn() { return request.auth != null; }
     function role() { return signedIn() ? request.auth.token.get('role', '') : ''; }
     function staffSignIn() { return signedIn() && request.auth.token.firebase.sign_in_provider != 'anonymous'; }
+    // Office staff see leads, customers and money. Crew only see jobs they are assigned to.
     function isStaff() { return role() in ['owner', 'admin', 'estimator'] && staffSignIn(); }
+    function isOffice() { return isStaff(); }
+    function isCrew() { return role() == 'crew' && staffSignIn(); }
+    function isAnyStaff() { return isOffice() || isCrew(); }
     function isOwner() { return role() == 'owner' && staffSignIn(); }
 
     // Private business records: staff read, server-only write.
@@ -24,15 +28,96 @@ service cloud.firestore {
     match /customers/{id}        { allow read: if isStaff(); allow write: if false; }
     match /properties/{id}       { allow read: if isStaff(); allow write: if false; }
 
-    // Staff profiles: you can read your own; the owner can read all. Server-only write.
+    // Staff profiles (email, name, role): readable by any staff member so jobs and checklist
+    // items can show who is assigned. Server-only write (setStaffRole / claimOwner).
     match /users/{uid} {
-      allow read: if (signedIn() && request.auth.uid == uid) || isOwner();
+      allow read: if (signedIn() && request.auth.uid == uid) || isAnyStaff();
       allow write: if false;
     }
 
     // Audit log and internal counters: owner reads the log; nobody writes from a browser.
     match /auditLog/{id}   { allow read: if isOwner(); allow write: if false; }
     match /counters/{id}   { allow read, write: if false; }
+    // Job numbers (#101, #102, ...): office staff take the next number in a transaction.
+    match /counters/jobs {
+      allow read: if isOffice();
+      allow create: if isOffice() && request.resource.data.keys().hasOnly(['next']) && request.resource.data.next == 102;
+      allow update: if isOffice() && request.resource.data.keys().hasOnly(['next']) && request.resource.data.next == resource.data.next + 1;
+    }
+
+    // ---------- Jobs (internal projects), checklists and activity ----------
+    function canSeeJob(jobId) {
+      return isOffice() || (isCrew() && request.auth.uid in get(/databases/$(database)/documents/jobs/$(jobId)).data.assigned);
+    }
+    function str(d, k, max) { return !(k in d) || (d[k] is string && d[k].size() <= max); }
+    function dateOk(d, k) { return !(k in d) || (d[k] is string && d[k].matches('^([0-9]{4}-[0-9]{2}-[0-9]{2})?$')); }
+    function validJob(d) {
+      return d.keys().hasOnly(['number', 'title', 'status', 'customerName', 'customerPhone', 'customerEmail', 'address',
+                               'townSlug', 'description', 'startDate', 'dueDate', 'completedAt', 'assigned',
+                               'leadId', 'createdAt', 'createdBy', 'updatedAt', 'updatedBy'])
+        && d.number is int && d.title is string && d.title.size() >= 1 && d.title.size() <= 120
+        && d.status in ['estimating', 'scheduled', 'in_progress', 'on_hold', 'completed', 'cancelled']
+        && str(d, 'customerName', 100) && str(d, 'customerPhone', 30) && str(d, 'customerEmail', 254)
+        && str(d, 'address', 200) && str(d, 'townSlug', 40) && str(d, 'description', 3000)
+        && dateOk(d, 'startDate') && dateOk(d, 'dueDate')
+        && d.assigned is list && d.assigned.size() <= 20
+        && d.updatedAt == request.time && d.updatedBy == request.auth.uid;
+    }
+    match /jobs/{jobId} {
+      // Crew list their jobs with a where('assigned', 'array-contains', uid) query.
+      allow read: if isOffice() || (isCrew() && request.auth.uid in resource.data.assigned);
+      allow create: if isOffice() && validJob(request.resource.data) && request.resource.data.createdBy == request.auth.uid;
+      allow update: if isOffice() && validJob(request.resource.data) && request.resource.data.number == resource.data.number;
+      allow delete: if role() in ['owner', 'admin'] && staffSignIn();
+
+      function validChecklist(d) {
+        return d.keys().hasOnly(['templateId', 'name', 'category', 'blocksCompletion', 'dueDate', 'assignedTo', 'items',
+                                 'completedAt', 'createdAt', 'createdBy', 'updatedAt', 'updatedBy'])
+          && d.name is string && d.name.size() >= 1 && d.name.size() <= 120
+          && d.items is list && d.items.size() <= 200
+          && d.blocksCompletion is bool && dateOk(d, 'dueDate')
+          && d.updatedAt == request.time && d.updatedBy == request.auth.uid;
+      }
+      // Money and internal notes live apart from the job so crew (who can read the job) never see them.
+      match /private/{docId} {
+        allow read: if isOffice();
+        allow write: if isOffice() && docId == 'office'
+          && request.resource.data.keys().hasOnly(['quote', 'internalNotes', 'updatedAt', 'updatedBy'])
+          && (request.resource.data.quote == null || request.resource.data.quote is number)
+          && request.resource.data.internalNotes is string && request.resource.data.internalNotes.size() <= 5000
+          && request.resource.data.updatedAt == request.time && request.resource.data.updatedBy == request.auth.uid;
+      }
+      match /checklists/{checklistId} {
+        allow read: if canSeeJob(jobId);
+        allow create, delete: if isOffice() && (request.method == 'delete' || validChecklist(request.resource.data));
+        // Office staff edit anything; assigned crew may only tick items, add notes, values and photos.
+        allow update: if validChecklist(request.resource.data) && (isOffice() || (canSeeJob(jobId)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['items', 'completedAt', 'updatedAt', 'updatedBy'])
+          && request.resource.data.items.size() == resource.data.items.size()));
+      }
+      // Activity timeline: append-only. 'internal' entries are staff-only (customer portal later).
+      match /activity/{activityId} {
+        allow read: if canSeeJob(jobId);
+        allow create: if canSeeJob(jobId)
+          && request.resource.data.keys().hasOnly(['type', 'text', 'internal', 'by', 'byName', 'at'])
+          && request.resource.data.text is string && request.resource.data.text.size() <= 2000
+          && request.resource.data.internal is bool
+          && request.resource.data.by == request.auth.uid && request.resource.data.at == request.time;
+        allow update, delete: if false;
+      }
+    }
+
+    // Reusable checklist templates: all staff can read; office staff create and edit.
+    match /checklistTemplates/{templateId} {
+      allow read: if isAnyStaff();
+      allow create, update: if isOffice()
+        && request.resource.data.keys().hasOnly(['name', 'category', 'description', 'items', 'blocksCompletion', 'starter', 'updatedAt', 'updatedBy'])
+        && request.resource.data.name is string && request.resource.data.name.size() >= 1 && request.resource.data.name.size() <= 120
+        && request.resource.data.items is list && request.resource.data.items.size() <= 200
+        && request.resource.data.blocksCompletion is bool
+        && request.resource.data.updatedAt == request.time && request.resource.data.updatedBy == request.auth.uid;
+      allow delete: if isOffice();
+    }
     match /rateLimits/{id} { allow read, write: if false; }
 
     // Portfolio projects (Our work, the map, town and service pages).

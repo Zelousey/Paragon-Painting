@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import { collection, limit, onSnapshot, orderBy, query, type Timestamp } from 'firebase/firestore';
 import { httpsCallable } from 'firebase/functions';
 import { firebase } from '@/lib/firebase';
-import { friendlyAuthError } from '@/lib/staff';
+import { friendlyAuthError, isOfficeRole } from '@/lib/staff';
 import { StaffGate, AdminShell } from './StaffGate';
 import type { ProjectType } from '../../../shared/estimateQuestions';
 import { CapacitySample } from './CapacitySample';
@@ -18,7 +18,25 @@ type Lead = {
 };
 
 export function AdminApp() {
-  return <StaffGate>{(staff) => <AdminShell active="/admin" staff={staff}><Dashboard role={staff.role} /></AdminShell>}</StaffGate>;
+  return (
+    <StaffGate>
+      {(staff) => (
+        <AdminShell active="/admin" staff={staff}>
+          {isOfficeRole(staff.role) ? <Dashboard role={staff.role} /> : <CrewHome />}
+        </AdminShell>
+      )}
+    </StaffGate>
+  );
+}
+
+function CrewHome() {
+  return (
+    <div className="stack" style={{ '--gap': '14px' } as React.CSSProperties}>
+      <h1 className={styles.h1}>Welcome</h1>
+      <p>Your jobs and their checklists are under <Link href="/admin/jobs">Jobs</Link>.</p>
+      <div className="btn-row"><Link className="btn btn-primary" href="/admin/jobs">Open my jobs</Link></div>
+    </div>
+  );
 }
 
 function Dashboard({ role }: { role: string }) {
@@ -76,15 +94,16 @@ function Dashboard({ role }: { role: string }) {
 
 function StaffRoles() {
   const [email, setEmail] = useState('');
-  const [role, setRole] = useState('estimator');
+  const [role, setRole] = useState('crew');
+  const [name, setName] = useState('');
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
   async function save(e: React.FormEvent) {
     e.preventDefault(); setBusy(true); setMsg('');
     try {
-      await httpsCallable(firebase().functions, 'setStaffRole')({ email, role });
+      await httpsCallable(firebase().functions, 'setStaffRole')({ email, role, name });
       setMsg(role === 'none' ? `${email} no longer has staff access.` : `${email} is now ${role}. They must sign out and back in.`);
-      setEmail('');
+      setEmail(''); setName('');
     } catch (err) { setMsg(friendlyAuthError(err)); } finally { setBusy(false); }
   }
   return (
@@ -92,7 +111,8 @@ function StaffRoles() {
       <div className={styles.panelHead}><h2>Staff access</h2><span className="muted">Owner only</span></div>
       <form onSubmit={save} style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'end' }}>
         <div className="field" style={{ flex: '1 1 240px' }}><label htmlFor="se">Staff email</label><input id="se" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></div>
-        <div className="field"><label htmlFor="sr">Role</label><select id="sr" value={role} onChange={(e) => setRole(e.target.value)}><option value="estimator">Estimator</option><option value="admin">Admin</option><option value="none">Remove access</option></select></div>
+        <div className="field" style={{ flex: '1 1 160px' }}><label htmlFor="sn">Name (shown on jobs)</label><input id="sn" value={name} maxLength={60} onChange={(e) => setName(e.target.value)} /></div>
+        <div className="field"><label htmlFor="sr">Role</label><select id="sr" value={role} onChange={(e) => setRole(e.target.value)}><option value="crew">Crew (painter)</option><option value="estimator">Estimator</option><option value="admin">Admin</option><option value="none">Remove access</option></select></div>
         <button className="btn btn-primary" disabled={busy}>Save</button>
       </form>
       <p className="muted" style={{ marginTop: 10, fontSize: '0.9rem' }}>Create the person’s account first in Firebase console → Authentication → Add user. They sign in with that email and password.</p>
