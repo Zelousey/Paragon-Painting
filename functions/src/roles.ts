@@ -1,4 +1,5 @@
 import { onCall, HttpsError, type CallableRequest } from 'firebase-functions/v2/https';
+import * as logger from 'firebase-functions/logger';
 import { defineString } from 'firebase-functions/params';
 import { getAuth } from 'firebase-admin/auth';
 import { db, FieldValue } from './admin';
@@ -20,7 +21,9 @@ function emailSignIn(req: CallableRequest) {
  * on the OWNER_EMAILS list. Works only once: when an owner already exists it refuses, so nobody
  * can claim it later. (Two-step sign-in was removed by the owner on 2026-11-30.)
  */
-export const claimOwner = onCall({ region: 'us-east1', maxInstances: 2 }, async (req) => {
+// invoker 'public': the website must be able to call these; each one checks the caller itself.
+// Set explicitly so every deploy re-applies it (it was missing after the failed first deploys).
+export const claimOwner = onCall({ region: 'us-east1', maxInstances: 2, invoker: 'public' }, async (req) => {
   const uid = req.auth?.uid;
   const email = String(req.auth?.token.email ?? '').toLowerCase();
   if (!uid || !email) throw new HttpsError('unauthenticated', 'Sign in with your staff email first.');
@@ -30,16 +33,22 @@ export const claimOwner = onCall({ region: 'us-east1', maxInstances: 2 }, async 
   const existing = await db.collection('users').where('role', '==', 'owner').limit(1).get();
   if (!existing.empty && existing.docs[0].id !== uid) throw new HttpsError('already-exists', 'The owner account is already set up. Ask the owner for access.');
 
-  await getAuth().setCustomUserClaims(uid, { role: 'owner' });
-  const batch = db.batch();
-  batch.set(db.collection('users').doc(uid), { email, role: 'owner', updatedAt: FieldValue.serverTimestamp() }, { merge: true });
-  addAudit(batch, { action: 'role.claimedOwner', entity: 'users', entityId: uid, actor: { uid, role: null, anonymous: false } });
-  await batch.commit();
+  try {
+    await getAuth().setCustomUserClaims(uid, { role: 'owner' });
+    const batch = db.batch();
+    batch.set(db.collection('users').doc(uid), { email, role: 'owner', updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+    addAudit(batch, { action: 'role.claimedOwner', entity: 'users', entityId: uid, actor: { uid, role: null, anonymous: false } });
+    await batch.commit();
+  } catch (e) {
+    const code = (e as { code?: string }).code ?? 'unknown';
+    logger.error('claimOwner failed', { uid, code, message: String((e as Error)?.message ?? e) });
+    throw new HttpsError('internal', `Setting the owner role failed on the server (${code}). Send this message to Claude.`);
+  }
   return { role: 'owner' };
 });
 
 /** Owner only: give an existing account the admin or estimator role, or remove its role. */
-export const setStaffRole = onCall({ region: 'us-east1', maxInstances: 2 }, async (req) => {
+export const setStaffRole = onCall({ region: 'us-east1', maxInstances: 2, invoker: 'public' }, async (req) => {
   const uid = req.auth?.uid;
   if (!uid || req.auth?.token.role !== 'owner' || !emailSignIn(req)) throw new HttpsError('permission-denied', 'Only the owner can change staff roles.');
   const email = typeof req.data?.email === 'string' ? req.data.email.trim().toLowerCase() : '';

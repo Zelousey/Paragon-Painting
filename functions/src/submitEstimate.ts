@@ -18,7 +18,7 @@ export const SCHEMA_VERSION = 1;
  * itself (not from what the browser says), then copied to a server-only folder.
  */
 export const submitEstimate = onCall(
-  { region: 'us-east1', enforceAppCheck: ENFORCE_APP_CHECK, maxInstances: 5, timeoutSeconds: 120, memory: '512MiB' },
+  { region: 'us-east1', invoker: 'public', enforceAppCheck: ENFORCE_APP_CHECK, maxInstances: 5, timeoutSeconds: 120, memory: '512MiB' },
   async (req) => {
     const uid = req.auth?.uid;
     if (!uid) throw new HttpsError('unauthenticated', 'Please reload the page and try again.');
