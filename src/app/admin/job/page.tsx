@@ -12,6 +12,7 @@ import { StaffGate, AdminShell, type StaffUser } from '../StaffGate';
 import { townName } from '../format';
 import { JOB_STATUSES, jobLabel, statusText, type Job } from '../../../../shared/jobs';
 import { categoryLabel, progress, starterTemplates, type ChecklistTemplate, type JobChecklist } from '../../../../shared/checklists';
+import { CustomerPanel } from './CustomerPanel';
 import styles from '../admin.module.css';
 
 export default function JobPage() {
@@ -188,13 +189,15 @@ function JobView({ staff }: { staff: StaffUser }) {
         )}
       </section>
 
+      {office && <CustomerPanel job={job} officeQuote={money_?.quote ?? null} uid={staff.uid} me={me} />}
+
       <section className={styles.panel}>
         <div className={styles.panelHead}><h2>Activity</h2><span className="muted">Newest first</span></div>
         <form onSubmit={addNote} style={{ display: 'grid', gap: 8, marginBottom: 14 }}>
           <label htmlFor="note" className="sr-only">Add an update</label>
           <textarea id="note" value={note} maxLength={2000} onChange={(e) => setNote(e.target.value)} placeholder="Add an update or note (e.g. delay, problem found, customer request)" style={{ minHeight: 70 }} />
           <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
-            <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}><input type="checkbox" checked={noteInternal} onChange={(e) => setNoteInternal(e.target.checked)} /> Staff only (hide from customer)</label>
+            <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}><input type="checkbox" checked={noteInternal} onChange={(e) => setNoteInternal(e.target.checked)} /> Staff only (customer won’t see it)</label>
             <button className="btn" disabled={!note.trim()}>Add update</button>
           </div>
         </form>
@@ -202,7 +205,7 @@ function JobView({ staff }: { staff: StaffUser }) {
           {activity.map((a) => (
             <li key={a.id}>
               <span className="muted">{a.at?.toDate().toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' }) ?? 'just now'} · {a.byName}</span>
-              <span>{a.text} {a.internal && <span className={styles.status}>staff only</span>}</span>
+              <span>{a.text} {a.internal ? <span className={styles.status}>staff only</span> : <span className={styles.status}>customer sees</span>}</span>
             </li>
           ))}
           {activity.length === 0 && <li className="muted">No activity yet.</li>}

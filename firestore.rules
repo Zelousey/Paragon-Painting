@@ -22,6 +22,12 @@ service cloud.firestore {
     function isCrew() { return role() == 'crew' && staffSignIn(); }
     function isAnyStaff() { return isOffice() || isCrew(); }
     function isOwner() { return role() == 'owner' && staffSignIn(); }
+    // Customer portal: only sessions started from an emailed sign-in link carry `portal` (set by the
+    // markPortalSession sign-in check), so a password put on a customer's email can't get in.
+    function isPortal() {
+      return signedIn() && request.auth.token.get('portal', false) == true
+        && request.auth.token.email_verified == true && request.auth.token.email is string && role() == '';
+    }
 
     // Private business records: staff read, server-only write.
     match /estimateRequests/{id} { allow read: if isStaff(); allow write: if false; }
@@ -46,6 +52,9 @@ service cloud.firestore {
     }
 
     // ---------- Jobs (internal projects), checklists and activity ----------
+    function customerOf(jobId) {
+      return isPortal() && get(/databases/$(database)/documents/jobs/$(jobId)).data.customerEmail == request.auth.token.email;
+    }
     function canSeeJob(jobId) {
       return isOffice() || (isCrew() && request.auth.uid in get(/databases/$(database)/documents/jobs/$(jobId)).data.assigned);
     }
@@ -65,7 +74,9 @@ service cloud.firestore {
     }
     match /jobs/{jobId} {
       // Crew list their jobs with a where('assigned', 'array-contains', uid) query.
-      allow read: if isOffice() || (isCrew() && request.auth.uid in resource.data.assigned);
+      // Customers list theirs with where('customerEmail', '==', their sign-in email).
+      allow read: if isOffice() || (isCrew() && request.auth.uid in resource.data.assigned)
+        || (isPortal() && resource.data.customerEmail == request.auth.token.email);
       allow create: if isOffice() && validJob(request.resource.data) && request.resource.data.createdBy == request.auth.uid;
       allow update: if isOffice() && validJob(request.resource.data) && request.resource.data.number == resource.data.number;
       allow delete: if role() in ['owner', 'admin'] && staffSignIn();
@@ -96,8 +107,29 @@ service cloud.firestore {
           && request.resource.data.items.size() == resource.data.items.size()));
       }
       // Activity timeline: append-only. 'internal' entries are staff-only (customer portal later).
+      // The quote the office chose to show the customer (crew never see prices).
+      match /shared/{docId} {
+        allow read: if isOffice() || customerOf(jobId);
+        allow delete: if isOffice();
+        allow create, update: if isOffice() && docId == 'quote'
+          && request.resource.data.keys().hasOnly(['quote', 'note', 'sharedAt', 'sharedBy'])
+          && request.resource.data.quote is number && request.resource.data.quote >= 0
+          && request.resource.data.note is string && request.resource.data.note.size() <= 1000
+          && request.resource.data.sharedAt == request.time && request.resource.data.sharedBy == request.auth.uid;
+      }
+      // Messages between the office and the customer. Nobody edits or deletes them.
+      match /messages/{messageId} {
+        allow read: if isOffice() || customerOf(jobId);
+        allow create: if request.resource.data.keys().hasOnly(['text', 'from', 'by', 'byName', 'at'])
+          && request.resource.data.text is string && request.resource.data.text.size() >= 1 && request.resource.data.text.size() <= 2000
+          && request.resource.data.byName is string && request.resource.data.byName.size() <= 100
+          && request.resource.data.by == request.auth.uid && request.resource.data.at == request.time
+          && ((isOffice() && request.resource.data.from == 'staff') || (customerOf(jobId) && request.resource.data.from == 'customer'));
+        allow update, delete: if false;
+      }
       match /activity/{activityId} {
-        allow read: if canSeeJob(jobId);
+        // Customers see only entries not marked staff-only; they query with where('internal', '==', false).
+        allow read: if canSeeJob(jobId) || (customerOf(jobId) && resource.data.internal == false);
         allow create: if canSeeJob(jobId)
           && request.resource.data.keys().hasOnly(['type', 'text', 'internal', 'by', 'byName', 'at'])
           && request.resource.data.text is string && request.resource.data.text.size() <= 2000
