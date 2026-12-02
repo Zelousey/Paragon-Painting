@@ -39,8 +39,13 @@ _Last updated 2026-12-02._
   photos, saves each change immediately), checklist templates (10 built-in, create/edit/duplicate/
   delete, reorder items), new crew role. 13 new rule tests.
 
+- **Calendar (2026-12-02):** month view of jobs from start date through estimated completion,
+  coloured by status; tap a day to list its jobs; filter by crew member (office); "New job starting
+  this day"; list of active jobs with no start date. Crew see only their own jobs. Phone layout
+  shows coloured bars per day with the day's jobs listed underneath.
+
 ## Not done yet
-- Roadmap from the master spec, in order: calendar (jobs by start/due date), customer portal (their
+- Roadmap from the master spec, in order: customer portal (their
   projects, estimates, shareable timeline entries, messages, reviews), performance dashboard,
   notifications (email/text), owner email on each new request.
 - Swap the filler crew photos on the About page.

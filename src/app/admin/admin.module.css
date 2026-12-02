@@ -94,3 +94,28 @@
 .tplItem input, .tplItem select { min-height: 38px; padding: 6px 8px; font-size: 0.93rem; }
 .row { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
 @media (max-width: 640px) { .jobRow { grid-template-columns: 1fr; } .jobMeta { justify-items: start; text-align: left; } .checkRow { grid-template-columns: 1fr; } }
+/* Calendar */
+.calBar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.calBar h2 { font-size: 1.35rem; min-width: 190px; text-align: center; }
+.cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border-top: 1px solid var(--line); border-left: 1px solid var(--line); background: var(--card); }
+.calHead { font-size: 0.76rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); font-weight: 600; padding: 6px 8px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.calDay { display: flex; flex-direction: column; gap: 3px; align-items: stretch; min-height: 104px; padding: 4px; text-align: left; font: inherit; color: inherit; background: none; border: 0; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); cursor: pointer; min-width: 0; }
+.calDay:hover { background: var(--paper); }
+.calDay[data-out='true'] { background: var(--paper); color: var(--muted); }
+.calDay[aria-selected='true'] { outline: 3px solid var(--accent); outline-offset: -3px; }
+.calNum { font-size: 0.85rem; font-weight: 600; padding: 2px 4px; align-self: flex-start; }
+.calDay[data-today='true'] .calNum { background: var(--accent); color: var(--accent-ink); }
+.calChip { display: block; font-size: 0.76rem; line-height: 1.25; padding: 2px 5px; background: #e3edfb; border-left: 3px solid var(--accent); overflow: hidden; }
+.calChip[data-start='false'] { border-left-color: transparent; }
+.calChip[data-s='On hold / delayed'] { background: #f6e7c8; border-left-color: var(--ochre); }
+.calChip[data-s='Completed'] { background: #dff0e3; border-left-color: #2f7d46; opacity: 0.75; }
+.calChip[data-s='Estimating'] { background: var(--line-soft); border-left-color: var(--muted); }
+.calChipText { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.calMore { font-size: 0.74rem; color: var(--muted); padding: 0 4px; }
+@media (max-width: 640px) {
+  .calDay { min-height: 58px; padding: 2px; }
+  .calChip { height: 6px; padding: 0; }
+  .calChipText { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); }
+  .calMore { font-size: 0.68rem; }
+  .calHead { padding: 4px 2px; text-align: center; font-size: 0.68rem; }
+}

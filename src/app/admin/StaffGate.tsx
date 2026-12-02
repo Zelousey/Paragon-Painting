@@ -62,10 +62,11 @@ function NoRole({ email }: { email: string }) {
 const NAV: { href: string; label: string; show: (role: string) => boolean }[] = [
   { href: '/admin', label: 'Leads', show: isOfficeRole },
   { href: '/admin/jobs', label: 'Jobs', show: () => true },
+  { href: '/admin/calendar', label: 'Calendar', show: () => true },
   { href: '/admin/checklists', label: 'Checklists', show: () => true },
   { href: '/admin/projects', label: 'Projects & map', show: (r) => r === 'owner' || r === 'admin' },
 ];
-const LATER = ['Calendar', 'Customers', 'Messages', 'Reviews', 'Reports'];
+const LATER = ['Customers', 'Messages', 'Reviews', 'Reports'];
 
 /** Dashboard layout: navy sidebar + main area. */
 export function AdminShell({ active, staff, children }: { active: string; staff: StaffUser; children: React.ReactNode }) {
