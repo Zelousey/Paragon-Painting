@@ -21,6 +21,7 @@
 | 2026-12-02 | **Checklist system + jobs** (owner's master spec, priority 1): jobs numbered from #101 with Current/Future/Past lists; reusable checklist templates (10 built-in from the spec) copied onto jobs; items can require photos, measurements, quantities or notes, be assigned to someone, and record who ticked them and when; templates marked "required to finish" block completing a job | Copies, not links: editing a template never changes a checklist already on a job |
 | 2026-12-02 | New staff role **crew** (painters): see only their assigned jobs; no leads, quotes or internal notes. Quote and internal notes stored separately (`jobs/{id}/private/office`) so crew can't read them | Owner + 2 staff now; more later |
 | 2026-12-02 | Customer portal, calendar, performance dashboard, notifications: **later**, in that order after checklists are in use | Spec puts checklists first; timeline entries already marked staff-only vs shareable for the portal |
+| 2026-12-02 | **Calendar** built from job start/completion dates (no separate schedule records), so jobs, the Jobs lists and the calendar can never disagree. Checklist due dates and per-day crew assignments: later, if needed | Keeps one source of truth |
 
 ## Still open
 - Domain name (check availability; short and spellable matters more than including "network")

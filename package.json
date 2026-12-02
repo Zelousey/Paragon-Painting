@@ -9,7 +9,7 @@
     "start": "next start",
     "typecheck": "tsc --noEmit && npm --prefix functions run typecheck",
     "check": "npm run typecheck && npm test && npm run build",
-    "test": "vitest run tests/validation.test.ts",
+    "test": "vitest run tests/validation.test.ts tests/calendar.test.ts",
     "test:emulators": "npm --prefix functions run build && firebase emulators:exec --only auth,firestore,storage,functions --project demo-paragon \"vitest run\"",
     "emulators": "npm --prefix functions run build && firebase emulators:start --only auth,firestore,storage,functions --project demo-paragon"
   },

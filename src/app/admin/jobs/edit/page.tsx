@@ -36,9 +36,11 @@ function JobForm({ staff }: { staff: StaffUser }) {
   const params = useSearchParams();
   const id = params.get('id') ?? 'new';
   const leadId = params.get('lead');
+  const start = params.get('start') ?? '';
+  const startOk = /^\d{4}-\d{2}-\d{2}$/.test(start) ? start : '';
   const isNew = id === 'new';
   const people = useStaffDirectory();
-  const [d, setD] = useState<JobInput | null>(isNew && !leadId ? empty : null);
+  const [d, setD] = useState<JobInput | null>(isNew && !leadId ? { ...empty, startDate: startOk } : null);
   const [number, setNumber] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
