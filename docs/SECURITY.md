@@ -19,10 +19,12 @@ leads, customers, the audit log or counters from a browser, including the owner.
 | `users` | Staff profiles (email, display name, role) | self, any staff member (to show who is assigned) | functions only |
 | `counters`, `rateLimits` | Reference numbers, daily limits (hashed keys) | nobody | functions only |
 | `publicProjects` | Portfolio projects (title, town, photos, wording, published) | anyone if published; signed-in staff all | **owner/admin**, every field checked by the rules (edit audit log: to be re-added) |
-| `jobs` | Internal jobs (#101, #102 …): title, status, customer contact, address, dates, assigned crew uids, lead it came from. **No money** | office staff; crew only if their uid is in `assigned` | office staff create/edit (every field checked; job number can't change); owner/admin delete |
+| `jobs` | Internal jobs (#101, #102 …): title, status, customer contact, address, dates, assigned crew uids, lead it came from. **No money** | office staff; crew only if their uid is in `assigned`; the customer whose email matches `customerEmail` (portal session) | office staff create/edit (every field checked; job number can't change); owner/admin delete |
 | `jobs/{id}/private/office` | Quote and internal notes | office staff only (never crew) | office staff |
 | `jobs/{id}/checklists` | Checklists copied from templates onto the job: items, ticks, who/when, notes, values, photos, supplies | office staff; assigned crew | office staff create/edit/remove; **assigned crew may only change items** (same number of items) and the finished time |
-| `jobs/{id}/activity` | Job timeline (created, status changes, checklist ticks, notes). `internal: true` = staff only | office staff; assigned crew | append-only by office or assigned crew, signed with their own uid and the server time; nobody edits or deletes |
+| `jobs/{id}/activity` | Job timeline (created, status changes, checklist ticks, notes). `internal: true` = staff only | office staff; assigned crew; the customer sees entries with `internal: false` | append-only by office or assigned crew, signed with their own uid and the server time; nobody edits or deletes |
+| `jobs/{id}/shared/quote` | The quote (and a note) the office chose to show the customer | office staff; that job's customer (portal session) | office staff |
+| `jobs/{id}/messages` | Messages between the office and the customer | office staff; that job's customer | office (as staff) or the customer (as customer), signed with their uid and server time; nobody edits or deletes |
 | `checklistTemplates` | Reusable checklist templates | any staff | office staff |
 | `counters/jobs` | Next job number | office staff | office staff, only +1 at a time (in a transaction) |
 | `publicReviews` | Website reviews (later) | anyone | functions only |
@@ -48,7 +50,7 @@ role also signs that person out everywhere. Every role change is in the audit lo
 is wired as a switch (`ENFORCE_APP_CHECK`) and turned on once the real site key exists.
 
 ## Tests
-`npm run test:emulators` runs 54 tests (13 for jobs, checklists, templates, activity and crew limits): validation, every rule above (allowed and denied cases), and
+`npm run test:emulators` runs 67 tests (13 for jobs/checklists/crew, 9 for the customer portal and its sign-in marking): validation, every rule above (allowed and denied cases), and
 an end-to-end submission (anonymous sign-in → uploads → function → records, photos, audit line,
 rate limit), and the owner/role functions refusing anyone they should. A real-browser run of the form on a phone-sized screen also passed on 2026-11-30.
 
@@ -69,3 +71,27 @@ Verification turned on: ask Claude to switch staff sign-in to that.
   stamped with who did it and when, and the timeline records changes.
 - Job photos are readable by any staff member, not only the assigned crew (Storage rules can't read the
   job's crew list cheaply). They are never public.
+
+## Customer portal (2026-12-02)
+Customers sign in at `/portal` with an **emailed sign-in link** (no password). They see jobs whose
+`customerEmail` equals their sign-in email (stored lowercase), the shared quote, updates not marked
+staff only, and messages. Never: the office quote/internal notes, checklists, staff-only updates,
+other customers' jobs, leads.
+
+**Why the `portal` session mark:** an email-link sign-in looks the same to the rules as a password
+sign-in (both report `password`), and a stranger can put a password on an account with a customer's
+email before the customer ever signs in (for example by adding a password to an anonymous session).
+When the customer's link then verifies the email, the stranger's password would still work. So the
+`markPortalSession` sign-in check (`functions/src/authBlocking.ts`, a Firebase Authentication
+"before sign-in" function) adds `portal: true` **only to sessions started from an emailed link**,
+and the rules require it. Proven in `tests/portalSignIn.test.ts` (the attack, end to end) and
+`tests/portal.rules.test.ts`.
+
+Notes:
+- The sign-in check runs on **every** sign-in (staff, anonymous estimate visitors, customers). It is
+  trivial and never refuses anyone, but if it were unreachable Firebase would refuse sign-ins, so a
+  failed deploy of it shows up as sign-in errors.
+- If Firebase ever labels email-link sign-ins differently, customers simply won't see their jobs
+  (fails closed), not the reverse.
+- Email link must be switched on in the Firebase console: Authentication → Sign-in method →
+  Email/Password → "Email link (passwordless sign-in)".

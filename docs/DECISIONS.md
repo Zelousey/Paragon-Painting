@@ -22,6 +22,8 @@
 | 2026-12-02 | New staff role **crew** (painters): see only their assigned jobs; no leads, quotes or internal notes. Quote and internal notes stored separately (`jobs/{id}/private/office`) so crew can't read them | Owner + 2 staff now; more later |
 | 2026-12-02 | Customer portal, calendar, performance dashboard, notifications: **later**, in that order after checklists are in use | Spec puts checklists first; timeline entries already marked staff-only vs shareable for the portal |
 | 2026-12-02 | **Calendar** built from job start/completion dates (no separate schedule records), so jobs, the Jobs lists and the calendar can never disagree. Checklist due dates and per-day crew assignments: later, if needed | Keeps one source of truth |
+| 2026-12-02 | **Customer portal sign-in: emailed link**, no passwords (owner's choice). Jobs matched by the email on the job. Only email-link sessions are marked for the portal, closing a known account-takeover trick | Free on the current Firebase plan |
+| 2026-12-02 | **Customers see their quote** once the office presses "Show … to the customer" on the job (owner's choice); crew still never see prices | Stored separately from the office quote, so editing the quote doesn't change what the customer sees until it's re-shared |
 
 ## Still open
 - Domain name (check availability; short and spellable matters more than including "network")

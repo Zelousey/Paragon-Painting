@@ -54,7 +54,7 @@ export default function StaffSignIn() {
             <div className="field"><label htmlFor="pw">Password</label><input id="pw" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} /></div>
             {error && <p className={styles.err} role="alert">{error}</p>}
             <button className="btn btn-primary" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
-            <p className="muted" style={{ fontSize: '0.9rem' }}>Staff accounts are created by the owner. Customers don’t need an account: <Link href="/estimate">get an estimate</Link>.</p>
+            <p className="muted" style={{ fontSize: '0.9rem' }}>Staff accounts are created by the owner. Customers: use the <Link href="/portal">customer portal</Link> (no password needed) or <Link href="/estimate">get an estimate</Link>.</p>
           </form>
         ) : (
           <form onSubmit={verify} className="stack" style={{ '--gap': '16px' } as React.CSSProperties}>

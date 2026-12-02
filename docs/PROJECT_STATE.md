@@ -44,10 +44,17 @@ _Last updated 2026-12-02._
   this day"; list of active jobs with no start date. Crew see only their own jobs. Phone layout
   shows coloured bars per day with the day's jobs listed underneath.
 
+- **Customer portal (2026-12-02):** `/portal` sign-in by emailed link (no passwords), "Your
+  projects" (matched by the email on the job), project page with schedule, shared quote and note,
+  project details, updates not marked staff only, and messages. Office side: "Customer portal" panel
+  on each job (share/update/hide the quote, message thread with replies); timeline entries labelled
+  "staff only" or "customer sees". "Customer login" link in the site footer. Tested end to end in a
+  phone-sized browser against the emulators.
+
 ## Not done yet
-- Roadmap from the master spec, in order: customer portal (their
-  projects, estimates, shareable timeline entries, messages, reviews), performance dashboard,
-  notifications (email/text), owner email on each new request.
+- Roadmap from the master spec, in order: notifications (email the office on new customer messages
+  and new requests; email customers on replies), customer reviews after a finished job, customers
+  seeing their estimate requests before a job exists, performance dashboard.
 - Swap the filler crew photos on the About page.
 - Email to the owner on each new request; App Check.
 - Placeholder photos, sample projects and reviews; schematic map; no HIC/lead-safe numbers yet.

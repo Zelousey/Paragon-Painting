@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import {
-  addDoc, collection, doc, getDoc, onSnapshot, runTransaction, serverTimestamp, setDoc, type DocumentData,
+  addDoc, collection, deleteDoc, doc, getDoc, onSnapshot, runTransaction, serverTimestamp, setDoc, type DocumentData,
 } from 'firebase/firestore';
 import { getDownloadURL, ref, uploadBytes } from 'firebase/storage';
 import { firebase } from './firebase';
@@ -36,6 +36,9 @@ const stamp = (uid: string) => ({ updatedAt: serverTimestamp(), updatedBy: uid }
 
 export type JobInput = Omit<Job, 'id' | 'number'>;
 
+// The customer portal matches jobs by email, and sign-in emails are lowercase.
+const normalize = <T extends { customerEmail: string }>(d: T): T => ({ ...d, customerEmail: d.customerEmail.trim().toLowerCase() });
+
 /** Creates a job with the next job number (#101, #102, …). Returns the new id. */
 export async function createJob(data: JobInput, uid: string, actorName: string): Promise<string> {
   const { db } = firebase();
@@ -45,7 +48,7 @@ export async function createJob(data: JobInput, uid: string, actorName: string):
     const c = await tx.get(cRef);
     const number = c.exists() ? (c.get('next') as number) : 101;
     tx.set(cRef, { next: number + 1 });
-    const { quote, internalNotes, ...pub } = data;
+    const { quote, internalNotes, ...pub } = normalize(data);
     tx.set(jobRef, { ...pub, number, createdAt: serverTimestamp(), createdBy: uid, ...stamp(uid) });
     tx.set(doc(db, 'jobs', jobRef.id, 'private', 'office'), { quote, internalNotes, ...stamp(uid) });
   });
@@ -57,7 +60,7 @@ export async function saveJob(id: string, data: Omit<Job, 'id'>, uid: string) {
   const { db } = firebase();
   const current = await getDoc(doc(db, 'jobs', id));
   const keep: DocumentData = current.exists() ? { createdAt: current.get('createdAt'), createdBy: current.get('createdBy') } : {};
-  const { quote, internalNotes, ...pub } = data;
+  const { quote, internalNotes, ...pub } = normalize(data);
   await setDoc(doc(db, 'jobs', id), { ...pub, ...keep, ...stamp(uid) });
   await setDoc(doc(db, 'jobs', id, 'private', 'office'), { quote, internalNotes, ...stamp(uid) });
 }
@@ -104,6 +107,24 @@ export async function uploadJobPhoto(jobId: string, file: File, uid: string): Pr
   const r = ref(firebase().storage, path);
   await uploadBytes(r, large, { contentType: 'image/jpeg' });
   return { path, url: await getDownloadURL(r), at: new Date().toISOString(), by: uid };
+}
+
+/** Shows the customer a price in the portal (office staff only). Pass null to stop showing it. */
+export async function shareQuote(jobId: string, quote: number | null, note: string, uid: string, byName: string) {
+  const r = doc(firebase().db, 'jobs', jobId, 'shared', 'quote');
+  if (quote == null) {
+    await deleteDoc(r);
+    await logActivity(jobId, uid, byName, 'quote', 'Quote hidden from the customer portal');
+  } else {
+    await setDoc(r, { quote, note: note.slice(0, 1000), sharedAt: serverTimestamp(), sharedBy: uid });
+    await logActivity(jobId, uid, byName, 'quote', `Quote shared with the customer: ${money(quote)}`);
+  }
+}
+
+export type Message = { id: string; text: string; from: 'staff' | 'customer'; by: string; byName: string; at: { toDate(): Date } | null };
+
+export function sendMessage(jobId: string, from: 'staff' | 'customer', uid: string, byName: string, text: string) {
+  return addDoc(collection(firebase().db, 'jobs', jobId, 'messages'), { text: text.trim().slice(0, 2000), from, by: uid, byName: byName.slice(0, 100), at: serverTimestamp() });
 }
 
 export const today = () => new Date().toLocaleDateString('en-CA');

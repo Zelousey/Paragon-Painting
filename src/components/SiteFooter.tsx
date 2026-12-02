@@ -47,7 +47,7 @@ export function SiteFooter() {
       </div>
       <div className={`wrap ${styles.legal}`}>
         <span>© {new Date().getFullYear()} {site.name}</span>
-        <span><Link href="/admin">Staff</Link></span>
+        <span><Link href="/portal">Customer login</Link> · <Link href="/admin">Staff</Link></span>
       </div>
     </footer>
   );
