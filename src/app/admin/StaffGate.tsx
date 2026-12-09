@@ -60,7 +60,8 @@ function NoRole({ email }: { email: string }) {
 
 // Who sees what: crew only get Jobs and Checklists; the portfolio editor is owner/admin.
 const NAV: { href: string; label: string; show: (role: string) => boolean }[] = [
-  { href: '/admin', label: 'Leads', show: isOfficeRole },
+  { href: '/admin', label: 'Today', show: () => true },
+  { href: '/admin/leads', label: 'Leads', show: isOfficeRole },
   { href: '/admin/jobs', label: 'Jobs', show: () => true },
   { href: '/admin/calendar', label: 'Calendar', show: () => true },
   { href: '/admin/checklists', label: 'Checklists', show: () => true },

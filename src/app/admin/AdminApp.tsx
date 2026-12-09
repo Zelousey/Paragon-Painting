@@ -7,6 +7,7 @@ import { httpsCallable } from 'firebase/functions';
 import { firebase } from '@/lib/firebase';
 import { friendlyAuthError, isOfficeRole } from '@/lib/staff';
 import { StaffGate, AdminShell } from './StaffGate';
+import { Today } from './Today';
 import type { ProjectType } from '../../../shared/estimateQuestions';
 import { CapacitySample } from './CapacitySample';
 import { ago, statusLabel, townName, typesLabel } from './format';
@@ -18,24 +19,18 @@ type Lead = {
 };
 
 export function AdminApp() {
+  return <StaffGate>{(staff) => <AdminShell active="/admin" staff={staff}><Today staff={staff} /></AdminShell>}</StaffGate>;
+}
+
+export function LeadsApp() {
   return (
     <StaffGate>
       {(staff) => (
-        <AdminShell active="/admin" staff={staff}>
-          {isOfficeRole(staff.role) ? <Dashboard role={staff.role} /> : <CrewHome />}
+        <AdminShell active="/admin/leads" staff={staff}>
+          {isOfficeRole(staff.role) ? <Dashboard role={staff.role} /> : <p>Leads are for office staff. <Link href="/admin">Back to today</Link>.</p>}
         </AdminShell>
       )}
     </StaffGate>
-  );
-}
-
-function CrewHome() {
-  return (
-    <div className="stack" style={{ '--gap': '14px' } as React.CSSProperties}>
-      <h1 className={styles.h1}>Welcome</h1>
-      <p>Your jobs and their checklists are under <Link href="/admin/jobs">Jobs</Link>.</p>
-      <div className="btn-row"><Link className="btn btn-primary" href="/admin/jobs">Open my jobs</Link></div>
-    </div>
   );
 }
 

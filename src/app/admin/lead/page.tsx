@@ -40,7 +40,7 @@ function Lead() {
 
   if (staff.status === 'loading') return <RollerLoader label="Checking your sign-in" />;
   if (!allowed) return <section className="section"><div className="wrap"><p>Staff only. <Link href="/admin">Go to the dashboard</Link>.</p></div></section>;
-  if (error) return <section className="section"><div className="wrap"><p role="alert">{error}</p><Link href="/admin">← Leads</Link></div></section>;
+  if (error) return <section className="section"><div className="wrap"><p role="alert">{error}</p><Link href="/admin/leads">← Leads</Link></div></section>;
   if (!data) return <RollerLoader label="Loading request" />;
 
   const { req, customer, property, photos } = data;
@@ -51,7 +51,7 @@ function Lead() {
   return (
     <section className="section" style={{ paddingTop: 32 }}>
       <div className="wrap stack" style={{ '--gap': '22px' } as React.CSSProperties}>
-        <p className="eyebrow"><Link href="/admin">Leads</Link> / {req.ref}</p>
+        <p className="eyebrow"><Link href="/admin/leads">Leads</Link> / {req.ref}</p>
         <h1 style={{ fontSize: 'clamp(1.8rem, 4vw, 2.6rem)' }}>{customer?.name ?? req.customerName} · {townName(req.townSlug)}</h1>
         <p><span className={styles.status} data-s={statusLabel[req.status] ?? req.status}>{statusLabel[req.status] ?? req.status}</span> &nbsp;{typesLabel(types)} · {req.photoCount} photos · received {req.createdAt?.toDate().toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' })}</p>
         <p><Link className="btn btn-primary" href={`/admin/jobs/edit?id=new&lead=${id}`}>Create job from this request</Link></p>
