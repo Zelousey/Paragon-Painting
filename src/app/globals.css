@@ -29,7 +29,7 @@
 
   --radius: 2px;
   --gutter: clamp(16px, 4vw, 40px);
-  --max: 1200px;
+  --max: 1340px;
 
   --dur-fast: 120ms;
   --dur-base: 180ms;
@@ -62,15 +62,18 @@ p { margin: 0; }
 .wrap { width: 100%; max-width: var(--max); margin: 0 auto; padding: 0 var(--gutter); }
 .section { padding: clamp(56px, 9vw, 112px) 0; }
 .section + .section { border-top: 1px solid var(--line); }
+main > header + .section { padding-top: clamp(40px, 5vw, 64px); }
 .eyebrow { font-size: 0.78rem; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
 .lede { font-size: 1.2rem; color: var(--ink-2); max-width: 60ch; }
 .muted { color: var(--muted); }
 .stack > * + * { margin-top: var(--gap, 16px); }
 
+h1 { font-weight: 800; letter-spacing: -0.032em; }
+
 /* Buttons */
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 10px;
-  min-height: 48px; padding: 0 22px; border: 1px solid var(--ink); border-radius: var(--radius);
+  min-height: 48px; padding: 0 24px; border: 1.5px solid var(--ink); border-radius: 999px;
   font: 600 1rem/1 var(--sans); text-decoration: none; cursor: pointer;
   background: transparent; color: var(--ink);
   transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out), border-color var(--dur-fast);

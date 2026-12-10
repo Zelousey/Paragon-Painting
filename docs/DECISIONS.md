@@ -24,6 +24,9 @@
 | 2026-12-02 | **Calendar** built from job start/completion dates (no separate schedule records), so jobs, the Jobs lists and the calendar can never disagree. Checklist due dates and per-day crew assignments: later, if needed | Keeps one source of truth |
 | 2026-12-02 | **Customer portal sign-in: emailed link**, no passwords (owner's choice). Jobs matched by the email on the job. Only email-link sessions are marked for the portal, closing a known account-takeover trick | Free on the current Firebase plan |
 | 2026-12-02 | **Customers see their quote** once the office presses "Show … to the customer" on the job (owner's choice); crew still never see prices | Stored separately from the office quote, so editing the quote doesn't change what the customer sees until it's re-shared |
+| 2026-12-09 | **Website look:** navy and primer panels instead of a plain white page | Owner: "the white page is just boring" |
+| 2026-12-10 | **Homepage follows the owner's reference image** (photo hero, service icon strip, before/after row, navy band); brush-stroke decoration and snap scrolling removed ("make it clean and high quality") | Hero photo cut from the owner's mockup; a full-size version would be sharper |
+| 2026-12-09 | **Estimates (to build next):** price shown as a range, +10% for priority, $500 minimum, rates editable on a Pricing page, commercial/other priced after a visit, add-ons from a preset list; owner accepted the starting rates proposed in chat. **Color tool:** Sherwin-Williams only | AI photo analysis wanted later |
 
 ## Still open
 - Domain name (check availability; short and spellable matters more than including "network")

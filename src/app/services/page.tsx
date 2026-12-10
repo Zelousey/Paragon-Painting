@@ -1,3 +1,4 @@
+import { PageHead } from '@/components/PageHead';
 import Link from 'next/link';
 import type { Metadata } from 'next';
 import { services } from '@/content/services';
@@ -14,11 +15,10 @@ export default async function ServicesPage() {
   const projects = await getPublicProjects();
   const photoFor = (slug: string) => { const p = projects.find((x) => x.services?.includes(slug)); return p ? coverPhoto(p) : undefined; };
   return (
+    <>
+    <PageHead title="Painting services" lede={<>Residential and light commercial painting around Holland, Sturbridge, Brimfield and nearby towns.</>} />
     <section className="section">
       <div className="wrap stack" style={{ '--gap': '20px' } as React.CSSProperties}>
-        <p className="eyebrow">Services</p>
-        <h1>Painting services</h1>
-        <p className="lede">Residential and light commercial painting around Holland, Sturbridge, Brimfield and nearby towns.</p>
         <div className="grid grid-3" style={{ marginTop: 32 }}>
           {services.map((s, i) => (
             <Link key={s.slug} href={`/services/${s.slug}`} style={{ textDecoration: 'none' }} className="stack">
@@ -30,5 +30,6 @@ export default async function ServicesPage() {
         </div>
       </div>
     </section>
+    </>
   );
 }

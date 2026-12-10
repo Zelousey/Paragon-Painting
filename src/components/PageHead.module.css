@@ -1,0 +1,7 @@
+.band { background: var(--navy); color: #e8eef8; padding: clamp(48px, 8vw, 96px) 0 clamp(40px, 6vw, 72px); position: relative; overflow: hidden; }
+.inner { display: grid; gap: 14px; }
+.crumb { font-size: 0.95rem; color: #a9bad6; }
+.crumb a { color: #e8eef8; }
+.h { color: #fff; font-weight: 800; letter-spacing: -0.035em; font-size: clamp(2.5rem, 6vw, 4.6rem); max-width: 18ch; }
+.lede { font-size: clamp(1.08rem, 1.7vw, 1.25rem); color: #d0dbec; max-width: 60ch; }
+.lede a { color: #fff; }

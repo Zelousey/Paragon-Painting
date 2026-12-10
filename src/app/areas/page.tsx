@@ -1,3 +1,4 @@
+import { PageHead } from '@/components/PageHead';
 import Link from 'next/link';
 import type { Metadata } from 'next';
 import { towns } from '@/content/towns';
@@ -11,11 +12,10 @@ export const metadata: Metadata = { title: 'Areas we serve' };
 export default async function AreasPage() {
   const projects = await getPublicProjects();
   return (
+    <>
+    <PageHead title="Towns we serve" lede={<>We are based in Holland and work in towns within about 40 minutes. Not sure if you are in range? Send your request anyway and we will tell you.</>} />
     <section className="section">
       <div className="wrap stack" style={{ '--gap': '20px' } as React.CSSProperties}>
-        <p className="eyebrow">Service area</p>
-        <h1>Towns we serve</h1>
-        <p className="lede">We are based in Holland and work in towns within about 40 minutes. Not sure if you are in range? Send your request anyway and we will tell you.</p>
         <ServiceAreaMap projects={projects} />
         <ul style={{ columns: '3 180px', padding: 0, listStyle: 'none', marginTop: 32 }}>
           {towns.map((t) => (
@@ -24,5 +24,6 @@ export default async function AreasPage() {
         </ul>
       </div>
     </section>
+    </>
   );
 }
