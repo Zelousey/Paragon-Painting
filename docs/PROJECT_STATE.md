@@ -54,10 +54,12 @@ _Last updated 2026-12-02._
 - **Today screen + new look (2026-12-09):** the dashboard opens on **Today** (today's jobs with their
   checklists, big shortcuts to Checklists / Jobs / Calendar / Leads); leads moved to /admin/leads;
   the 10 built-in checklist templates are saved automatically the first time office staff open the
-  dashboard. Website refresh: homepage of full-screen panels that lock into place as you scroll
-  (gentler on phones, off for reduced-motion), full-bleed project photo hero, navy/primer
-  alternation, painter's-tape labels and a brush stroke that paints in under each heading; navy title
-  bands on Services, Our work, Areas and Contact; brush stroke under every other page heading.
+  dashboard. Website refresh (2026-12-10, to the owner's reference image): white header with a Services
+  drop-down and rounded "Get an Estimate" button; photo hero (painter in a Paragon shirt, cut from the
+  owner's mockup: replace with a full-size photo when available); icon strip of eight services; "Our
+  Work" row with three of the owner's real before/after photos; navy call-to-action band. Rounded
+  buttons site-wide; clean navy title bands on Services, Our work, Areas and Contact. The earlier
+  brush-stroke and snap-scrolling effects were removed at the owner's request.
 
 ## Not done yet
 - Next (owner, 2026-12-09): estimate flow redesign with live price ranges, priority (+10%), add-ons and a dashboard Pricing page; then the Sherwin-Williams "see it in a new color" tool; later, AI photo checks (tall ceilings, peeling, extra work). Then: notifications (email the office on new customer messages
