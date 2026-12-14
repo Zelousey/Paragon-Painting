@@ -9,10 +9,12 @@ import type { ProjectType } from '@/content/services';
 import { coverPhoto, type PublicProject } from '../../shared/projects';
 import styles from './ServiceAreaMap.module.css';
 
-// Real, interactive map (Leaflet + CARTO "Voyager" tiles from OpenStreetMap data; no API key).
+// Real, interactive map (Leaflet + OpenStreetMap's standard tiles; no API key or account).
+// CARTO's free tiles started requiring an API key (Dec 2026), so they were replaced. OSM's tile
+// policy allows light use like this with attribution; a busier site should move to a paid provider.
 // Markers sit at town centres, never at a customer's home.
-const TILES = 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png';
-const ATTRIBUTION = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>';
+const TILES = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+const ATTRIBUTION = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
 const AREA_KM = 32; // roughly 40 minutes' drive from Holland
 
 const filters: { id: 'all' | ProjectType; label: string }[] = [
@@ -55,7 +57,7 @@ export function ServiceAreaMap({ projects, compact = false }: { projects: Public
         maxBounds: lib.latLngBounds([41.3, -73.6], [42.95, -70.6]),
         attributionControl: true,
       } as Leaflet.MapOptions);
-      lib.tileLayer(TILES, { attribution: ATTRIBUTION, subdomains: 'abcd', maxZoom: 19, detectRetina: true }).addTo(m);
+      lib.tileLayer(TILES, { attribution: ATTRIBUTION, maxZoom: 19 }).addTo(m);
       const area = lib.circle([home.lat, home.lon], { radius: AREA_KM * 1000, color: '#2a62c4', weight: 2, dashArray: '6 6', fillColor: '#2a62c4', fillOpacity: 0.07, interactive: false }).addTo(m);
       m.fitBounds(area.getBounds().extend(lib.latLngBounds(towns.map((t) => [t.lat, t.lon] as [number, number]))), { padding: [12, 12] });
       m.on('click', () => m.scrollWheelZoom.enable());

@@ -6,6 +6,8 @@
 .layoutCompact { display: grid; }
 .mapBox { position: relative; border-radius: 10px; overflow: hidden; border: 1px solid var(--line); background: #e8edf3; isolation: isolate; }
 .map { height: clamp(340px, 46vw, 480px); width: 100%; }
+/* Softer, calmer map colours so the service area and towns stand out. */
+.map :global(.leaflet-tile-pane) { filter: saturate(0.55) contrast(0.95) brightness(1.04); }
 .layoutCompact .map { height: clamp(320px, 38vw, 440px); }
 .loading { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); font-weight: 600; }
 .touchCover { display: none; }
