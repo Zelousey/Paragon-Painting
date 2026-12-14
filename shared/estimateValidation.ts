@@ -29,6 +29,8 @@ export type EstimateSubmission = {
   };
   smsConsent: boolean;
   source: string | null;
+  priority: boolean; // customer wants it done sooner (adds a modest % to the estimate)
+  test: boolean; // staff sandbox submission: never a real lead (the server checks the caller is staff)
 };
 
 type Result = { ok: true; value: EstimateSubmission } | { ok: false; errors: string[] };
@@ -111,6 +113,6 @@ export function validateEstimate(input: unknown): Result {
   if (errors.length) return { ok: false, errors };
   return {
     ok: true,
-    value: { draftId, projectTypes: types, built: built!, answers, notes: str(input.notes, 2000), contact, smsConsent: input.smsConsent === true, source },
+    value: { draftId, projectTypes: types, built: built!, answers, notes: str(input.notes, 2000), contact, smsConsent: input.smsConsent === true, source, priority: input.priority === true, test: input.test === true },
   };
 }

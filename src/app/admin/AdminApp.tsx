@@ -16,6 +16,7 @@ import styles from './admin.module.css';
 type Lead = {
   id: string; ref: string; customerName: string; townSlug: string; projectTypes: ProjectType[];
   photoCount: number; leadSafeFlag: boolean; source: string | null; heard: string | null; status: string; createdAt: Timestamp | null;
+  estimate?: { low: number; high: number; priced: boolean }; followUp?: { choice: string };
 };
 
 export function AdminApp() {
@@ -64,12 +65,12 @@ function Dashboard({ role }: { role: string }) {
           ) : (
             <div className={styles.tableWrap}>
               <table className={styles.table}>
-                <thead><tr><th>Ref</th><th>Customer</th><th>Town</th><th>Project</th><th>Photos</th><th>Pre-1978</th><th>Source</th><th>Status</th><th>Age</th></tr></thead>
+                <thead><tr><th>Ref</th><th>Customer</th><th>Town</th><th>Project</th><th>Estimate</th><th>Photos</th><th>Pre-1978</th><th>Source</th><th>Status</th><th>Age</th></tr></thead>
                 <tbody>
                   {leads.map((l) => (
                     <tr key={l.id}>
                       <td className={styles.mono}><Link href={`/admin/lead?id=${l.id}`}>{l.ref}</Link></td>
-                      <td>{l.customerName}</td><td>{townName(l.townSlug)}</td><td>{typesLabel(l.projectTypes)}</td><td>{l.photoCount}</td>
+                      <td>{l.customerName}{l.followUp && <span className={styles.flag} style={{ marginLeft: 6 }}>{l.followUp.choice === 'inspection' ? 'Wants visit' : 'Wants exact price'}</span>}</td><td>{townName(l.townSlug)}</td><td>{typesLabel(l.projectTypes)}</td><td>{l.estimate?.priced ? `$${l.estimate.low.toLocaleString()}–$${l.estimate.high.toLocaleString()}` : '–'}</td><td>{l.photoCount}</td>
                       <td>{l.leadSafeFlag ? <span className={styles.flag}>Pre-1978</span> : '–'}</td>
                       <td className="muted">{l.source ?? l.heard ?? '–'}</td>
                       <td><span className={styles.status} data-s={statusLabel[l.status] ?? l.status}>{statusLabel[l.status] ?? l.status}</span></td>

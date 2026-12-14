@@ -6,8 +6,7 @@ export const site = {
   tagline: 'Painting & power washing in Central Massachusetts.',
   base: 'Holland, Massachusetts',
   phones: [
-    { label: 'Main', display: '(774) 452-5245', tel: '+17744525245' }, // number on the van
-    { label: 'Cell', display: '(413) 883-8512', tel: '+14138838512' },
+    { label: 'Phone', display: '(774) 452-5245', tel: '+17744525245' }, // number on the van (the only public number)
   ] as Phone[],
   email: 'paragonpainting@yahoo.com', // public business email; the owner's personal email is not shown on the site
   // Credentials: shown only once they exist. Leave null until the owner has the number in hand.
@@ -20,3 +19,7 @@ export const site = {
 export const mainPhone = site.phones[0];
 export const credentials = [site.hic, site.leadSafe, site.insured].filter((c): c is string => !!c);
 export const isDraft = true;
+
+// Shown wherever the portfolio appears (owner, 2026-12-14): the website is new, the business isn't.
+export const PORTFOLIO_NOTE =
+  'Our website and project portfolio are currently being updated. We’ve completed many more projects than we feature here, and we’re adding new examples of our work regularly.';

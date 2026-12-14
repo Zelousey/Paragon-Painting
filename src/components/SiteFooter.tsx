@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { site, credentials } from '@/content/site';
-import { Logo, AppIcon } from './Brand';
+import { Wordmark } from './Brand';
 import { services } from '@/content/services';
 import styles from './SiteFooter.module.css';
 
@@ -9,7 +9,7 @@ export function SiteFooter() {
     <footer className={styles.footer}>
       <div className={`wrap ${styles.grid}`}>
         <div className="stack">
-          <Logo height={74} />
+          <Wordmark className={styles.wordmark} />
           <p className="muted">Based in {site.base}. Serving towns within about 40 minutes.</p>
           <p>
             {site.phones.map((ph) => (
@@ -37,12 +37,10 @@ export function SiteFooter() {
           </ul>
         </div>
         <div>
-          <p className={styles.head}>{credentials.length ? 'Credentials' : 'Paragon'}</p>
-          {credentials.length ? (
-            <ul className="muted">{credentials.map((c) => <li key={c}>{c}</li>)}</ul>
-          ) : (
-            <AppIcon size={56} />
-          )}
+          <p className={styles.head}>Start a project</p>
+          <p className="muted" style={{ marginBottom: 14 }}>Send a few photos from your phone and see a preliminary price range right away.</p>
+          <Link href="/estimate" className={styles.footCta}>Get an Estimate</Link>
+          {credentials.length > 0 && <ul className="muted" style={{ marginTop: 16 }}>{credentials.map((c) => <li key={c}>{c}</li>)}</ul>}
         </div>
       </div>
       <div className={`wrap ${styles.legal}`}>

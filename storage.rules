@@ -51,7 +51,9 @@ service firebase.storage {
       allow create: if resource == null && (isStaff() || role() == 'crew') && staffSignIn()
         && request.resource.size > 0 && request.resource.size <= 15 * 1024 * 1024
         && request.resource.contentType.matches('image/(jpeg|webp)');
-      allow update, delete: if false;
+      allow update: if false;
+      // Office staff can remove a job photo (e.g. a blurry one); crews can't delete files.
+      allow delete: if isStaff() && staffSignIn();
     }
 
     match /estimates/{rest=**} {

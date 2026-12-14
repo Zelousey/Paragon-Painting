@@ -35,7 +35,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ slug: 
       <div className="wrap stack" style={{ '--gap': '24px' } as React.CSSProperties}>
         <p className="eyebrow"><Link href="/work">Our work</Link> / {typeLabel[p.type]}</p>
         <h1>{p.title}</h1>
-        {pair && <div style={{ maxWidth: 720 }}><BeforeAfter before={pair.before.src} after={pair.after.src} label="Drag to compare before and after." /></div>}
+        {pair && <div style={{ maxWidth: 720 }}><BeforeAfter before={pair.before.src} after={pair.after.src} beforeSm={pair.before.srcSm} afterSm={pair.after.srcSm} label="Drag to compare before and after." /></div>}
         <dl style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 20, margin: 0, borderTop: '1px solid var(--line)', paddingTop: 20 }}>
           {town && <div><dt className="eyebrow">Town</dt><dd style={{ margin: 0 }}><Link href={`/areas/${town.slug}`}>{town.name}, MA</Link></dd></div>}
           <div><dt className="eyebrow">Work</dt><dd style={{ margin: 0 }}>{typeLabel[p.type]}</dd></div>
@@ -47,7 +47,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ slug: 
           <div className="grid grid-2">
             {rest.map((ph) => (
               <figure key={ph.src} style={{ margin: 0 }}>
-                <ProjectImage src={ph.src} alt={ph.caption || p.title} ratio="3 / 4" />
+                <ProjectImage src={ph.src} srcSm={ph.srcSm} alt={ph.caption || p.title} ratio="3 / 4" />
                 {ph.caption && <figcaption className="muted" style={{ marginTop: 8, fontSize: '0.92rem' }}>{ph.caption}</figcaption>}
               </figure>
             ))}

@@ -10,7 +10,7 @@
 | 2026-11-29 | No HIC number or lead-safe firm licence yet | The site shows no credentials and makes no lead-safe claims until they exist (`src/content/site.ts`) |
 | 2026-11-30 | **Brand: blue theme**, colours from the van and the app icon; small logo = the owner's app-icon concept (house + brush stroke on navy), drawn in SVG | `src/components/Brand.tsx` |
 | 2026-11-30 | Heading font changed from Fraunces (serif) to **Archivo**; body stays Source Sans 3; logo lettering uses Permanent Marker | Owner didn't like the serif or its numbers |
-| 2026-11-30 | Contact: (774) 452-5245 (van/main), (413) 883-8512 (cell), paragonpainting@yahoo.com public | The owner's personal email is not shown on the site |
+| 2026-11-30 | Contact: (774) 452-5245 (van/main), a second cell number (removed from the site 2026-12-14 at the owner's request), paragonpainting@yahoo.com public | The owner's personal email is not shown on the site |
 | 2026-11-30 | Services: commercial = smaller jobs case by case; decks and drywall repair kept; **power washing** confirmed by the owner | |
 | 2026-11-30 | **Logo = the owner's image, used exactly** (`docs/brand/logo-original.jpg`), background removed for the site (`public/brand/`). The app icon stays the small mark | Replaces the earlier redrawn lettering |
 | 2026-11-30 | Milestone 1 split: **1a** (Firebase rules, estimate saving, tests) done; **1b** staff sign-in with two-step, owner role, admin reading real leads, App Check, first deploy | 1b needs the real Firebase project |
@@ -27,6 +27,15 @@
 | 2026-12-09 | **Website look:** navy and primer panels instead of a plain white page | Owner: "the white page is just boring" |
 | 2026-12-10 | **Homepage follows the owner's reference image** (photo hero, service icon strip, before/after row, navy band); brush-stroke decoration and snap scrolling removed ("make it clean and high quality") | Hero photo cut from the owner's mockup; a full-size version would be sharper |
 | 2026-12-09 | **Estimates (to build next):** price shown as a range, +10% for priority, $500 minimum, rates editable on a Pricing page, commercial/other priced after a visit, add-ons from a preset list; owner accepted the starting rates proposed in chat. **Color tool:** Sherwin-Williams only | AI photo analysis wanted later |
+| 2026-12-14 | Only (774) 452-5245 is shown; "Rough draft" bar removed (the site stays hidden from search engines until launch); footer uses a typographic wordmark instead of the logo image | Owner's list, priority 1 |
+| 2026-12-14 | **Real interactive map**: Leaflet with CARTO "Voyager" tiles (OpenStreetMap data); no API key or account; scroll-zoom only after clicking the map, and a "tap to explore" cover on phones so the page scrolls normally | Attribution to OpenStreetMap and CARTO is shown on the map, as their terms require |
+| 2026-12-14 | **Automatic preliminary estimates**: range (±15%) from the approved rates, +10% priority, $500 minimum; commercial/"other" after a visit; shown only after the customer acknowledges it is an estimate, not a final price; then "more accurate estimate" or "in-person inspection". Rates editable on Settings | Owner's list, priority 2 |
+| 2026-12-14 | **Accuracy tracking**: each request stores the automatic estimate; staff add their quote and the accepted price; Estimates → Accuracy shows the average and typical difference | Kept simple on purpose; tune rates as data comes in |
+| 2026-12-14 | **Test mode** for staff (`/estimate?test=1`), stored apart from leads, no emails | |
+| 2026-12-14 | **Email notifications** via the owner's own mailbox + app password (no paid email service, no domain needed); recipients editable, starting with paragonpainting@yahoo.com and groccia07@gmail.com | Until set up, requests are on the dashboard only. Before this, **no emails were being sent at all** |
+| 2026-12-14 | Wall condition options: Good – ready for paint / Needs sanding / minor repairs / patching / significant repairs; added house size and "very tall" ceilings | |
+| 2026-12-14 | **Staff app**: dashboard installs to the home screen as "Paragon Staff" (opens on Today); phones get a bottom tab bar (Today, Jobs, Photos, Calendar, More); public header/footer hidden on staff pages; placeholder "later" menu items removed | Owner: simple, app-like, phone first |
+| 2026-12-14 | **Job photos**: before/after/in progress per job, uploaded from phones (resized, location removed), staff-only; owner/admin tick the best and create a portfolio draft from them | No offline mode yet (would need a service worker); uploads need a signal |
 
 ## Still open
 - Domain name (check availability; short and spellable matters more than including "network")

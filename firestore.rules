@@ -30,7 +30,37 @@ service cloud.firestore {
     }
 
     // Private business records: staff read, server-only write.
-    match /estimateRequests/{id} { allow read: if isStaff(); allow write: if false; }
+    match /estimateRequests/{id} {
+      allow read: if isStaff();
+      // Office staff record their review: status, their quote and the price the customer accepted
+      // (accuracy tracking compares these with the automatic estimate). Nothing else can change.
+      allow update: if isOffice()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'staffQuote', 'acceptedPrice', 'staffNote', 'updatedAt', 'updatedBy'])
+        && request.resource.data.status in ['new', 'reviewing', 'info_requested', 'site_visit', 'quote_sent', 'accepted', 'declined', 'lost']
+        && (!('staffQuote' in request.resource.data) || request.resource.data.staffQuote == null || (request.resource.data.staffQuote is number && request.resource.data.staffQuote >= 0 && request.resource.data.staffQuote < 1000000))
+        && (!('acceptedPrice' in request.resource.data) || request.resource.data.acceptedPrice == null || (request.resource.data.acceptedPrice is number && request.resource.data.acceptedPrice >= 0 && request.resource.data.acceptedPrice < 1000000))
+        && (!('staffNote' in request.resource.data) || (request.resource.data.staffNote is string && request.resource.data.staffNote.size() <= 2000))
+        && request.resource.data.updatedAt == request.time && request.resource.data.updatedBy == request.auth.uid;
+      allow create, delete: if false;
+    }
+    // Staff sandbox estimates (dashboard → Estimates → Test). Never real leads; written only by the
+    // submitEstimate function in test mode.
+    match /testEstimates/{id} {
+      allow read: if isAnyStaff();
+      allow delete: if isOffice();
+      allow create, update: if false;
+    }
+    // Settings the dashboard shows. Pricing is edited here by the owner/admin; the notification list is
+    // changed through the saveMailSettings function. The mail password lives in privateSettings, which
+    // has no rule at all, so no browser can ever read or write it.
+    match /settings/pricing {
+      allow read: if isOffice();
+      allow write: if role() in ['owner', 'admin'] && staffSignIn()
+        && request.resource.data.keys().hasOnly(['config', 'updatedAt', 'updatedBy'])
+        && request.resource.data.config is map
+        && request.resource.data.updatedAt == request.time && request.resource.data.updatedBy == request.auth.uid;
+    }
+    match /settings/notifications { allow read: if isOffice(); allow write: if false; }
     match /customers/{id}        { allow read: if isStaff(); allow write: if false; }
     match /properties/{id}       { allow read: if isStaff(); allow write: if false; }
 
@@ -105,6 +135,25 @@ service cloud.firestore {
         allow update: if validChecklist(request.resource.data) && (isOffice() || (canSeeJob(jobId)
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['items', 'completedAt', 'updatedAt', 'updatedBy'])
           && request.resource.data.items.size() == resource.data.items.size()));
+      }
+      // Before/after photos taken on the job. Anyone who can see the job can add one (signed as
+      // themselves); the person who took it or the office can relabel or remove it.
+      match /photos/{photoId} {
+        allow read: if canSeeJob(jobId);
+        allow create: if canSeeJob(jobId)
+          && request.resource.data.keys().hasOnly(['kind', 'caption', 'path', 'pathSm', 'url', 'urlSm', 'by', 'byName', 'at'])
+          && request.resource.data.kind in ['before', 'after', 'progress']
+          && request.resource.data.caption is string && request.resource.data.caption.size() <= 200
+          && request.resource.data.path is string && request.resource.data.path.matches('^jobs/' + jobId + '/photos/[A-Za-z0-9._-]+$')
+          && request.resource.data.pathSm is string && request.resource.data.pathSm.matches('^jobs/' + jobId + '/photos/[A-Za-z0-9._-]+$')
+          && request.resource.data.url is string && request.resource.data.urlSm is string
+          && request.resource.data.byName is string && request.resource.data.byName.size() <= 100
+          && request.resource.data.by == request.auth.uid && request.resource.data.at == request.time;
+        allow update: if canSeeJob(jobId) && (isOffice() || resource.data.by == request.auth.uid)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['kind', 'caption'])
+          && request.resource.data.kind in ['before', 'after', 'progress']
+          && request.resource.data.caption is string && request.resource.data.caption.size() <= 200;
+        allow delete: if canSeeJob(jobId) && (isOffice() || resource.data.by == request.auth.uid);
       }
       // Activity timeline: append-only. 'internal' entries are staff-only (customer portal later).
       // The quote the office chose to show the customer (crew never see prices).

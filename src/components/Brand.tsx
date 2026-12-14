@@ -66,3 +66,13 @@ export function AppIcon({ size = 40, rounded = true, className }: { size?: numbe
     </svg>
   );
 }
+
+/** Typographic wordmark: works on light and dark backgrounds (colour follows `currentColor`). */
+export function Wordmark({ className, size = 1 }: { className?: string; size?: number }) {
+  return (
+    <span className={className} style={{ display: 'inline-grid', lineHeight: 1, gap: `${0.32 * size}rem`, color: 'currentColor' }} aria-label="Paragon Painting & Power Washing" role="img">
+      <span style={{ font: `800 ${2.1 * size}rem/0.9 var(--display)`, letterSpacing: '-0.035em' }}>Paragon</span>
+      <span style={{ font: `600 ${0.78 * size}rem/1 var(--sans)`, letterSpacing: '0.16em', textTransform: 'uppercase', opacity: 0.85 }}>Painting &amp; Power Washing</span>
+    </span>
+  );
+}

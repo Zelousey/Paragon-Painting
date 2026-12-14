@@ -5,6 +5,9 @@ import { ref, uploadBytesResumable } from 'firebase/storage';
 import { httpsCallable } from 'firebase/functions';
 import { firebase } from './firebase';
 import type { EstimateSubmission } from '../../shared/estimateValidation';
+import type { PreliminaryEstimate } from '../../shared/pricing';
+
+export type SendResult = { ref: string; id: string; estimate: PreliminaryEstimate | null; test?: boolean };
 
 const EXT_TYPES: Record<string, string> = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', heic: 'image/heic', heif: 'image/heif' };
 
@@ -24,7 +27,7 @@ export async function sendEstimate(
   data: Omit<EstimateSubmission, 'draftId'>,
   files: File[],
   onProgress: (msg: string) => void,
-): Promise<string> {
+): Promise<SendResult> {
   const { auth, storage, functions } = firebase();
   const user = auth.currentUser ?? (await signInAnonymously(auth)).user;
   const draftId = crypto.randomUUID();
@@ -39,7 +42,7 @@ export async function sendEstimate(
     done += f.size;
   }
   onProgress('Sending your details');
-  const call = httpsCallable<unknown, { ref: string }>(functions, 'submitEstimate');
+  const call = httpsCallable<unknown, SendResult>(functions, 'submitEstimate');
   const res = await call({ ...data, draftId });
-  return res.data.ref;
+  return { ...res.data, estimate: res.data.estimate ?? null };
 }

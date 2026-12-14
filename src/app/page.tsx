@@ -3,6 +3,9 @@ import { mainPhone } from '@/content/site';
 import { BeforeAfter } from '@/components/BeforeAfter';
 import { IconArrow, IconCalc, IconHouse, IconPhone, serviceIcon } from '@/components/Icons';
 import { getPublicProjects } from '@/lib/publicProjects';
+import { ServiceAreaMap } from '@/components/ServiceAreaMap';
+import { towns } from '@/content/towns';
+import { PORTFOLIO_NOTE } from '@/content/site';
 import { beforeAfterPair } from '../../shared/projects';
 import styles from './home.module.css';
 
@@ -68,20 +71,37 @@ export default async function Home() {
       </section>
 
       <section className={styles.work} aria-labelledby="work-h">
-        <div className={`wrap ${styles.workGrid}`}>
-          <div className={styles.workText}>
-            <p className={styles.kicker}>Our Work</p>
-            <h2 id="work-h">Our own before and after photos</h2>
-            <p>Decks, docks, porches, interiors and commercial spaces, all photographed on real jobs. Drag each photo to compare.</p>
+        <div className="wrap">
+          <div className={styles.workHead}>
+            <div className={styles.workText}>
+              <p className={styles.kicker}>Our Work</p>
+              <h2 id="work-h">Our own before and after photos</h2>
+              <p>Decks, docks, porches, interiors and commercial spaces, all photographed on real jobs. Drag each photo to compare.</p>
+            </div>
             <Link href="/work" className={`${styles.pill} ${styles.pillBlue} ${styles.pillSm}`}>View More Projects <IconArrow /></Link>
           </div>
           <ul className={styles.workPhotos}>
             {pairs.map(({ p, pair }) => (
               <li key={p.slug}>
-                <BeforeAfter before={pair.before.src} after={pair.after.src} label={`${p.title}. Drag to compare.`} ratio="4 / 3" />
+                <BeforeAfter before={pair.before.src} after={pair.after.src} beforeSm={pair.before.srcSm} afterSm={pair.after.srcSm}
+                  sizes="(max-width: 700px) 100vw, (max-width: 1100px) 50vw, 440px" label={`${p.title}. Drag to compare.`} ratio="4 / 3" />
+                <p className={styles.workTitle}>{p.title}</p>
               </li>
             ))}
           </ul>
+          <p className={styles.growing}>{PORTFOLIO_NOTE}</p>
+        </div>
+      </section>
+
+      <section className={styles.mapSec} aria-labelledby="map-h">
+        <div className={`wrap ${styles.mapGrid}`}>
+          <div className={styles.workText}>
+            <p className={styles.kicker}>Service Area</p>
+            <h2 id="map-h">Central Massachusetts, from our base in Holland</h2>
+            <p>We work in {towns.length} towns within about 40 minutes, from Wilbraham and Palmer to Spencer, Oxford and Webster. Select a town on the map to learn more.</p>
+            <Link href="/areas" className={`${styles.pill} ${styles.pillOutlineDark} ${styles.pillSm}`}>All Towns We Serve <IconArrow /></Link>
+          </div>
+          <ServiceAreaMap projects={projects} compact />
         </div>
       </section>
 

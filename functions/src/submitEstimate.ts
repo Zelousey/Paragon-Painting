@@ -5,6 +5,19 @@ import { db, bucket, FieldValue } from './admin';
 import { addAudit } from './audit';
 import { takeDailyQuota } from './rateLimit';
 import { validateEstimate, MAX_PHOTOS, MAX_PHOTO_MB, PHOTO_TYPES, SMS_CONSENT_TEXT_V1 } from '../../shared/estimateValidation';
+import { estimatePrice, mergePricing, type PreliminaryEstimate } from '../../shared/pricing';
+import { branchTitles } from '../../shared/estimateQuestions';
+import { townBySlug } from '../../shared/towns';
+import { dashboardLink, notify } from './mail';
+
+const STAFF = ['owner', 'admin', 'estimator', 'crew'];
+const money = (n: number) => `$${n.toLocaleString('en-US')}`;
+export const rangeText = (e: PreliminaryEstimate) => (e.priced ? `${money(e.low)} – ${money(e.high)}` : 'priced after a visit');
+
+/** The owner's saved pricing (dashboard → Pricing) on top of the defaults. */
+export async function pricing() {
+  return mergePricing((await db.doc('settings/pricing').get()).get('config'));
+}
 
 // Turn on once App Check (reCAPTCHA) is set up for the real site (docs/FIREBASE_SETUP.md).
 const ENFORCE_APP_CHECK = defineBoolean('ENFORCE_APP_CHECK', { default: false });
@@ -26,6 +39,25 @@ export const submitEstimate = onCall(
     const v = validateEstimate(req.data);
     if (!v.ok) throw new HttpsError('invalid-argument', v.errors.join(' '));
     const s = v.value;
+    const estimate = estimatePrice(s.projectTypes, s.answers, s.priority, await pricing());
+
+    // Staff sandbox: a test submission is stored apart from real leads, creates no customer,
+    // sends no email and uses no daily limit. Only signed-in staff may send one.
+    if (s.test) {
+      const provider = (req.auth?.token.firebase as { sign_in_provider?: string } | undefined)?.sign_in_provider;
+      if (provider === 'anonymous' || !STAFF.includes(String(req.auth?.token.role ?? ''))) throw new HttpsError('permission-denied', 'Test mode is for signed-in staff only.');
+      const [drafts] = await bucket().getFiles({ prefix: `estimate-uploads/${uid}/${s.draftId}/` });
+      const doc = db.collection('testEstimates').doc();
+      const testRef = `TEST-${doc.id.slice(0, 6).toUpperCase()}`;
+      await doc.set({
+        ref: testRef, test: true, projectTypes: s.projectTypes, built: s.built, answers: s.answers, notes: s.notes,
+        priority: s.priority, timeline: s.contact.timeline, townSlug: s.contact.town, contactName: s.contact.name, photoCount: drafts.length,
+        estimate, createdBy: uid, createdAt: FieldValue.serverTimestamp(),
+      });
+      // The test's photos aren't kept.
+      await Promise.all(drafts.map((f) => f.delete({ ignoreNotFound: true }).catch(() => undefined)));
+      return { ref: testRef, id: doc.id, estimate, test: true };
+    }
 
     await takeDailyQuota('estimate', [`uid:${uid}`, `phone:${s.contact.phone}`, `email:${s.contact.email}`], 3);
 
@@ -107,6 +139,8 @@ export const submitEstimate = onCall(
       photoCount: stored.length,
       source: s.source,
       heard: s.contact.heard || null,
+      priority: s.priority,
+      estimate, // the automatic preliminary range shown to the customer (accuracy tracking compares it with staffQuote / acceptedPrice)
       submittedBy: uid,
       createdAt: now,
       statusHistory: [{ to: 'new', at: new Date().toISOString(), by: 'customer' }],
@@ -122,6 +156,54 @@ export const submitEstimate = onCall(
 
     await Promise.all(files.map((f) => f.delete({ ignoreNotFound: true }).catch((e) => logger.warn('upload cleanup failed', { name: f.name, e: String(e) }))));
     logger.info('estimate submitted', { ref, id: requestRef.id, photos: stored.length });
-    return { ref };
+
+    const types = s.projectTypes.map((t) => branchTitles[t]).join(', ');
+    const town = townBySlug(s.contact.town)?.name ?? 'other town';
+    const phone = s.contact.phone.replace(/(\d{3})(\d{3})(\d{4})/, '($1) $2-$3');
+    await notify(
+      `New estimate request ${ref}: ${types}, ${town}`,
+      [
+        `New estimate request ${ref}`,
+        '',
+        `Customer: ${s.contact.name}`,
+        `Phone: ${phone}`,
+        `Email: ${s.contact.email}`,
+        `Prefers: ${s.contact.contactPref}`,
+        `Address: ${s.contact.address}, ${town}`,
+        `Project: ${types}`,
+        `When: ${s.contact.timeline}${s.priority ? ' (priority requested)' : ''}`,
+        `Photos: ${stored.length}`,
+        `Preliminary estimate shown to the customer: ${rangeText(estimate)}`,
+        ...(estimate.needsVisit.length ? [`Needs a visit: ${estimate.needsVisit.join(' ')}`] : []),
+        ...(s.notes ? ['', `Notes: ${s.notes}`] : []),
+        '',
+        `Open it on the dashboard: ${dashboardLink(`/admin/lead?id=${requestRef.id}`)}`,
+      ].join('\n'),
+    );
+    return { ref, id: requestRef.id, estimate };
   },
 );
+
+/**
+ * After seeing their preliminary estimate, the customer can ask for a more accurate estimate or
+ * an in-person inspection. Only the visitor who sent the request can do this.
+ */
+export const estimateFollowUp = onCall({ region: 'us-east1', invoker: 'public', maxInstances: 5 }, async (req) => {
+  const uid = req.auth?.uid;
+  const d = (req.data ?? {}) as { id?: unknown; choice?: unknown; note?: unknown };
+  if (!uid) throw new HttpsError('unauthenticated', 'Please reload the page and try again.');
+  if (typeof d.id !== 'string' || !/^[A-Za-z0-9]{10,40}$/.test(d.id) || !['more_accurate', 'inspection'].includes(String(d.choice))) {
+    throw new HttpsError('invalid-argument', 'Something was missing. Please call us instead.');
+  }
+  const note = typeof d.note === 'string' ? d.note.trim().slice(0, 500) : '';
+  const r = db.collection('estimateRequests').doc(d.id);
+  const snap = await r.get();
+  if (!snap.exists || snap.get('submittedBy') !== uid) throw new HttpsError('permission-denied', 'We could not find your request. Please call us.');
+  const label = d.choice === 'inspection' ? 'an in-person inspection' : 'a more accurate estimate';
+  await r.update({
+    followUp: { choice: d.choice, note, at: FieldValue.serverTimestamp() },
+    statusHistory: FieldValue.arrayUnion({ to: `follow-up:${d.choice}`, at: new Date().toISOString(), by: 'customer' }),
+  });
+  await notify(`${snap.get('ref')}: customer asked for ${label}`, `${snap.get('customerName')} asked for ${label}.${note ? `\n\nNote: ${note}` : ''}\n\n${dashboardLink(`/admin/lead?id=${d.id}`)}`);
+  return { ok: true };
+});

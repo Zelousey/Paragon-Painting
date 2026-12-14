@@ -25,6 +25,12 @@ leads, customers, the audit log or counters from a browser, including the owner.
 | `jobs/{id}/activity` | Job timeline (created, status changes, checklist ticks, notes). `internal: true` = staff only | office staff; assigned crew; the customer sees entries with `internal: false` | append-only by office or assigned crew, signed with their own uid and the server time; nobody edits or deletes |
 | `jobs/{id}/shared/quote` | The quote (and a note) the office chose to show the customer | office staff; that job's customer (portal session) | office staff |
 | `jobs/{id}/messages` | Messages between the office and the customer | office staff; that job's customer | office (as staff) or the customer (as customer), signed with their uid and server time; nobody edits or deletes |
+| `estimateRequests` (review fields) | `status`, `staffQuote`, `acceptedPrice`, `staffNote` | signed-in staff | **office staff may change only these fields** (type and range checked); everything the customer sent, and the automatic `estimate`, stay server-only |
+| `jobs/{id}/photos` | Before/after/in-progress photos taken on the job (files in Storage `jobs/{id}/photos/`) | office staff; assigned crew | anyone who can see the job adds (signed as themselves); the uploader or office staff relabel or delete; file paths can't be changed. Owner/admin can copy chosen photos into a portfolio draft |
+| `testEstimates` | Staff sandbox submissions (estimate form in test mode). Never real leads, no customer records, no emails | any staff | written only by `submitEstimate` (caller must be signed-in staff); office staff may delete |
+| `settings/pricing` | The rates behind automatic estimates (`config`) | office staff | owner/admin |
+| `settings/notifications` | Who gets new-request emails | office staff | `saveMailSettings` function only |
+| `privateSettings/mail` | The mailbox and **app password** used to send notification emails | **nobody** (no rule) | `saveMailSettings` function only (owner/admin) |
 | `checklistTemplates` | Reusable checklist templates | any staff | office staff |
 | `counters/jobs` | Next job number | office staff | office staff, only +1 at a time (in a transaction) |
 | `publicReviews` | Website reviews (later) | anyone | functions only |
@@ -50,7 +56,7 @@ role also signs that person out everywhere. Every role change is in the audit lo
 is wired as a switch (`ENFORCE_APP_CHECK`) and turned on once the real site key exists.
 
 ## Tests
-`npm run test:emulators` runs 67 tests (13 for jobs/checklists/crew, 9 for the customer portal and its sign-in marking): validation, every rule above (allowed and denied cases), and
+`npm run test:emulators` runs 82 tests (13 for jobs/checklists/crew, 9 for the customer portal and its sign-in marking): validation, every rule above (allowed and denied cases), and
 an end-to-end submission (anonymous sign-in → uploads → function → records, photos, audit line,
 rate limit), and the owner/role functions refusing anyone they should. A real-browser run of the form on a phone-sized screen also passed on 2026-11-30.
 
@@ -95,3 +101,23 @@ Notes:
   (fails closed), not the reverse.
 - Email link must be switched on in the Firebase console: Authentication → Sign-in method →
   Email/Password → "Email link (passwordless sign-in)".
+
+## Preliminary estimates and email (2026-12-14)
+- The price range is calculated **on the server** (`submitEstimate`, using `shared/pricing.ts` and the
+  owner's saved `settings/pricing`) and stored with the request, so a customer can't change what staff see.
+- **Test mode** (`/estimate?test=1`): only accepted from a signed-in staff session with a role; stored
+  in `testEstimates`; skips daily limits, customer records and emails; test photos are deleted.
+- **Follow-up** (`estimateFollowUp`): only the visitor whose session sent the request can add
+  "more accurate estimate" / "inspection" to it.
+- **Email** is sent with the owner's own Gmail/Yahoo mailbox and an app password (not the account
+  password). The app password is stored in `privateSettings/mail`, which has no Firestore rule (so
+  no browser can read or write it) and is never returned by any function. Revoking the app password
+  in the email account stops sending immediately. A failed email never loses a request: it is saved
+  first and always shows in Leads.
+
+## Staff sign-in on phones (2026-12-14)
+Staff sessions use Firebase's standard device storage: a staff member stays signed in on that phone
+or computer until they press **Sign out** (with a confirmation), and reopening the site or the
+installed app goes straight to the dashboard. Signing in needs the account's email and password;
+roles still come only from server-set claims, so a stolen session can be ended by removing the
+person's role (which also signs them out everywhere). On a shared computer, sign out when done.

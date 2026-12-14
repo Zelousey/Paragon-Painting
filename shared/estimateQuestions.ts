@@ -25,14 +25,15 @@ export const branches: Record<ProjectType, Question[]> = {
   interior: [
     { id: 'int_rooms', kind: 'number', label: 'How many rooms?', hint: 'Count hallways and stairways as rooms.', min: 1, max: 40 },
     { id: 'int_size', kind: 'choice', label: 'Typical room size', options: ['Small (bathroom, office)', 'Medium (bedroom)', 'Large (living room, open plan)', 'A mix'] },
-    { id: 'int_height', kind: 'choice', label: 'Ceiling height', options: ['About 8 ft', '9 ft', '10 ft or more', 'Vaulted or stairway'] },
+    { id: 'int_height', kind: 'choice', label: 'Ceiling height', options: ['About 8 ft', '9 ft', '10 ft or more', 'Vaulted or stairway', 'Very tall (12 ft+ or two-storey)'] },
     { id: 'int_surfaces', kind: 'multi', label: 'What should be painted?', options: ['Walls', 'Ceilings', 'Trim', 'Doors', 'Closets'] },
-    { id: 'int_condition', kind: 'choice', label: 'Condition of the walls', options: ['Good, just tired', 'Some nail holes or small dents', 'Cracks or larger holes', 'Peeling or water damage'] },
+    { id: 'int_condition', kind: 'choice', label: 'Condition of the walls', hint: 'Pick the closest. Your photos help us check.', options: ['Good – ready for paint', 'Needs sanding', 'Needs minor repairs (nail holes, small dents)', 'Needs patching (cracks, larger holes)', 'Needs significant repairs (peeling, water damage)'] },
     { id: 'int_color', kind: 'choice', label: 'Colour change', options: ['Same or similar colour', 'Light to light', 'Dark to light', 'Light to dark', 'Not decided yet'] },
     { id: 'int_furniture', kind: 'choice', label: 'Furniture in the rooms?', options: ['Rooms will be empty', 'Some furniture, we can move it', 'Furnished, please move it'] },
   ],
   exterior: [
     { id: 'ext_stories', kind: 'choice', label: 'How many storeys?', options: ['1', '1.5 (cape)', '2', '3 or more'] },
+    { id: 'ext_size', kind: 'choice', label: 'Roughly how big is the house?', options: ['Small (under 1,500 sq ft)', 'Average (1,500–2,500 sq ft)', 'Large (2,500–3,500 sq ft)', 'Very large (over 3,500 sq ft)', 'Not sure'] },
     { id: 'ext_siding', kind: 'choice', label: 'Siding', options: ['Wood clapboard', 'Wood shingle', 'Vinyl or aluminium', 'Stucco or masonry', 'Not sure'] },
     { id: 'ext_condition', kind: 'multi', label: 'What do you see?', hint: 'Choose any that apply.', options: ['Peeling or flaking', 'Bare wood', 'Soft or rotted wood', 'Mildew', 'Mostly fine'] },
     { id: 'ext_include', kind: 'multi', label: 'Include', options: ['Siding', 'Trim', 'Doors', 'Shutters', 'Garage door', 'Deck or porch'] },
