@@ -1,0 +1,17 @@
+{
+  "name": "Paragon Staff",
+  "short_name": "Paragon",
+  "description": "Today's jobs, checklists, photos and estimate requests for the Paragon Painting crew.",
+  "id": "/admin",
+  "start_url": "/admin",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0a2148",
+  "theme_color": "#0a2148",
+  "icons": [
+    { "src": "/app/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/app/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/app/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

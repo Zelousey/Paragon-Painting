@@ -65,9 +65,13 @@ _Last updated 2026-12-14._
   (Leaflet), 413 number and draft bar removed, typographic footer wordmark, portfolio note; automatic
   preliminary estimates with an "estimate, not a final price" notice, follow-up choices, accuracy
   tracking (Estimates page), staff test mode, editable pricing and email notifications (Settings).
+- **Priority 3:** Today shows today's jobs and checklists, estimate requests waiting (with follow-up
+  flags) and the next 7 days; job photos (before/after/in progress) with "create portfolio draft";
+  installable staff app with a phone tab bar; sign-in skips straight to the dashboard when already
+  signed in.
 
 ## Not done yet
-- Owner's 2026-12-14 list, priorities 3–4: simpler staff dashboard (upcoming estimates on Today), persistent login check, before/after photo uploads, installable app (PWA), new logo direction, design polish, portfolio presentation. Then the Sherwin-Williams colour tool and AI photo checks.
+- Owner's 2026-12-14 list, priority 4: new logo direction, design polish, portfolio presentation. Then the Sherwin-Williams colour tool and AI photo checks.
   and new requests; email customers on replies), customer reviews after a finished job, customers
   seeing their estimate requests before a job exists, performance dashboard.
 - Swap the filler crew photos on the About page.

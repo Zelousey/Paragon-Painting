@@ -2,14 +2,14 @@
 
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
-import { collection, doc, getDocs, onSnapshot, query, serverTimestamp, where, writeBatch } from 'firebase/firestore';
+import { collection, doc, getDocs, limit, onSnapshot, orderBy, query, serverTimestamp, where, writeBatch, type Timestamp } from 'firebase/firestore';
 import { firebase } from '@/lib/firebase';
 import { friendlyAuthError, isOfficeRole } from '@/lib/staff';
 import { displayName, today, useStaffDirectory } from '@/lib/jobs';
 import type { StaffUser } from './StaffGate';
 import { townName } from './format';
 import { jobLabel, statusText, type Job } from '../../../shared/jobs';
-import { onDay } from '../../../shared/calendar';
+import { addDays, onDay } from '../../../shared/calendar';
 import { progress, starterTemplates, type JobChecklist } from '../../../shared/checklists';
 import styles from './admin.module.css';
 
@@ -24,6 +24,8 @@ async function ensureStarterTemplates(uid: string) {
   for (const s of missing) b.set(doc(db, 'checklistTemplates', `starter-${s.starter}`), { ...s, updatedAt: serverTimestamp(), updatedBy: uid });
   await b.commit();
 }
+
+const greeting = () => { const h = new Date().getHours(); return h < 12 ? 'Morning' : h < 17 ? 'Afternoon' : 'Evening'; };
 
 /** The first screen after signing in: today's jobs with their checklists one tap away. */
 export function Today({ staff }: { staff: StaffUser }) {
@@ -48,6 +50,20 @@ export function Today({ staff }: { staff: StaffUser }) {
     () => (jobs ?? []).filter((j) => j.status === 'in_progress' || j.status === 'on_hold' || (j.status === 'scheduled' && onDay(j, now))).sort((a, b) => a.number - b.number),
     [jobs, now],
   );
+  // Coming up: starts in the next 7 days.
+  const soon = useMemo(() => {
+    const until = addDays(now, 7);
+    return (jobs ?? []).filter((j) => (j.status === 'scheduled' || j.status === 'estimating') && j.startDate > now && j.startDate <= until)
+      .sort((a, b) => a.startDate.localeCompare(b.startDate));
+  }, [jobs, now]);
+  // Office: estimate requests waiting on us (new, or the customer asked for a follow-up).
+  type Lead = { id: string; ref: string; customerName: string; townSlug: string; status: string; followUp?: { choice: string }; estimate?: { low: number; high: number; priced: boolean }; createdAt: Timestamp | null };
+  const [leads, setLeads] = useState<Lead[] | null>(null);
+  useEffect(() => {
+    if (!office) return;
+    return onSnapshot(query(collection(firebase().db, 'estimateRequests'), where('status', 'in', ['new', 'reviewing', 'info_requested', 'site_visit']), orderBy('createdAt', 'desc'), limit(20)),
+      (s) => setLeads(s.docs.map((d) => ({ ...(d.data() as Omit<Lead, 'id'>), id: d.id }))), () => setLeads([]));
+  }, [office]);
   const ids = todays.map((j) => j.id).join(',');
 
   useEffect(() => {
@@ -63,13 +79,14 @@ export function Today({ staff }: { staff: StaffUser }) {
   const first = me?.name?.split(' ')[0];
 
   return (
-    <div className="stack" style={{ '--gap': '22px' } as React.CSSProperties}>
+    <div style={{ display: 'grid', gap: 22 }}>
       <div>
-        <h1 className={styles.h1}>{first ? `Morning, ${first}` : 'Today'}</h1>
+        <h1 className={styles.h1}>{first ? `${greeting()}, ${first}` : 'Today'}</h1>
         <p className="muted">{dateLine}</p>
       </div>
 
       <nav className={styles.quick} aria-label="Shortcuts">
+        <Link href="/admin/photos" className={styles.quickTile}><strong>Photos</strong><span>Before &amp; after, from your phone</span></Link>
         <Link href="/admin/checklists" className={styles.quickTile}><strong>Checklists</strong><span>Templates to use on any job</span></Link>
         <Link href="/admin/jobs" className={styles.quickTile}><strong>{office ? 'Jobs' : 'My jobs'}</strong><span>Current, upcoming and past</span></Link>
         <Link href="/admin/calendar" className={styles.quickTile}><strong>Calendar</strong><span>Who’s where this month</span></Link>
@@ -116,6 +133,41 @@ export function Today({ staff }: { staff: StaffUser }) {
                 </li>
               );
             })}
+          </ul>
+        )}
+      </section>
+
+      {office && (
+        <section className={styles.panel}>
+          <div className={styles.panelHead}><h2>Estimate requests waiting</h2><Link href="/admin/leads">All leads</Link></div>
+          {!leads ? <div className="skeleton" style={{ height: 60 }} /> : leads.length === 0 ? <p className="muted">Nothing waiting. New requests show up here the moment a customer sends one.</p> : (
+            <ul className={styles.todayList}>
+              {leads.slice(0, 6).map((l) => (
+                <li key={l.id}>
+                  <Link href={`/admin/lead?id=${l.id}`} className={styles.todayHead} style={{ padding: '10px 0', borderBottom: '1px solid var(--line-soft)' }}>
+                    <span><strong>{l.customerName}</strong> <span className="muted">· {townName(l.townSlug)} · {l.ref}</span>
+                      {l.followUp && <span className={styles.flag} style={{ marginLeft: 8 }}>{l.followUp.choice === 'inspection' ? 'Wants a visit' : 'Wants an exact price'}</span>}</span>
+                    <span className="muted">{l.estimate?.priced ? `$${l.estimate.low.toLocaleString()}–$${l.estimate.high.toLocaleString()}` : ''}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
+
+      <section className={styles.panel}>
+        <div className={styles.panelHead}><h2>Coming up</h2><span className="muted">Next 7 days</span></div>
+        {!jobs ? null : soon.length === 0 ? <p className="muted">Nothing starting in the next week.</p> : (
+          <ul className={styles.todayList}>
+            {soon.map((j) => (
+              <li key={j.id}>
+                <Link href={`/admin/job?id=${j.id}`} className={styles.todayHead} style={{ padding: '10px 0', borderBottom: '1px solid var(--line-soft)' }}>
+                  <span><strong>{jobLabel(j.number)} {j.title}</strong><span className="muted" style={{ display: 'block' }}>{j.address}{j.townSlug ? `, ${townName(j.townSlug)}` : ''}</span></span>
+                  <span className="muted">{new Date(`${j.startDate}T12:00:00`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}</span>
+                </Link>
+              </li>
+            ))}
           </ul>
         )}
       </section>

@@ -136,6 +136,25 @@ service cloud.firestore {
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['items', 'completedAt', 'updatedAt', 'updatedBy'])
           && request.resource.data.items.size() == resource.data.items.size()));
       }
+      // Before/after photos taken on the job. Anyone who can see the job can add one (signed as
+      // themselves); the person who took it or the office can relabel or remove it.
+      match /photos/{photoId} {
+        allow read: if canSeeJob(jobId);
+        allow create: if canSeeJob(jobId)
+          && request.resource.data.keys().hasOnly(['kind', 'caption', 'path', 'pathSm', 'url', 'urlSm', 'by', 'byName', 'at'])
+          && request.resource.data.kind in ['before', 'after', 'progress']
+          && request.resource.data.caption is string && request.resource.data.caption.size() <= 200
+          && request.resource.data.path is string && request.resource.data.path.matches('^jobs/' + jobId + '/photos/[A-Za-z0-9._-]+$')
+          && request.resource.data.pathSm is string && request.resource.data.pathSm.matches('^jobs/' + jobId + '/photos/[A-Za-z0-9._-]+$')
+          && request.resource.data.url is string && request.resource.data.urlSm is string
+          && request.resource.data.byName is string && request.resource.data.byName.size() <= 100
+          && request.resource.data.by == request.auth.uid && request.resource.data.at == request.time;
+        allow update: if canSeeJob(jobId) && (isOffice() || resource.data.by == request.auth.uid)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['kind', 'caption'])
+          && request.resource.data.kind in ['before', 'after', 'progress']
+          && request.resource.data.caption is string && request.resource.data.caption.size() <= 200;
+        allow delete: if canSeeJob(jobId) && (isOffice() || resource.data.by == request.auth.uid);
+      }
       // Activity timeline: append-only. 'internal' entries are staff-only (customer portal later).
       // The quote the office chose to show the customer (crew never see prices).
       match /shared/{docId} {

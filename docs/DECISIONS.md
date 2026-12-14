@@ -34,6 +34,8 @@
 | 2026-12-14 | **Test mode** for staff (`/estimate?test=1`), stored apart from leads, no emails | |
 | 2026-12-14 | **Email notifications** via the owner's own mailbox + app password (no paid email service, no domain needed); recipients editable, starting with paragonpainting@yahoo.com and groccia07@gmail.com | Until set up, requests are on the dashboard only. Before this, **no emails were being sent at all** |
 | 2026-12-14 | Wall condition options: Good – ready for paint / Needs sanding / minor repairs / patching / significant repairs; added house size and "very tall" ceilings | |
+| 2026-12-14 | **Staff app**: dashboard installs to the home screen as "Paragon Staff" (opens on Today); phones get a bottom tab bar (Today, Jobs, Photos, Calendar, More); public header/footer hidden on staff pages; placeholder "later" menu items removed | Owner: simple, app-like, phone first |
+| 2026-12-14 | **Job photos**: before/after/in progress per job, uploaded from phones (resized, location removed), staff-only; owner/admin tick the best and create a portfolio draft from them | No offline mode yet (would need a service worker); uploads need a signal |
 
 ## Still open
 - Domain name (check availability; short and spellable matters more than including "network")

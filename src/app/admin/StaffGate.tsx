@@ -5,6 +5,8 @@ import { useState } from 'react';
 import { signOut } from 'firebase/auth';
 import { httpsCallable } from 'firebase/functions';
 import { AppIcon } from '@/components/Brand';
+import { IconCalendar, IconCamera, IconClipboard, IconMenu, IconToday } from '@/components/Icons';
+import { useScrollLock } from '@/lib/useScrollLock';
 import { RollerLoader } from '@/components/RollerLoader';
 import { firebase, firebaseConfigured } from '@/lib/firebase';
 import { friendlyAuthError, useStaff, STAFF_ROLES, isOfficeRole } from '@/lib/staff';
@@ -64,26 +66,63 @@ const NAV: { href: string; label: string; show: (role: string) => boolean }[] = 
   { href: '/admin/leads', label: 'Leads', show: isOfficeRole },
   { href: '/admin/estimates', label: 'Estimates', show: isOfficeRole },
   { href: '/admin/jobs', label: 'Jobs', show: () => true },
+  { href: '/admin/photos', label: 'Photos', show: () => true },
   { href: '/admin/calendar', label: 'Calendar', show: () => true },
   { href: '/admin/checklists', label: 'Checklists', show: () => true },
   { href: '/admin/projects', label: 'Projects & map', show: (r) => r === 'owner' || r === 'admin' },
   { href: '/admin/settings', label: 'Settings', show: (r) => r === 'owner' || r === 'admin' },
 ];
-const LATER = ['Customers', 'Messages', 'Reviews', 'Reports'];
+// Bottom tab bar on phones: the four things crews use all day.
+const TABS = [
+  { href: '/admin', label: 'Today', icon: <IconToday /> },
+  { href: '/admin/jobs', label: 'Jobs', icon: <IconClipboard /> },
+  { href: '/admin/photos', label: 'Photos', icon: <IconCamera /> },
+  { href: '/admin/calendar', label: 'Calendar', icon: <IconCalendar /> },
+];
 
 /** Dashboard layout: navy sidebar + main area. */
 export function AdminShell({ active, staff, children }: { active: string; staff: StaffUser; children: React.ReactNode }) {
+  const [more, setMore] = useState(false);
+  useScrollLock(more);
+  const items = NAV.filter((n) => n.show(staff.role));
+  const tabs = TABS.filter((t) => items.some((n) => n.href === t.href));
+  const signOutNow = () => { if (confirm('Sign out on this device?')) signOut(firebase().auth); };
   return (
     <div className={styles.shell}>
       <aside className={styles.side} aria-label="Dashboard sections">
         <p className={styles.sideHead}><AppIcon size={28} /> Paragon · Staff</p>
         <ul>
-          {NAV.filter((n) => n.show(staff.role)).map((n) => <li key={n.href} aria-current={active === n.href ? 'page' : undefined}><Link href={n.href} className={styles.navLink}>{n.label}</Link></li>)}
-          {LATER.map((s) => <li key={s} className={styles.later}>{s}<span>later</span></li>)}
+          {items.map((n) => <li key={n.href} aria-current={active === n.href ? 'page' : undefined}><Link href={n.href} className={styles.navLink}>{n.label}</Link></li>)}
         </ul>
-        <p className={styles.sideFoot}>{staff.email}<br />{staff.role}<br /><button className={styles.linkBtn} onClick={() => signOut(firebase().auth)}>Sign out</button></p>
+        <p className={styles.sideFoot}>{staff.email}<br />{staff.role}<br /><button className={styles.linkBtn} onClick={signOutNow}>Sign out</button></p>
       </aside>
       <div className={styles.main}>{children}</div>
+
+      {/* Phones: app-style tab bar at the bottom. */}
+      <nav className={styles.tabbar} aria-label="Dashboard sections">
+        {tabs.map((t) => (
+          <Link key={t.href} href={t.href} className={styles.tabItem} aria-current={active === t.href ? 'page' : undefined}>
+            <span aria-hidden="true" className={styles.tabIcon}>{t.icon}</span>{t.label}
+          </Link>
+        ))}
+        <button className={styles.tabItem} aria-expanded={more} aria-controls="more-sheet" onClick={() => setMore(true)}>
+          <span aria-hidden="true" className={styles.tabIcon}><IconMenu /></span>More
+        </button>
+      </nav>
+      {more && (
+        <div className={styles.sheetBack} onClick={() => setMore(false)}>
+          <div id="more-sheet" className={styles.sheet} role="dialog" aria-modal="true" aria-label="All sections" onClick={(e) => e.stopPropagation()}>
+            <ul>
+              {items.map((n) => <li key={n.href}><Link href={n.href} onClick={() => setMore(false)} aria-current={active === n.href ? 'page' : undefined}>{n.label}</Link></li>)}
+            </ul>
+            <p className="muted" style={{ fontSize: '0.88rem' }}>Signed in as {staff.email} ({staff.role}). You stay signed in on this phone until you sign out.</p>
+            <div style={{ display: 'flex', gap: 10 }}>
+              <button className="btn" onClick={signOutNow}>Sign out</button>
+              <button className="btn btn-primary" onClick={() => setMore(false)}>Close</button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

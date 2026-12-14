@@ -11,10 +11,11 @@ import { friendlyAuthError, useStaff, isOfficeRole } from '@/lib/staff';
 import { branches, type ProjectType } from '../../../../shared/estimateQuestions';
 import { phoneDisplay, statusLabel, townName, typesLabel } from '../format';
 import { LeadReview } from './LeadReview';
+import { StaffGate, AdminShell } from '../StaffGate';
 import styles from '../admin.module.css';
 
 export default function LeadPage() {
-  return <Suspense fallback={<RollerLoader />}><Lead /></Suspense>;
+  return <StaffGate>{(staff) => <AdminShell active="/admin/leads" staff={staff}><Suspense fallback={<RollerLoader />}><Lead /></Suspense></AdminShell>}</StaffGate>;
 }
 
 function Lead() {
@@ -50,8 +51,8 @@ function Lead() {
   const built = { 'before-1978': 'Before 1978', '1978-or-later': '1978 or later', unsure: 'Not sure' }[req.built as string] ?? req.built;
 
   return (
-    <section className="section" style={{ paddingTop: 32 }}>
-      <div className="wrap stack" style={{ '--gap': '22px' } as React.CSSProperties}>
+    <section>
+      <div className="stack" style={{ '--gap': '22px' } as React.CSSProperties}>
         <p className="eyebrow"><Link href="/admin/leads">Leads</Link> / {req.ref}</p>
         <h1 style={{ fontSize: 'clamp(1.8rem, 4vw, 2.6rem)' }}>{customer?.name ?? req.customerName} · {townName(req.townSlug)}</h1>
         <p><span className={styles.status} data-s={statusLabel[req.status] ?? req.status}>{statusLabel[req.status] ?? req.status}</span> &nbsp;{typesLabel(types)} · {req.photoCount} photos · received {req.createdAt?.toDate().toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' })}</p>

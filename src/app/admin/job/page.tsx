@@ -110,7 +110,10 @@ function JobView({ staff }: { staff: StaffUser }) {
       <p className="eyebrow"><Link href="/admin/jobs">Jobs</Link> / {jobLabel(job.number)}</p>
       <div className={styles.panelHead} style={{ marginBottom: 0 }}>
         <h1 className={styles.h1}>{jobLabel(job.number)} · {job.title}</h1>
-        {office && <Link className="btn" href={`/admin/jobs/edit?id=${job.id}`}>Edit job</Link>}
+        <span className={styles.row}>
+          <Link className="btn btn-primary" href={`/admin/photos?job=${job.id}`}>Before &amp; after photos</Link>
+          {office && <Link className="btn" href={`/admin/jobs/edit?id=${job.id}`}>Edit job</Link>}
+        </span>
       </div>
       <p>
         <span className={styles.status} data-s={statusText(job.status)}>{statusText(job.status)}</span>

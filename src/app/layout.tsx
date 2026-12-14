@@ -9,6 +9,7 @@ import '@fontsource/source-sans-3/700.css';
 import './globals.css';
 import { SiteHeader } from '@/components/SiteHeader';
 import { SiteFooter } from '@/components/SiteFooter';
+import { HideOnStaff } from '@/components/HideOnStaff';
 import { site, isDraft } from '@/content/site';
 
 export const metadata: Metadata = {
@@ -24,9 +25,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en">
       <body>
         <a className="skip" href="#main">Skip to content</a>
-        <SiteHeader />
+        <HideOnStaff><SiteHeader /></HideOnStaff>
         <main id="main">{children}</main>
-        <SiteFooter />
+        <HideOnStaff><SiteFooter /></HideOnStaff>
       </body>
     </html>
   );

@@ -139,3 +139,37 @@ describe('Storage: job photos', () => {
     await assertFails(uploadBytes(ref(crewOn().storage(), 'jobs/j1/3-a.txt'), new Uint8Array([1]), { contentType: 'text/plain' }));
   });
 });
+
+describe('Firestore: job photos', () => {
+  const photo = (uid: string, extra: Record<string, unknown> = {}) => ({
+    kind: 'before', caption: '', path: 'jobs/j1/photos/1-a.jpg', pathSm: 'jobs/j1/photos/1-a-sm.jpg', url: 'u', urlSm: 'u',
+    by: uid, byName: 'A', at: serverTimestamp(), ...extra,
+  });
+  it('assigned crew add photos to their job; others cannot', async () => {
+    await assertSucceeds(setDoc(doc(crewOn().firestore(), 'jobs/j1/photos/p1'), photo('crewA')));
+    await assertFails(setDoc(doc(crewOff().firestore(), 'jobs/j1/photos/p2'), photo('crewB')));
+    await assertFails(setDoc(doc(crewOn().firestore(), 'jobs/j1/photos/p3'), photo('someoneElse')));
+    await assertFails(setDoc(doc(crewOn().firestore(), 'jobs/j1/photos/p4'), photo('crewA', { kind: 'selfie' })));
+    await assertFails(setDoc(doc(crewOn().firestore(), 'jobs/j1/photos/p5'), photo('crewA', { path: 'jobs/OTHER/photos/x.jpg' })));
+  });
+  it('relabel/delete: your own photo or office staff; nobody else; never the file path', async () => {
+    await env.withSecurityRulesDisabled(async (c) => {
+      await setDoc(doc(c.firestore(), 'jobs/j1/photos/q1'), { ...photo('crewA'), at: new Date() });
+      await setDoc(doc(c.firestore(), 'jobs/j1/photos/q2'), { ...photo('est1'), at: new Date() });
+    });
+    await assertSucceeds(updateDoc(doc(crewOn().firestore(), 'jobs/j1/photos/q1'), { kind: 'after' }));
+    await assertFails(updateDoc(doc(crewOn().firestore(), 'jobs/j1/photos/q2'), { kind: 'after' }));
+    await assertFails(updateDoc(doc(office().firestore(), 'jobs/j1/photos/q1'), { path: 'jobs/j1/photos/evil.jpg' }));
+    await assertSucceeds(updateDoc(doc(office().firestore(), 'jobs/j1/photos/q1'), { caption: 'North side' }));
+    await assertFails(getDoc(doc(crewOff().firestore(), 'jobs/j1/photos/q1')));
+    await assertFails(deleteDoc(doc(crewOn().firestore(), 'jobs/j1/photos/q2')));
+    await assertSucceeds(deleteDoc(doc(crewOn().firestore(), 'jobs/j1/photos/q1')));
+    await assertSucceeds(deleteDoc(doc(office().firestore(), 'jobs/j1/photos/q2')));
+  });
+  it('storage: office can delete a job photo file, crew cannot', async () => {
+    await env.withSecurityRulesDisabled(async (c) => { await uploadBytes(ref(c.storage(), 'jobs/j1/photos/del.jpg'), img, { contentType: 'image/jpeg' }); });
+    const { deleteObject } = await import('firebase/storage');
+    await assertFails(deleteObject(ref(crewOn().storage(), 'jobs/j1/photos/del.jpg')));
+    await assertSucceeds(deleteObject(ref(office().storage(), 'jobs/j1/photos/del.jpg')));
+  });
+});

@@ -2,14 +2,17 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { signInWithEmailAndPassword, getMultiFactorResolver, TotpMultiFactorGenerator, type MultiFactorResolver, type MultiFactorError } from 'firebase/auth';
 import { firebase, firebaseConfigured } from '@/lib/firebase';
-import { friendlyAuthError } from '@/lib/staff';
+import { friendlyAuthError, useStaff } from '@/lib/staff';
 import styles from '../staff.module.css';
 
 export default function StaffSignIn() {
   const router = useRouter();
+  const staff = useStaff();
+  // Already signed in on this device (sessions last until "Sign out"): go straight to the dashboard.
+  useEffect(() => { if (staff.status === 'signed-in' && staff.role) router.replace('/admin'); }, [staff, router]);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
@@ -54,6 +57,7 @@ export default function StaffSignIn() {
             <div className="field"><label htmlFor="pw">Password</label><input id="pw" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} /></div>
             {error && <p className={styles.err} role="alert">{error}</p>}
             <button className="btn btn-primary" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
+            <p className="muted" style={{ fontSize: '0.9rem' }}>You’ll stay signed in on this device until you choose Sign out. On a shared computer, sign out when you’re done.</p>
             <p className="muted" style={{ fontSize: '0.9rem' }}>Staff accounts are created by the owner. Customers: use the <Link href="/portal">customer portal</Link> (no password needed) or <Link href="/estimate">get an estimate</Link>.</p>
           </form>
         ) : (
