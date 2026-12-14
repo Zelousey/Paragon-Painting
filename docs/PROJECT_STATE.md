@@ -69,9 +69,14 @@ _Last updated 2026-12-14._
   flags) and the next 7 days; job photos (before/after/in progress) with "create portfolio draft";
   installable staff app with a phone tab bar; sign-in skips straight to the dashboard when already
   signed in.
+- **Colour tool (/colors):** customers upload a photo (or use a sample), tap a surface and try about
+  60 popular Sherwin-Williams colours, one colour per area, with undo, a "how much to select" slider,
+  hold-to-compare and save. Runs entirely in the browser (photos are not uploaded). "Use this color
+  in my estimate" fills the estimate notes. Linked from the home page, header and footer. Colours are
+  screen approximations, with a note to check a physical chip.
 
 ## Not done yet
-- Owner's 2026-12-14 list, priority 4: new logo direction, design polish, portfolio presentation. Then the Sherwin-Williams colour tool and AI photo checks.
+- Owner's 2026-12-14 list, priority 4: new logo direction, design polish, portfolio presentation. Then AI photo checks.
   and new requests; email customers on replies), customer reviews after a finished job, customers
   seeing their estimate requests before a job exists, performance dashboard.
 - Swap the filler crew photos on the About page.

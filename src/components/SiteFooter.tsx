@@ -31,6 +31,7 @@ export function SiteFooter() {
           <ul>
             <li><Link href="/work">Our work</Link></li>
             <li><Link href="/areas">Areas we serve</Link></li>
+            <li><Link href="/colors">Color tool</Link></li>
             <li><Link href="/about">About</Link></li>
             <li><Link href="/careers">Careers</Link></li>
             <li><Link href="/contact">Contact</Link></li>

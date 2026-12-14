@@ -56,6 +56,7 @@ export function SiteHeader() {
                 <ul id="svc-menu" className={styles.ddMenu}>
                   {services.map((s) => <li key={s.slug}><Link href={`/services/${s.slug}`}>{s.name}</Link></li>)}
                   <li className={styles.ddAll}><Link href="/services">All services</Link></li>
+                  <li><Link href="/colors">Try colors on your photo</Link></li>
                 </ul>
               )}
             </div>
@@ -71,6 +72,7 @@ export function SiteHeader() {
         {open && (
           <nav id="mobile-nav" className={styles.mobileNav} aria-label="Main">
             <Link href="/services">Services</Link>
+            <Link href="/colors">Color tool</Link>
             {nav.map((n) => <Link key={n.href} href={n.href}>{n.label}</Link>)}
             <Link href="/contact">Contact</Link>
           </nav>
