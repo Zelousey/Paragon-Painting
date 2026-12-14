@@ -3,7 +3,7 @@
 //    browser tab, the staff app icon and small places.
 //  - Logo: the mark beside "Paragon / PAINTING & POWER WASHING". `tone="light"` for white or light
 //    backgrounds (navy tile, navy name); `tone="dark"` for navy backgrounds (blue tile, white name).
-// The earlier brush-lettering logo (docs/brand/) is kept for reference but no longer used on the site.
+// The owner's original brush-lettering logo (OriginalLogo, below) stays in the site header.
 
 const NAVY = '#0a2148';
 const BLUE = '#2a62c4';
@@ -43,5 +43,25 @@ export function Wordmark({ className, size = 1 }: { className?: string; size?: n
       <span style={{ font: `800 ${2.1 * size}rem/0.9 var(--display)`, letterSpacing: '-0.035em' }}>Paragon</span>
       <span style={{ font: `600 ${0.78 * size}rem/1 var(--sans)`, letterSpacing: '0.16em', textTransform: 'uppercase', opacity: 0.85 }}>Painting &amp; Power Washing</span>
     </span>
+  );
+}
+
+// The owner's original brush-lettering logo (docs/brand/logo-original.jpg, background removed),
+// used as-is in the site header at the owner's request (2026-12-14).
+const LOGO_W = 1206, LOGO_H = 374;
+export function OriginalLogo({ height = 56, className, priority }: { height?: number; className?: string; priority?: boolean }) {
+  const width = Math.round((height * LOGO_W) / LOGO_H);
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src={height > 90 ? '/brand/paragon-logo-800.webp' : '/brand/paragon-logo-400.webp'}
+      srcSet={height > 90 ? '/brand/paragon-logo.png 2x' : '/brand/paragon-logo-800.webp 2x'}
+      width={width}
+      height={height}
+      alt="Paragon Painting & Power Washing"
+      className={className}
+      fetchPriority={priority ? 'high' : undefined}
+      style={{ display: 'block', height, width: 'auto', maxWidth: '100%' }}
+    />
   );
 }

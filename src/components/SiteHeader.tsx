@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { services } from '@/content/services';
-import { Logo } from './Brand';
+import { OriginalLogo } from './Brand';
 import { IconChevron } from './Icons';
 import styles from './SiteHeader.module.css';
 
@@ -38,7 +38,7 @@ export function SiteHeader() {
       <header className={styles.header}>
         <div className={`wrap ${styles.bar}`}>
           <Link href="/" className={styles.home} aria-label="Paragon Painting, home">
-            <Logo height={54} />
+            <OriginalLogo height={64} priority />
           </Link>
           <nav className={styles.nav} aria-label="Main">
             <div className={styles.dd} ref={svcRef} onMouseLeave={() => setSvcOpen(false)}>
