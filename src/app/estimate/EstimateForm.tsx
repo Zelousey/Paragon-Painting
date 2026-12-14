@@ -42,6 +42,12 @@ export function EstimateForm() {
   const headingRef = useRef<HTMLHeadingElement>(null);
   const src = params.get('src');
 
+  // From the "See it in a new color" tool: /estimate?color=SW 7008 Alabaster; SW 6258 Tricorn Black
+  useEffect(() => {
+    const col = params.get('color');
+    if (col && /^[A-Za-z0-9 &'.;\-]{3,200}$/.test(col)) setNotes((n) => n || `Colors I picked in the color tool: ${col}`);
+  }, [params]);
+
   useEffect(() => {
     const t = params.get('type') as ProjectType | null;
     if (t && projectTypes.some((p) => p.id === t)) setTypes([t]);

@@ -93,6 +93,24 @@ export default async function Home() {
         </div>
       </section>
 
+      <section className={styles.colorSec} aria-labelledby="color-h">
+        <div className={`wrap ${styles.colorGrid}`}>
+          <div className={styles.workText}>
+            <p className={styles.kicker}>Color Tool</p>
+            <h2 id="color-h">See your house in a new color</h2>
+            <p>Take a photo of your house, a room or your deck, tap the surface and try real Sherwin-Williams colors on it. Your photo stays on your phone.</p>
+            <Link href="/colors" className={`${styles.pill} ${styles.pillBlue} ${styles.pillSm}`}>Try the Color Tool <IconArrow /></Link>
+          </div>
+          <Link href="/colors" className={styles.colorDemo} aria-label="Open the color tool">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/examples/exterior-painting/after-sm.webp" alt="" loading="lazy" />
+            <span className={styles.colorChips} aria-hidden="true">
+              {['#2F3D4C', '#90A0A6', '#ACAD97', '#D1CBC1', '#9F4442'].map((c) => <span key={c} style={{ background: c }} />)}
+            </span>
+          </Link>
+        </div>
+      </section>
+
       <section className={styles.mapSec} aria-labelledby="map-h">
         <div className={`wrap ${styles.mapGrid}`}>
           <div className={styles.workText}>
