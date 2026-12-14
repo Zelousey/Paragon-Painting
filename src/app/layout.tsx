@@ -24,7 +24,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en">
       <body>
         <a className="skip" href="#main">Skip to content</a>
-        {isDraft && <div className="draft-bar">Rough draft: reviews and some wording are still placeholders.</div>}
         <SiteHeader />
         <main id="main">{children}</main>
         <SiteFooter />

@@ -17,7 +17,7 @@ export default function AboutPage() {
             <p className="lede">A local painting and power washing crew based in Holland, Massachusetts.</p>
             <p>We are a three-person crew. The people who quote your job are the people who paint it, and we would rather tell you a later start date than rush the work.</p>
           </div>
-          <ProjectImage src={crewPhotos[0].src} alt="Paragon crew" ratio="3 / 4" />
+          <ProjectImage src={crewPhotos[0].src} srcSm={crewPhotos[0].srcSm} alt="Paragon crew" ratio="3 / 4" />
         </div>
       </section>
       <section className="section">

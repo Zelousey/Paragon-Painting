@@ -1,17 +1,29 @@
-.wrap { display: grid; gap: 16px; }
+.wrap { display: grid; gap: 14px; }
 .filters { display: flex; flex-wrap: wrap; gap: 8px; }
-.chip { min-height: 40px; padding: 0 14px; font: 600 0.92rem var(--sans); color: var(--ink-2); background: transparent; border: 1px solid var(--line); border-radius: var(--radius); cursor: pointer; }
-.chip[aria-pressed='true'] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
-.layout { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 20px; align-items: start; }
-.svg { width: 100%; height: auto; border: 1px solid var(--line); border-radius: var(--radius); }
-.dot { fill: var(--accent); stroke: var(--paper); stroke-width: 2; transition: r var(--dur-base) var(--ease-out); }
-.dot[data-active] { fill: var(--ochre); }
-.dotEmpty { fill: #9aa09a; }
-.count { fill: var(--accent-ink); font: 700 11px var(--sans); pointer-events: none; }
-.label { fill: var(--ink-2); font: 600 12px var(--sans); }
-.baseLabel { fill: var(--ink); font: 700 13px var(--sans); }
-.stateLabel { fill: var(--muted); font: 600 10px var(--sans); letter-spacing: 0.14em; }
-.panel { border: 1px solid var(--line); background: var(--card); padding: 20px; min-height: 160px; }
+.chip { min-height: 40px; padding: 0 16px; font: 600 0.92rem var(--sans); color: var(--ink-2); background: #fff; border: 1px solid var(--line); border-radius: 999px; cursor: pointer; }
+.chip[aria-pressed='true'] { background: var(--navy); color: #fff; border-color: var(--navy); }
+.layout { display: grid; grid-template-columns: minmax(0, 2.2fr) minmax(0, 1fr); gap: 20px; align-items: stretch; }
+.layoutCompact { display: grid; }
+.mapBox { position: relative; border-radius: 10px; overflow: hidden; border: 1px solid var(--line); background: #e8edf3; isolation: isolate; }
+.map { height: clamp(340px, 46vw, 480px); width: 100%; }
+.layoutCompact .map { height: clamp(320px, 38vw, 440px); }
+.loading { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); font-weight: 600; }
+.touchCover { display: none; }
+@media (pointer: coarse) {
+  .touchCover { display: grid; place-items: center; position: absolute; inset: 0; z-index: 500; border: 0; background: rgba(10, 33, 72, 0.08); color: var(--navy); font: 700 1rem var(--sans); cursor: pointer; }
+}
+.panel { border: 1px solid var(--line); border-radius: 10px; background: #fff; padding: 20px; }
+.panel h3 { font-size: 1.2rem; }
 .proj { display: flex; gap: 12px; text-decoration: none; padding: 10px 0; border-bottom: 1px solid var(--line-soft); }
-.swatch { flex: none; width: 44px; height: 44px; object-fit: cover; border-radius: var(--radius); }
+.swatch { flex: none; width: 48px; height: 48px; object-fit: cover; border-radius: 6px; }
+
+/* Town markers (Leaflet divIcons): the icon box is the tap target; the dot is centred in it. */
+.marker { background: none; border: 0; cursor: pointer; }
+.pin { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 12px; height: 12px; border-radius: 50%; background: var(--brand-blue); border: 2px solid #fff; box-shadow: 0 1px 3px rgba(0,0,0,0.35); display: grid; place-items: center; }
+.pinHas { width: 24px; height: 24px; }
+.pin b { color: #fff; font: 700 11px/1 var(--sans); }
+.pinBase { width: 20px; height: 20px; background: var(--navy); }
+.pinBase.pinHas { width: 26px; height: 26px; }
+.pinLabel { position: absolute; left: calc(100% + 2px); top: 50%; transform: translateY(-50%); white-space: nowrap; font: 600 12px/18px var(--sans); color: var(--navy); text-shadow: 0 0 3px #fff, 0 0 3px #fff, 0 0 3px #fff; pointer-events: none; }
+.marker:focus-visible .pin { outline: 3px solid var(--brand-blue); outline-offset: 2px; }
 @media (max-width: 760px) { .layout { grid-template-columns: 1fr; } }

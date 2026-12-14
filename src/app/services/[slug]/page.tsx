@@ -37,7 +37,7 @@ export default async function ServicePage({ params }: { params: Promise<{ slug: 
               <Link href="/work" className="btn">See projects</Link>
             </div>
           </div>
-          {heroPhoto ? <ProjectImage src={heroPhoto.src} alt={`${s.name}: ${heroPhoto.caption}`} ratio="4 / 3" /> : <Photo tone="#6f849f" label={`${s.name}: photo coming soon`} />}
+          {heroPhoto ? <ProjectImage src={heroPhoto.src} srcSm={heroPhoto.srcSm} alt={`${s.name}: ${heroPhoto.caption}`} ratio="4 / 3" /> : <Photo tone="#6f849f" label={`${s.name}: photo coming soon`} />}
         </div>
       </section>
       <section className="section">

@@ -4,11 +4,13 @@ import { coverPhoto, type PublicProject } from '../../shared/projects';
 
 const typeLabel: Record<string, string> = { interior: 'Interior', exterior: 'Exterior', cabinets: 'Cabinets', trim: 'Trim & doors', commercial: 'Commercial', other: 'Specialty' };
 
-export function ProjectImage({ src, alt, ratio = '4 / 3', priority }: { src: string; alt: string; ratio?: string; priority?: boolean }) {
+export function ProjectImage({ src, srcSm, sizes = '(max-width: 700px) 100vw, 600px', alt, ratio = '4 / 3', priority }: { src: string; srcSm?: string; sizes?: string; alt: string; ratio?: string; priority?: boolean }) {
   return (
     // eslint-disable-next-line @next/next/no-img-element
     <img
       src={src}
+      srcSet={srcSm && srcSm !== src ? `${srcSm} 640w, ${src} 1600w` : undefined}
+      sizes={srcSm && srcSm !== src ? sizes : undefined}
       alt={alt}
       loading={priority ? 'eager' : 'lazy'}
       decoding="async"
