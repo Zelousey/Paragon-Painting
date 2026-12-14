@@ -6,6 +6,8 @@ import { Photo } from '@/components/Photo';
 import { ProjectCard, ProjectImage } from '@/components/ProjectCard';
 import { getPublicProjects } from '@/lib/publicProjects';
 import { coverPhoto } from '../../../../shared/projects';
+import { serviceExamples } from '@/content/examples';
+import { ExamplePair } from '@/components/ExamplePair';
 
 export const revalidate = 60;
 
@@ -24,6 +26,7 @@ export default async function ServicePage({ params }: { params: Promise<{ slug: 
   const all = await getPublicProjects();
   const related = all.filter((p) => p.services?.includes(s.slug)).slice(0, 3);
   const heroPhoto = related[0] ? coverPhoto(related[0]) : undefined;
+  const example = serviceExamples[s.slug];
   return (
     <>
       <section className="section">
@@ -37,7 +40,9 @@ export default async function ServicePage({ params }: { params: Promise<{ slug: 
               <Link href="/work" className="btn">See projects</Link>
             </div>
           </div>
-          {heroPhoto ? <ProjectImage src={heroPhoto.src} srcSm={heroPhoto.srcSm} alt={`${s.name}: ${heroPhoto.caption}`} ratio="4 / 3" /> : <Photo tone="#6f849f" label={`${s.name}: photo coming soon`} />}
+          {heroPhoto ? <ProjectImage src={heroPhoto.src} srcSm={heroPhoto.srcSm} alt={`${s.name}: ${heroPhoto.caption}`} ratio="4 / 3" />
+            : example ? <ExamplePair pair={example} name={s.name} />
+            : <Photo tone="#6f849f" label={`${s.name}: photo coming soon`} />}
         </div>
       </section>
       <section className="section">
@@ -52,6 +57,14 @@ export default async function ServicePage({ params }: { params: Promise<{ slug: 
           </div>
         </div>
       </section>
+      {heroPhoto && example && (
+        <section className="section">
+          <div className="wrap stack" style={{ '--gap': '20px', maxWidth: 860 } as React.CSSProperties}>
+            <h2>What a typical {s.name.toLowerCase()} job looks like</h2>
+            <ExamplePair pair={example} name={s.name} />
+          </div>
+        </section>
+      )}
       {related.length > 0 && (
         <section className="section">
           <div className="wrap stack" style={{ '--gap': '28px' } as React.CSSProperties}>
