@@ -6,7 +6,7 @@ import { getPublicProjects } from '@/lib/publicProjects';
 import { ServiceAreaMap } from '@/components/ServiceAreaMap';
 import { towns } from '@/content/towns';
 import { PORTFOLIO_NOTE } from '@/content/site';
-import { beforeAfterPair } from '../../shared/projects';
+import { beforeAfterPair, HOME_WORK_SLUGS } from '../../shared/projects';
 import styles from './home.module.css';
 
 export const revalidate = 60; // portfolio edits in the dashboard show up within a minute
@@ -25,11 +25,12 @@ const strip = [
 
 export default async function Home() {
   const projects = await getPublicProjects();
-  // The owner's real before/after photos, featured ones first.
+  // The owner's real before/after photos: the chosen three first, then featured ones.
+  const pick = (slug: string) => HOME_WORK_SLUGS.indexOf(slug) === -1 ? 99 : HOME_WORK_SLUGS.indexOf(slug);
   const pairs = projects
     .map((p) => ({ p, pair: beforeAfterPair(p) }))
     .filter((x): x is { p: typeof x.p; pair: NonNullable<typeof x.pair> } => !!x.pair)
-    .sort((a, b) => Number(!!b.p.featured) - Number(!!a.p.featured))
+    .sort((a, b) => pick(a.p.slug) - pick(b.p.slug) || Number(!!b.p.featured) - Number(!!a.p.featured))
     .slice(0, 3);
 
   return (

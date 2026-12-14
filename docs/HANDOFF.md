@@ -291,7 +291,9 @@ The goals, in the owner's words:
 - The repainted surface should look freshly painted: keep the lighting and architectural detail, but
   reduce the peeling texture.
 
-Implementation notes and decisions to make:
+Owner's decision: **on the phone** (option a below).
+
+Implementation notes:
 - This needs real segmentation. Options:
   - **(a) In the browser:** transformers.js (or onnxruntime-web) with a semantic model such as
     SegFormer on ADE20K, whose classes include wall, building/house, sky, tree, grass, plant, roof,
@@ -337,7 +339,10 @@ Implementation notes and decisions to make:
 - Optionally store the value shown on the `estimateRequests` doc for later reference. That would
   need a server-side change in `submitEstimate`.
 
-### Priority 4: home page "Our Work" photos
+### Priority 4: home page "Our Work" photos: DONE (PR #20)
+Owner's answer: show **office accent walls, boiler room, lakefront deck** (`HOME_WORK_SLUGS` in
+`shared/projects.ts`). The original note below is kept for history.
+
 The owner wants to keep the **deck** and the **living room with the bay window**, and to replace the
 remaining one with the **boiler room** project (`boiler-room-floor`). With the starter data, the row
 is living room / **office accent walls** / deck, so the one to swap out is most likely **office
@@ -348,7 +353,7 @@ image the living room, so the live Firestore order may differ (see §3).
 - If Firestore projects exist: change them in the dashboard.
 - Make sure all three use the same 4:3 crop and look consistent.
 
-### Priority 5: Connecticut towns on the map
+### Priority 5: Connecticut towns on the map: CANCELLED by the owner ("dont do ct")
 - `shared/towns.ts` is Massachusetts-only, with `tier` base/core/standard. Town pages, the map, the
   estimate form's town list and the home copy ("Central Massachusetts", "{n} towns") all come from it.
 - Add a `state: 'MA' | 'CT'` field, CT entries (nearby candidates include Union, Stafford, Woodstock,

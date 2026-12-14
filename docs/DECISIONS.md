@@ -39,6 +39,9 @@
 | 2026-12-14 | **New logo: "Roller P"** (owner's pick of three): a "P" drawn as a paint roller in a rounded tile, beside "Paragon / Painting & Power Washing". Navy tile on light backgrounds, blue tile on navy. Used in the footer, browser tab and staff app icon. **The header keeps the owner's original brush logo** (owner: "go back to old logo on the top of the page") | The hero photo's T-shirt still shows the old logo until a new photo is available |
 | 2026-12-14 | **Example before/after photos** (AI-generated with Figma, owner's choice) for cabinets, ceilings, exterior siding and power washing. Shown **only on service pages**, labelled "Example" with a note that they are not Paragon projects; never in Our Work or on the map | Showing invented jobs as real work would mislead customers (and risk advertising rules). Replace with real photos as they come in (src/content/examples.ts) |
 | 2026-12-14 | Colour tool built as a tap-to-select recolour that runs in the browser only (no photo upload, no paid API); Sherwin-Williams colours only, hex values approximate, "not affiliated" note | Real AI wall detection could come later with the AI photo checks |
+| 2026-12-14 | Home "Our Work" row = office accent walls, boiler room floor, lakefront deck (`HOME_WORK_SLUGS` in `shared/projects.ts`); the bay-window living room stays in Our Work | Owner's answer |
+| 2026-12-14 | **No Connecticut** on the map or town pages for now (owner: "dont do ct") | |
+| 2026-12-14 | Colour tool recognition will run **on the phone** (free models, photos stay on the device), not a paid online service | Owner's choice |
 
 ## Still open
 - Domain name (check availability; short and spellable matters more than including "network")

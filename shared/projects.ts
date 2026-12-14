@@ -142,6 +142,11 @@ export const crewPhotos: ProjectPhoto[] = [
   p('crew', 'filler-3', 'crew', 'Paragon crew'),
 ];
 
+// The three projects in the home page's "Our Work" row, in order (owner, 2026-12-14: keep the
+// office and the deck, show the boiler room instead of the bay-window living room). Any slug that
+// isn't published falls back to the featured projects.
+export const HOME_WORK_SLUGS = ['office-accent-walls', 'boiler-room-floor', 'lakefront-deck'];
+
 export function coverPhoto(pr: PublicProject): ProjectPhoto | undefined {
   return pr.photos.find((x) => x.kind === 'after') ?? pr.photos[0];
 }
