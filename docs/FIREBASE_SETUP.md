@@ -69,3 +69,14 @@ stored as the GitHub secret `FIREBASE_SERVICE_ACCOUNT`. One-time set-up:
    exists, nobody else can claim it.
 4. Other staff: add their account in Authentication → Users, then give them a role in the dashboard's
    **Staff access** box.
+
+## 9. Email notifications for new estimate requests (2026-12-14)
+Requests always appear on the dashboard (Leads). To also get an email for each one:
+1. In the Gmail account that should send them (for example groccia07@gmail.com): Google Account →
+   Security → turn on **2-Step Verification** → **App passwords** → create one called "Paragon website".
+   Copy the 16-character password. (Yahoo works too: Account Security → Generate app password.)
+2. Dashboard → **Settings** → Email notifications: choose Gmail, enter that mailbox, paste the app
+   password, **Save mailbox**, then **Send a test email**.
+3. The list of who receives them starts as paragonpainting@yahoo.com and groccia07@gmail.com and can be
+   changed on the same page.
+To stop sending, delete the app password in the email account.

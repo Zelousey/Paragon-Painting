@@ -29,6 +29,11 @@
 | 2026-12-09 | **Estimates (to build next):** price shown as a range, +10% for priority, $500 minimum, rates editable on a Pricing page, commercial/other priced after a visit, add-ons from a preset list; owner accepted the starting rates proposed in chat. **Color tool:** Sherwin-Williams only | AI photo analysis wanted later |
 | 2026-12-14 | Only (774) 452-5245 is shown; "Rough draft" bar removed (the site stays hidden from search engines until launch); footer uses a typographic wordmark instead of the logo image | Owner's list, priority 1 |
 | 2026-12-14 | **Real interactive map**: Leaflet with CARTO "Voyager" tiles (OpenStreetMap data); no API key or account; scroll-zoom only after clicking the map, and a "tap to explore" cover on phones so the page scrolls normally | Attribution to OpenStreetMap and CARTO is shown on the map, as their terms require |
+| 2026-12-14 | **Automatic preliminary estimates**: range (±15%) from the approved rates, +10% priority, $500 minimum; commercial/"other" after a visit; shown only after the customer acknowledges it is an estimate, not a final price; then "more accurate estimate" or "in-person inspection". Rates editable on Settings | Owner's list, priority 2 |
+| 2026-12-14 | **Accuracy tracking**: each request stores the automatic estimate; staff add their quote and the accepted price; Estimates → Accuracy shows the average and typical difference | Kept simple on purpose; tune rates as data comes in |
+| 2026-12-14 | **Test mode** for staff (`/estimate?test=1`), stored apart from leads, no emails | |
+| 2026-12-14 | **Email notifications** via the owner's own mailbox + app password (no paid email service, no domain needed); recipients editable, starting with paragonpainting@yahoo.com and groccia07@gmail.com | Until set up, requests are on the dashboard only. Before this, **no emails were being sent at all** |
+| 2026-12-14 | Wall condition options: Good – ready for paint / Needs sanding / minor repairs / patching / significant repairs; added house size and "very tall" ceilings | |
 
 ## Still open
 - Domain name (check availability; short and spellable matters more than including "network")

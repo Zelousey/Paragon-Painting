@@ -1,0 +1,105 @@
+'use client';
+
+import Link from 'next/link';
+import { useEffect, useRef, useState } from 'react';
+import { httpsCallable } from 'firebase/functions';
+import { firebase } from '@/lib/firebase';
+import { useScrollLock } from '@/lib/useScrollLock';
+import { mainPhone } from '@/content/site';
+import { ESTIMATE_DISCLAIMER, type PreliminaryEstimate } from '../../../shared/pricing';
+import styles from './estimate.module.css';
+
+const money = (n: number) => n.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
+
+/**
+ * What the customer sees after sending: first a notice that the price is only an estimate (they
+ * must acknowledge it), then the range and two follow-up choices.
+ */
+export function EstimateResult({ name, refNo, id, estimate, test, contactPref, photoCount, onAgain }: {
+  name: string; refNo: string; id: string; estimate: PreliminaryEstimate | null; test: boolean; contactPref: string; photoCount: number; onAgain?: () => void;
+}) {
+  const [ack, setAck] = useState(false);
+  const [sent, setSent] = useState<'' | 'more_accurate' | 'inspection'>('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [note, setNote] = useState('');
+  const dialogBtn = useRef<HTMLButtonElement>(null);
+  const priced = !!estimate?.priced;
+  const showModal = priced && !ack;
+  useScrollLock(showModal);
+  useEffect(() => { if (showModal) dialogBtn.current?.focus(); }, [showModal]);
+
+  async function follow(choice: 'more_accurate' | 'inspection') {
+    if (test) { setSent(choice); return; } // test mode: nothing is sent
+    setBusy(true); setError('');
+    try {
+      await httpsCallable(firebase().functions, 'estimateFollowUp')({ id, choice, note });
+      setSent(choice);
+    } catch {
+      setError(`That didn't go through. Please call us at ${mainPhone.display}.`);
+    } finally { setBusy(false); }
+  }
+
+  return (
+    <div className="stack" style={{ '--gap': '18px' } as React.CSSProperties}>
+      {test && <p className={styles.testBar}>Test mode: this was not a real request. Nothing was sent to anyone.</p>}
+      <p className={styles.kicker}>Request received{refNo ? ` · ${refNo}` : ''}</p>
+      <h1 className={styles.h}>Thank you, {name.split(' ')[0] || 'and welcome'}.</h1>
+
+      {showModal && (
+        <div className={styles.modalBack} role="presentation">
+          <div className={styles.modal} role="dialog" aria-modal="true" aria-labelledby="est-note-h">
+            <h2 id="est-note-h">Before you see your price</h2>
+            <p>{ESTIMATE_DISCLAIMER}</p>
+            <button ref={dialogBtn} className="btn btn-primary" onClick={() => setAck(true)}>I understand, show my estimate</button>
+          </div>
+        </div>
+      )}
+
+      {priced && ack && estimate && (
+        <section className={styles.result} aria-labelledby="est-h">
+          <p id="est-h" className={styles.resultLabel}>Your preliminary estimate</p>
+          <p className={styles.range}>{money(estimate.low)} – {money(estimate.high)}</p>
+          <p>Based on your project details, your estimated project cost is approximately {money(estimate.low)} to {money(estimate.high)}. This is an <strong>estimate, not a final price</strong>: it may change once we review your photos or see the project in person.</p>
+          {estimate.needsVisit.length > 0 && <p className={styles.notice}>{estimate.needsVisit.join(' ')} That part isn’t included above.</p>}
+          {test && (
+            <details open className={styles.breakdown}>
+              <summary>How this was worked out (staff only)</summary>
+              <ul>{estimate.lines.map((l, i) => <li key={i}><span>{l.label}</span><span>{money(l.amount)}</span></li>)}</ul>
+              <p className="muted">Middle of the range: {money(estimate.total)} · pricing version {estimate.configVersion}</p>
+            </details>
+          )}
+        </section>
+      )}
+
+      {!priced && (
+        <p className="lede">{estimate?.needsVisit.join(' ') || ''} A person at Paragon will review your {photoCount} photo{photoCount === 1 ? '' : 's'} and reply by {contactPref.toLowerCase()}, usually within two business days.</p>
+      )}
+
+      {(ack || !priced) && !sent && (
+        <section className={styles.next} aria-labelledby="next-h">
+          <h2 id="next-h">What would you like to do next?</h2>
+          {priced && <p className="muted">We’ll also review your photos ourselves and reply by {contactPref.toLowerCase()}, usually within two business days.</p>}
+          <div className="field">
+            <label htmlFor="fu-note">Anything we should know? (optional)</label>
+            <input id="fu-note" value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} placeholder="e.g. best days for a visit" />
+          </div>
+          <div className={styles.nextBtns}>
+            <button className="btn btn-primary" disabled={busy} onClick={() => follow('more_accurate')}>Request a more accurate estimate</button>
+            <button className="btn" disabled={busy} onClick={() => follow('inspection')}>Request an in-person inspection</button>
+          </div>
+          {error && <p className={styles.err} role="alert">{error}</p>}
+        </section>
+      )}
+      {sent && (
+        <p className={styles.notice} role="status">
+          {sent === 'inspection' ? 'Got it. We’ll contact you to set up a time to see the project in person.' : 'Got it. We’ll review your photos and details and send you a more accurate estimate.'}
+          {test ? ' (Test mode: nothing was sent.)' : ''}
+        </p>
+      )}
+      <div className="btn-row">
+        {onAgain ? <button className="btn" onClick={onAgain}>Start another test</button> : <Link className="btn" href="/work">Browse our work</Link>}
+      </div>
+    </div>
+  );
+}

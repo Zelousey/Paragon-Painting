@@ -38,7 +38,7 @@ export function SiteFooter() {
         </div>
         <div>
           <p className={styles.head}>Start a project</p>
-          <p className="muted" style={{ marginBottom: 14 }}>Send a few photos from your phone. A real person reviews every request.</p>
+          <p className="muted" style={{ marginBottom: 14 }}>Send a few photos from your phone and see a preliminary price range right away.</p>
           <Link href="/estimate" className={styles.footCta}>Get an Estimate</Link>
           {credentials.length > 0 && <ul className="muted" style={{ marginTop: 16 }}>{credentials.map((c) => <li key={c}>{c}</li>)}</ul>}
         </div>

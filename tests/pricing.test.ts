@@ -1,0 +1,50 @@
+import { describe, expect, it } from 'vitest';
+import { DEFAULT_PRICING, accuracyPct, estimatePrice, mergePricing } from '../shared/pricing';
+
+describe('preliminary estimate', () => {
+  it('prices interior rooms with surfaces, height and wall condition', () => {
+    const e = estimatePrice(['interior'], { int_rooms: '3', int_size: 'Medium (bedroom)', int_surfaces: ['Walls', 'Ceilings'], int_height: '9 ft', int_condition: 'Needs patching (cracks, larger holes)' }, false);
+    // 3 × (550 + 150) = 2100; +10% height = 210; +15% patching = 315 → 2625
+    expect(e.total).toBe(2625);
+    expect(e.low).toBe(2200); // 2625 × 0.85 = 2231 → down to 2200
+    expect(e.high).toBe(3050); // 2625 × 1.15 = 3018.75 → up to 3050
+    expect(e.priced).toBe(true);
+    expect(e.lines.map((l) => l.label).join('|')).toMatch(/Wall prep/);
+  });
+  it('bigger houses and very tall ceilings cost more', () => {
+    const avg = estimatePrice(['exterior'], { ext_stories: '2', ext_size: 'Average (1,500–2,500 sq ft)' }, false).total;
+    const big = estimatePrice(['exterior'], { ext_stories: '2', ext_size: 'Very large (over 3,500 sq ft)' }, false).total;
+    expect(big).toBe(Math.round(avg * 1.6));
+    const tall = estimatePrice(['interior'], { int_rooms: '1', int_height: 'Very tall (12 ft+ or two-storey)' }, false).total;
+    const normal = estimatePrice(['interior'], { int_rooms: '1', int_height: 'About 8 ft' }, false).total;
+    expect(tall).toBeGreaterThan(normal);
+  });
+  it('priority adds a modest 10%', () => {
+    const a = estimatePrice(['cabinets'], { cab_size: 'Medium (20–35)' }, false);
+    const b = estimatePrice(['cabinets'], { cab_size: 'Medium (20–35)' }, true);
+    expect(b.total).toBe(Math.round(a.total * 1.1));
+  });
+  it('small jobs hit the minimum; commercial is priced after a visit', () => {
+    const t = estimatePrice(['trim'], { trim_doors: '1', trim_rooms: '0' }, false);
+    expect(t.total).toBe(DEFAULT_PRICING.minimum);
+    expect(t.low).toBe(DEFAULT_PRICING.minimum);
+    const c = estimatePrice(['commercial'], {}, false);
+    expect(c.priced).toBe(false);
+    expect(c.needsVisit.length).toBe(1);
+  });
+  it('rotted wood and significant repairs flag an in-person visit', () => {
+    expect(estimatePrice(['exterior'], { ext_condition: ['Soft or rotted wood'] }, false).needsVisit.length).toBe(1);
+    expect(estimatePrice(['interior'], { int_condition: 'Needs significant repairs (peeling, water damage)' }, false).needsVisit.length).toBe(1);
+  });
+  it('saved settings override defaults, and bad values are ignored', () => {
+    const c = mergePricing({ minimum: 750, interior: { room: { medium: 'x' } }, junk: 1 });
+    expect(c.minimum).toBe(750);
+    expect(c.interior.room.medium).toBe(DEFAULT_PRICING.interior.room.medium);
+    expect((c as unknown as Record<string, unknown>).junk).toBeUndefined();
+  });
+  it('accuracy: how far the real quote was from the middle of the range', () => {
+    expect(accuracyPct({ low: 900, high: 1100 }, 1100)).toBe(10);
+    expect(accuracyPct({ low: 900, high: 1100 }, 900)).toBe(-10);
+    expect(accuracyPct(null, 1000)).toBeNull();
+  });
+});

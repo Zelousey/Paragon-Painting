@@ -1,6 +1,6 @@
 # Project state
 
-_Last updated 2026-12-02._
+_Last updated 2026-12-14._
 
 ## Done
 - Planning docs (`docs/planning/`), decisions (`docs/DECISIONS.md`).
@@ -61,8 +61,13 @@ _Last updated 2026-12-02._
   buttons site-wide; clean navy title bands on Services, Our work, Areas and Contact. The earlier
   brush-stroke and snap-scrolling effects were removed at the owner's request.
 
+- **Priority 1 + 2 of the owner's 2026-12-14 list:** sharper photos (srcset), real interactive map
+  (Leaflet), 413 number and draft bar removed, typographic footer wordmark, portfolio note; automatic
+  preliminary estimates with an "estimate, not a final price" notice, follow-up choices, accuracy
+  tracking (Estimates page), staff test mode, editable pricing and email notifications (Settings).
+
 ## Not done yet
-- Next (owner, 2026-12-09): estimate flow redesign with live price ranges, priority (+10%), add-ons and a dashboard Pricing page; then the Sherwin-Williams "see it in a new color" tool; later, AI photo checks (tall ceilings, peeling, extra work). Then: notifications (email the office on new customer messages
+- Owner's 2026-12-14 list, priorities 3–4: simpler staff dashboard (upcoming estimates on Today), persistent login check, before/after photo uploads, installable app (PWA), new logo direction, design polish, portfolio presentation. Then the Sherwin-Williams colour tool and AI photo checks.
   and new requests; email customers on replies), customer reviews after a finished job, customers
   seeing their estimate requests before a job exists, performance dashboard.
 - Swap the filler crew photos on the About page.

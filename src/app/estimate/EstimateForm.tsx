@@ -7,7 +7,9 @@ import type { ProjectType } from '@/content/services';
 import { towns } from '@/content/towns';
 import { RollerLoader } from '@/components/RollerLoader';
 import { firebaseConfigured } from '@/lib/firebase';
-import { sendEstimate, photoContentType } from '@/lib/submitEstimate';
+import { sendEstimate, photoContentType, type SendResult } from '@/lib/submitEstimate';
+import { useStaff } from '@/lib/staff';
+import { EstimateResult } from './EstimateResult';
 import { MAX_PHOTOS, MAX_PHOTO_MB as MAX_MB, PHOTO_TYPES, CONTACT_PREFS } from '../../../shared/estimateValidation';
 import { branches, branchTitles, projectTypes, timelines, type Question } from '../../../shared/estimateQuestions';
 import styles from './estimate.module.css';
@@ -32,6 +34,11 @@ export function EstimateForm() {
   const [error, setError] = useState('');
   const [progress, setProgress] = useState('');
   const [ref, setRef] = useState('');
+  const [result, setResult] = useState<SendResult | null>(null);
+  const [priority, setPriority] = useState(false);
+  // Staff sandbox: /estimate?test=1 while signed in as staff. Test requests never become leads.
+  const staff = useStaff();
+  const testMode = params.get('test') === '1' && staff.status === 'signed-in' && !!staff.role;
   const headingRef = useRef<HTMLHeadingElement>(null);
   const src = params.get('src');
 
@@ -43,6 +50,8 @@ export function EstimateForm() {
   useEffect(() => () => photos.forEach((p) => URL.revokeObjectURL(p.url)), []); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { headingRef.current?.focus(); }, [step, state]);
+  // Each new step (and the result) starts at the top of the page, not where the last one was scrolled.
+  useEffect(() => { window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior }); }, [step, state]);
 
   const questions = useMemo(() => types.flatMap((t) => branches[t].map((q) => ({ ...q, branch: t }))), [types]);
 
@@ -67,7 +76,7 @@ export function EstimateForm() {
 
   function validate(s: number): string {
     if (s === 0) { if (!types.length) return 'Choose at least one type of project.'; if (!pre1978) return 'Tell us roughly when the building was built.'; }
-    if (s === 1 && !photos.length && !types.every((t) => t === 'commercial')) return 'Add at least one photo. A wide shot of each area is ideal.';
+    if (s === 1 && !photos.length && !testMode && !types.every((t) => t === 'commercial')) return 'Add at least one photo. A wide shot of each area is ideal.';
     if (s === 3) {
       if (!contact.name.trim()) return 'Please enter your name.';
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contact.email)) return 'Please enter a valid email address.';
@@ -90,11 +99,12 @@ export function EstimateForm() {
     try {
       const built = pre1978 === 'Before 1978' ? 'before-1978' : pre1978 === '1978 or later' ? '1978-or-later' : 'unsure';
       const r = await sendEstimate(
-        { projectTypes: types, built, answers, notes, contact: { ...contact, contactPref: contact.contactPref as (typeof CONTACT_PREFS)[number], heard: src ? '' : contact.heard }, smsConsent: contact.smsOk, source: src },
+        { projectTypes: types, built, answers, notes, contact: { ...contact, contactPref: contact.contactPref as (typeof CONTACT_PREFS)[number], heard: src ? '' : contact.heard }, smsConsent: contact.smsOk, source: src, priority, test: testMode },
         photos.map((p) => p.file),
         setProgress,
       );
-      setRef(r);
+      setRef(r.ref);
+      setResult(r);
       setState('done');
     } catch (e) {
       const msg = e instanceof Error ? e.message.replace(/^.*?:\s*/, '') : '';
@@ -105,20 +115,24 @@ export function EstimateForm() {
 
   if (state === 'sending') return <RollerLoader label={progress || 'Sending your photos and details'} />;
   if (state === 'done') {
+    if (!result) {
+      // Draft mode (no Firebase settings): nothing was sent.
+      return <p className={styles.notice}>Draft mode: nothing was actually sent. This screen shows what a customer would see.</p>;
+    }
     return (
-      <div className="stack" style={{ '--gap': '18px' } as React.CSSProperties}>
-        <p className="eyebrow">Request received</p>
-        <h1 ref={headingRef} tabIndex={-1} className={styles.h}>Thank you, {contact.name.split(' ')[0] || 'and welcome'}.</h1>
-        <p className="lede">A person at Paragon will review your {photos.length} photo{photos.length === 1 ? '' : 's'} and reply by {contact.contactPref.toLowerCase()}, usually within two business days.</p>
-        {!ref && <p className={styles.notice}><strong>Rough draft:</strong> nothing was actually sent. This screen shows what a customer would see.</p>}
-        <p className="muted">{ref ? <>Your reference number is <strong>{ref}</strong>. </> : null}Any price we give you before visiting is a preliminary estimate. Your final price is in the written quote you accept.</p>
-        <div className="btn-row"><Link className="btn" href="/work">Browse our work</Link></div>
-      </div>
+      <EstimateResult name={contact.name} refNo={ref} id={result.id} estimate={result.estimate} test={!!result.test} contactPref={contact.contactPref} photoCount={photos.length}
+        onAgain={result.test ? () => { setState('editing'); setStep(0); setResult(null); setAnswers({}); setPriority(false); } : undefined} />
     );
   }
 
   return (
     <form className={styles.form} onSubmit={(e) => { e.preventDefault(); if (step < STEPS.length - 1) next(); else submit(); }} noValidate>
+      {testMode && (
+        <div className={styles.testBar}>
+          Test mode: this goes to Estimates → Test estimates on the dashboard, never to real leads, and nobody is emailed. Photos are optional.{' '}
+          {step === 3 && <button type="button" className="btn" style={{ minHeight: 36, marginLeft: 8 }} onClick={() => setContact({ ...contact, name: 'Test Customer', email: 'test@example.com', phone: '7745550100', address: '1 Test Rd', town: contact.town || 'holland', timeline: contact.timeline || 'Flexible' })}>Fill test contact details</button>}
+        </div>
+      )}
       <ol className={styles.progress} aria-label="Progress">
         {STEPS.map((s, i) => (
           <li key={s} data-state={i < step ? 'done' : i === step ? 'current' : 'todo'} aria-current={i === step ? 'step' : undefined}>
@@ -237,6 +251,10 @@ export function EstimateForm() {
               </select>
             </div>
           </div>
+          <label className={styles.check}>
+            <input type="checkbox" checked={priority} onChange={(e) => setPriority(e.target.checked)} />
+            <span><strong>Priority scheduling:</strong> get on our schedule sooner. Adds about 10% to the estimate.</span>
+          </label>
           <div className="field">
             <label htmlFor="heard">How did you hear about us? (optional)</label>
             <select id="heard" value={src ? 'code' : contact.heard} disabled={!!src} onChange={(e) => setContact({ ...contact, heard: e.target.value })}>
@@ -263,10 +281,10 @@ export function EstimateForm() {
             {notes && <div><dt>Notes</dt><dd>{notes}</dd></div>}
             <div><dt>Contact</dt><dd>{contact.name} · {contact.phone} · {contact.email} · prefers {contact.contactPref.toLowerCase()}</dd></div>
             <div><dt>Where</dt><dd>{contact.address}, {towns.find((t) => t.slug === contact.town)?.name ?? 'another town'}</dd></div>
-            <div><dt>Timeline</dt><dd>{contact.timeline}</dd></div>
+            <div><dt>Timeline</dt><dd>{contact.timeline}{priority ? ' · priority scheduling' : ''}</dd></div>
           </dl>
           <p className="muted" style={{ fontSize: '0.92rem' }}>
-            By sending, you agree that we may use these details and photos to prepare your estimate. See our privacy policy (draft). Any price before a visit is a preliminary estimate, not a final quote.
+            By sending, you agree that we may use these details and photos to prepare your estimate. See our privacy policy (draft). Next you’ll see a preliminary price range. It is an estimate, not a final price.
           </p>
         </div>
       )}
@@ -274,7 +292,7 @@ export function EstimateForm() {
       {error && <p className={styles.err} role="alert">{error}</p>}
       <div className={styles.nav}>
         {step > 0 ? <button type="button" className="btn" onClick={back}>Back</button> : <span />}
-        <button type="submit" className="btn btn-primary">{step === STEPS.length - 1 ? 'Send my request' : 'Continue'}</button>
+        <button type="submit" className="btn btn-primary">{step === STEPS.length - 1 ? (testMode ? 'Send test request' : 'Send and see my estimate') : 'Continue'}</button>
       </div>
     </form>
   );

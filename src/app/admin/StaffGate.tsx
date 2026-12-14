@@ -62,10 +62,12 @@ function NoRole({ email }: { email: string }) {
 const NAV: { href: string; label: string; show: (role: string) => boolean }[] = [
   { href: '/admin', label: 'Today', show: () => true },
   { href: '/admin/leads', label: 'Leads', show: isOfficeRole },
+  { href: '/admin/estimates', label: 'Estimates', show: isOfficeRole },
   { href: '/admin/jobs', label: 'Jobs', show: () => true },
   { href: '/admin/calendar', label: 'Calendar', show: () => true },
   { href: '/admin/checklists', label: 'Checklists', show: () => true },
   { href: '/admin/projects', label: 'Projects & map', show: (r) => r === 'owner' || r === 'admin' },
+  { href: '/admin/settings', label: 'Settings', show: (r) => r === 'owner' || r === 'admin' },
 ];
 const LATER = ['Customers', 'Messages', 'Reviews', 'Reports'];
 
