@@ -1,5 +1,8 @@
 # Paragon Painting
 
+> **Starting a new session? Read [`docs/HANDOFF.md`](docs/HANDOFF.md) first.** It describes the current
+> code, how everything works and the owner's outstanding priorities.
+
 Website, photo-based estimate system and business dashboard for Paragon Painting (Holland, MA).
 
 **Status: rough draft.** Pages and flows are built with placeholder photos, sample projects and sample
