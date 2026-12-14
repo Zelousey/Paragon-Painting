@@ -41,7 +41,7 @@ export default async function Home() {
           <img className={styles.heroImg} src="/home/hero-painter.webp" alt="A Paragon painter brushing trim on a grey-sided house" fetchPriority="high" />
         </picture>
         <div className={`wrap ${styles.heroInner}`}>
-          <h1 id="hero-h" className={styles.heroH}>Painting done carefully, the way you’d do it yourself.</h1>
+          <h1 id="hero-h" className={styles.heroH}>Quality You Can See.<br /> Craftsmanship You Can Trust.</h1>
           <p className={styles.heroLede}>Interior, exterior, cabinets, decks and power washing across Central Mass. Start with a few photos from your phone.</p>
           <div className={styles.heroBtns}>
             <Link href="/estimate" className={`${styles.pill} ${styles.pillBlue}`}><IconCalc /> Get an Estimate</Link>

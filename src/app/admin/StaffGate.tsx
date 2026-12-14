@@ -90,7 +90,7 @@ export function AdminShell({ active, staff, children }: { active: string; staff:
   return (
     <div className={styles.shell}>
       <aside className={styles.side} aria-label="Dashboard sections">
-        <p className={styles.sideHead}><AppIcon size={28} /> Paragon · Staff</p>
+        <p className={styles.sideHead}><AppIcon size={30} tone="dark" /> Paragon · Staff</p>
         <ul>
           {items.map((n) => <li key={n.href} aria-current={active === n.href ? 'page' : undefined}><Link href={n.href} className={styles.navLink}>{n.label}</Link></li>)}
         </ul>
