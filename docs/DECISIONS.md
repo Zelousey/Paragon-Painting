@@ -36,6 +36,7 @@
 | 2026-12-14 | Wall condition options: Good – ready for paint / Needs sanding / minor repairs / patching / significant repairs; added house size and "very tall" ceilings | |
 | 2026-12-14 | **Staff app**: dashboard installs to the home screen as "Paragon Staff" (opens on Today); phones get a bottom tab bar (Today, Jobs, Photos, Calendar, More); public header/footer hidden on staff pages; placeholder "later" menu items removed | Owner: simple, app-like, phone first |
 | 2026-12-14 | **Job photos**: before/after/in progress per job, uploaded from phones (resized, location removed), staff-only; owner/admin tick the best and create a portfolio draft from them | No offline mode yet (would need a service worker); uploads need a signal |
+| 2026-12-14 | **New logo: "Roller P"** (owner's pick of three): a "P" drawn as a paint roller in a rounded tile, beside "Paragon / Painting & Power Washing". Navy tile on light backgrounds, blue tile on navy. Used in the header, footer, browser tab and staff app icon | Replaces the brush-lettering logo image (kept in docs/brand/ for reference). The hero photo's T-shirt still shows the old logo until a new photo is available |
 
 ## Still open
 - Domain name (check availability; short and spellable matters more than including "network")

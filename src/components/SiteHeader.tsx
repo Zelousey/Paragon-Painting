@@ -38,7 +38,7 @@ export function SiteHeader() {
       <header className={styles.header}>
         <div className={`wrap ${styles.bar}`}>
           <Link href="/" className={styles.home} aria-label="Paragon Painting, home">
-            <Logo height={64} priority />
+            <Logo height={54} />
           </Link>
           <nav className={styles.nav} aria-label="Main">
             <div className={styles.dd} ref={svcRef} onMouseLeave={() => setSvcOpen(false)}>

@@ -1,73 +1,42 @@
-// Paragon Painting brand marks.
-//  - Logo: the owner's logo image (docs/brand/logo-original.jpg), background removed, served
-//    from public/brand/. This is THE logo: use it as-is, never redrawn.
-//  - AppIcon: the owner's app-icon concept (navy tile, white house outline, blue brush stroke).
-//    Use wherever the logo is small: favicon, phone home screen, avatars, labels.
-// References: docs/brand/app-icon-concept.jpg, docs/brand/van-logo-reference.jpg
+// Paragon Painting brand marks (owner chose the "Roller P" direction, 2026-12-14).
+//  - AppIcon: the mark on its own: a "P" drawn as a paint roller in a rounded tile. Used for the
+//    browser tab, the staff app icon and small places.
+//  - Logo: the mark beside "Paragon / PAINTING & POWER WASHING". `tone="light"` for white or light
+//    backgrounds (navy tile, navy name); `tone="dark"` for navy backgrounds (blue tile, white name).
+// The earlier brush-lettering logo (docs/brand/) is kept for reference but no longer used on the site.
 
-import { useId } from 'react';
+const NAVY = '#0a2148';
+const BLUE = '#2a62c4';
+const SKY = '#9ec6ef';
 
-const LOGO_W = 1206, LOGO_H = 374;
-
-export function Logo({ height = 56, className, priority }: { height?: number; className?: string; priority?: boolean }) {
-  const width = Math.round((height * LOGO_W) / LOGO_H);
+export function AppIcon({ size = 40, tone = 'light', rounded = true, className }: { size?: number; tone?: 'light' | 'dark'; rounded?: boolean; className?: string }) {
+  const tile = tone === 'dark' ? BLUE : NAVY;
+  const roller = tone === 'dark' ? NAVY : BLUE;
   return (
-    // eslint-disable-next-line @next/next/no-img-element
-    <img
-      src={height > 90 ? '/brand/paragon-logo-800.webp' : '/brand/paragon-logo-400.webp'}
-      srcSet={height > 90 ? '/brand/paragon-logo.png 2x' : '/brand/paragon-logo-800.webp 2x'}
-      width={width}
-      height={height}
-      alt="Paragon Painting & Power Washing"
-      className={className}
-      fetchPriority={priority ? 'high' : undefined}
-      style={{ display: 'block', height, width: 'auto', maxWidth: '100%' }}
-    />
-  );
-}
-
-// Deterministic jitter so the brush edges render the same on the server and in the browser.
-function rng(seed: number) {
-  let s = seed;
-  return () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646;
-}
-
-export function AppIcon({ size = 40, rounded = true, className }: { size?: number; rounded?: boolean; className?: string }) {
-  const id = useId().replace(/:/g, '');
-  const r = rng(5);
-  const bristles = Array.from({ length: 9 }, (_, i) => ({ y: 64 + i * 3.2 + r() * 1.5, x: 8 + r() * 14, len: 10 + r() * 18 }));
-  return (
-    <svg viewBox="0 0 100 100" width={size} height={size} className={className} role="img" aria-label="Paragon Painting">
-      <defs>
-        <linearGradient id={`bg${id}`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#0d2a5a" />
-          <stop offset="1" stopColor="#071a3b" />
-        </linearGradient>
-        <linearGradient id={`st${id}`} x1="0" y1="1" x2="1" y2="0">
-          <stop offset="0" stopColor="#3a78c8" />
-          <stop offset="0.6" stopColor="#5d9fe3" />
-          <stop offset="1" stopColor="#8cc0f2" />
-        </linearGradient>
-      </defs>
-      <rect width="100" height="100" rx={rounded ? 22 : 0} fill={`url(#bg${id})`} />
-      {/* house outline */}
-      <path d="M17 44 L50 19 L83 44" fill="none" stroke="#fff" strokeWidth="5" strokeLinecap="square" strokeLinejoin="miter" />
-      <path d="M27 37 V74" stroke="#fff" strokeWidth="5" />
-      <path d="M73 37 V55" stroke="#fff" strokeWidth="5" />
-      <g fill="#fff">
-        <rect x="45" y="36" width="4.4" height="4.4" /><rect x="50.6" y="36" width="4.4" height="4.4" />
-        <rect x="45" y="41.6" width="4.4" height="4.4" /><rect x="50.6" y="41.6" width="4.4" height="4.4" />
-      </g>
-      {/* brush stroke sweeping up to the right */}
-      <path d="M14 86 C 32 66, 58 56, 92 52 L 91 60 C 64 62, 40 72, 22 92 Z" fill={`url(#st${id})`} />
-      {bristles.map((b, i) => (
-        <path key={i} d={`M${b.x} ${b.y + 20} q ${b.len * 0.6} -${b.len * 0.5} ${b.len * 1.6} -${b.len * 0.9}`} stroke="#4f8fd8" strokeWidth={0.9 + (i % 3) * 0.4} fill="none" opacity={0.8} />
-      ))}
+    <svg viewBox="0 0 96 96" width={size} height={size} className={className} role="img" aria-label="Paragon Painting">
+      <rect width="96" height="96" rx={rounded ? 22 : 0} fill={tile} />
+      <rect x="28" y="20" width="44" height="26" rx="7" fill={roller} stroke="#fff" strokeWidth="4" />
+      <path d="M34 46v32" stroke="#fff" strokeWidth="10" strokeLinecap="round" />
     </svg>
   );
 }
 
-/** Typographic wordmark: works on light and dark backgrounds (colour follows `currentColor`). */
+/** The full logo: mark + name. Height sets the size; the width follows. */
+export function Logo({ height = 56, tone = 'light', className }: { height?: number; tone?: 'light' | 'dark'; className?: string; priority?: boolean }) {
+  const name = tone === 'dark' ? '#fff' : NAVY;
+  const sub = tone === 'dark' ? SKY : BLUE;
+  return (
+    <span className={className} role="img" aria-label="Paragon Painting & Power Washing" style={{ display: 'inline-flex', alignItems: 'center', gap: height * 0.22, height, lineHeight: 1 }}>
+      <AppIcon size={height} tone={tone} />
+      <span aria-hidden="true" style={{ display: 'grid', gap: height * 0.09 }}>
+        <span style={{ font: `800 ${height * 0.5}px/0.9 var(--display)`, letterSpacing: '-0.03em', color: name }}>Paragon</span>
+        <span style={{ font: `700 ${Math.max(10.5, height * 0.15)}px/1 var(--sans)`, letterSpacing: height < 70 ? "0.14em" : "0.2em", textTransform: 'uppercase', color: sub, whiteSpace: 'nowrap' }}>Painting &amp; Power Washing</span>
+      </span>
+    </span>
+  );
+}
+
+/** Typographic wordmark only (no mark): colour follows `currentColor`. */
 export function Wordmark({ className, size = 1 }: { className?: string; size?: number }) {
   return (
     <span className={className} style={{ display: 'inline-grid', lineHeight: 1, gap: `${0.32 * size}rem`, color: 'currentColor' }} aria-label="Paragon Painting & Power Washing" role="img">

@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { site, credentials } from '@/content/site';
-import { Wordmark } from './Brand';
+import { Logo } from './Brand';
 import { services } from '@/content/services';
 import styles from './SiteFooter.module.css';
 
@@ -9,7 +9,7 @@ export function SiteFooter() {
     <footer className={styles.footer}>
       <div className={`wrap ${styles.grid}`}>
         <div className="stack">
-          <Wordmark className={styles.wordmark} />
+          <Logo height={58} tone="dark" />
           <p className="muted">Based in {site.base}. Serving towns within about 40 minutes.</p>
           <p>
             {site.phones.map((ph) => (
