@@ -56,6 +56,30 @@ const p = (dir: string, file: string, kind: PhotoKind, caption: string): Project
 // Descriptions only say what the photos show; the owner adds towns, dates and details.
 export const starterProjects: PublicProject[] = [
   {
+    id: 'starter-living-room-bay-nook', slug: 'living-room-and-bay-window-nook', title: 'Living room and bay window nook', type: 'interior',
+    services: ['interior-painting', 'trim-and-doors', 'drywall-repair'], townSlug: null, completed: '', size: 'Living room and dining nook',
+    summary: 'Colour samples tested on the walls, then the living room painted a warm taupe. In the bay window, patched walls were finished smooth and the new built-in bench and window trim painted crisp white.',
+    photos: [
+      p('living-room-bay-nook', 'before-1', 'before', 'Before: colour samples on the old grey walls'),
+      p('living-room-bay-nook', 'after-1', 'after', 'After: warm taupe walls'),
+      p('living-room-bay-nook', 'before-2', 'before', 'Before: patched walls and a bare plywood bench'),
+      p('living-room-bay-nook', 'after-2', 'after', 'After: smooth walls, white bench and trim'),
+    ],
+    published: true, featured: true, order: -2,
+  },
+  {
+    id: 'starter-office-accent-walls', slug: 'office-accent-walls', title: 'Office accent walls', type: 'commercial',
+    services: ['commercial-painting', 'interior-painting'], townSlug: null, completed: '', size: 'Two-window office suite',
+    summary: 'A plain white office repainted with a soft mauve and a slate grey accent wall, cutting in clean lines under the open black ceiling.',
+    photos: [
+      p('office-accent-walls', 'before-1', 'before', 'Before: plain white walls'),
+      p('office-accent-walls', 'after-1', 'after', 'After: soft mauve walls'),
+      p('office-accent-walls', 'before-2', 'before', 'Before: the other side of the room'),
+      p('office-accent-walls', 'after-2', 'after', 'After: slate grey accent wall'),
+    ],
+    published: true, featured: true, order: -1,
+  },
+  {
     id: 'starter-lakefront-deck', slug: 'lakefront-deck', title: 'Lakefront deck repaint', type: 'exterior',
     services: ['decks-and-fences', 'exterior-painting'], townSlug: null, completed: '', size: 'Large wraparound deck',
     summary: 'A weathered, peeling deck on a lake house, prepared and repainted in a soft blue that sits well with the white railings and grey shingles.',
