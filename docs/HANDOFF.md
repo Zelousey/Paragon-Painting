@@ -24,7 +24,7 @@ you are doing before changing them. **Continue the existing site. Do not rebuild
   login and for notification emails.
 - **Look:** a clean blue theme. The owner rejected brush-stroke decorations and snap scrolling ("make it
   clean and high quality"). The header uses the owner's **original brush logo**. The footer, favicon
-  and staff app icon use the **"Roller P"** logo.
+  and staff app icon use the owner's **house logo** (roof + paint drip, from 2026-12-15; it replaced the "Roller P").
 - **No online deposits.** Leave the filler crew photos on the About page alone (the owner insisted).
 - **Never show AI or example photos as real Paragon work.** Examples appear only on service pages and
   are labelled "Example" (`src/content/examples.ts`). They never appear in Our Work, on the map or on
@@ -257,8 +257,7 @@ office-write `settings/availability` doc for the wait-time feature.
   - motion: `--dur-fast/base/slow` (120/180/260 ms), `--ease-out`
 - Buttons: `.btn`, `.btn-primary`. The home page uses rounded "pill" buttons (`home.module.css`).
   Layout helpers: `.wrap`, `.stack`, `.eyebrow`, `.lede`, `.muted`.
-- Logos are in `src/components/Brand.tsx`: `OriginalLogo` (header), `AppIcon` / `Logo` / `Wordmark`
-  (Roller P).
+- Logos are in `src/components/Brand.tsx`: `OriginalLogo` (header), `AppIcon` / `Logo` (house logo) / `Wordmark`.
 - Images are webp with a 1600w version and a `-sm` 640w version, delivered via srcset
   (`components/Photo.tsx`, `BeforeAfter.tsx`). The owner complained about grainy images before, so
   always provide both sizes.

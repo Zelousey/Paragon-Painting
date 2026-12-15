@@ -1,38 +1,67 @@
-// Paragon Painting brand marks (owner chose the "Roller P" direction, 2026-12-14).
-//  - AppIcon: the mark on its own: a "P" drawn as a paint roller in a rounded tile. Used for the
-//    browser tab, the staff app icon and small places.
-//  - Logo: the mark beside "Paragon / PAINTING & POWER WASHING". `tone="light"` for white or light
-//    backgrounds (navy tile, navy name); `tone="dark"` for navy backgrounds (blue tile, white name).
-// The owner's original brush-lettering logo (OriginalLogo, below) stays in the site header.
+// Paragon Painting brand marks.
+//  - The owner's house logo (chosen 2026-12-15): a roof with a chimney, a four-pane window and a blue
+//    paint drip, over "PARAGON / PAINTING / POWER WASHING". Redrawn as SVG from the owner's image so
+//    it stays sharp. Used in the footer (Logo), the browser tab and the staff app icon (AppIcon).
+//  - The owner's original brush-lettering logo (OriginalLogo, below) stays in the site header.
+// `tone="light"` for white or light backgrounds, `tone="dark"` for navy backgrounds.
 
 const NAVY = '#0a2148';
-const BLUE = '#2a62c4';
-const SKY = '#9ec6ef';
+const BLUE = '#2a7de1';
+const GREY = '#8d939c';
 
-export function AppIcon({ size = 40, tone = 'light', rounded = true, className }: { size?: number; tone?: 'light' | 'dark'; rounded?: boolean; className?: string }) {
-  const tile = tone === 'dark' ? BLUE : NAVY;
-  const roller = tone === 'dark' ? NAVY : BLUE;
+type Tone = 'light' | 'dark';
+
+/** The house mark on its own (roof, chimney, window, paint drip). viewBox 120 x 92. */
+function HouseMarkPaths({ tone }: { tone: Tone }) {
+  const ink = tone === 'dark' ? '#fff' : NAVY;
+  const line = tone === 'dark' ? '#b9c3d1' : GREY;
+  const drip = tone === 'dark' ? '#5aa2f0' : BLUE;
   return (
-    <svg viewBox="0 0 96 96" width={size} height={size} className={className} role="img" aria-label="Paragon Painting">
-      <rect width="96" height="96" rx={rounded ? 22 : 0} fill={tile} />
-      <rect x="28" y="20" width="44" height="26" rx="7" fill={roller} stroke="#fff" strokeWidth="4" />
-      <path d="M34 46v32" stroke="#fff" strokeWidth="10" strokeLinecap="round" />
+    <>
+      {/* roof */}
+      <path d="M8 60 L60 14 L112 60" fill="none" stroke={ink} strokeWidth="9" strokeLinejoin="miter" />
+      {/* chimney */}
+      <rect x="84" y="24" width="11" height="22" fill={ink} />
+      <rect x="80" y="19" width="19" height="6" fill={ink} />
+      {/* inner roof line: grey on the left, blue paint on the right */}
+      <path d="M22 66 V62 L60 28" fill="none" stroke={line} strokeWidth="4.5" strokeLinejoin="miter" />
+      <path d="M60 28 L91 56" fill="none" stroke={drip} strokeWidth="5" strokeLinecap="round" />
+      {/* paint drips */}
+      <path d="M80 47 q2 6 0 14 a3 3 0 0 0 6 0 q-1-6 1-9 z" fill={drip} />
+      <path d="M88 54 q1.5 5 0 12 a2.6 2.6 0 0 0 5.2 0 q-.8-5 .8-9 z" fill={drip} />
+      {/* window */}
+      <rect x="51.5" y="44" width="7.5" height="7.5" fill={ink} />
+      <rect x="61" y="44" width="7.5" height="7.5" fill={ink} />
+      <rect x="51.5" y="53.5" width="7.5" height="7.5" fill={ink} />
+      <rect x="61" y="53.5" width="7.5" height="7.5" fill={ink} />
+    </>
+  );
+}
+
+export function AppIcon({ size = 40, tone = 'light', rounded = true, className }: { size?: number; tone?: Tone; rounded?: boolean; className?: string }) {
+  // Light: navy house on a white tile with a thin border. Dark: white house on a navy tile.
+  return (
+    <svg viewBox="0 0 120 120" width={size} height={size} className={className} role="img" aria-label="Paragon Painting">
+      <rect x="1" y="1" width="118" height="118" rx={rounded ? 26 : 0} fill={tone === 'dark' ? NAVY : '#fff'} stroke={tone === 'dark' ? 'none' : '#d3dbe6'} strokeWidth="2" />
+      <g transform="translate(9 20) scale(0.85)"><HouseMarkPaths tone={tone} /></g>
     </svg>
   );
 }
 
-/** The full logo: mark + name. Height sets the size; the width follows. */
-export function Logo({ height = 56, tone = 'light', className }: { height?: number; tone?: 'light' | 'dark'; className?: string; priority?: boolean }) {
-  const name = tone === 'dark' ? '#fff' : NAVY;
-  const sub = tone === 'dark' ? SKY : BLUE;
+/** The full logo: house mark over PARAGON / PAINTING / POWER WASHING. Height sets the size. */
+export function Logo({ height = 120, tone = 'light', className }: { height?: number; tone?: Tone; className?: string; priority?: boolean }) {
+  const ink = tone === 'dark' ? '#fff' : '#111';
+  const width = Math.round((height * 300) / 244);
   return (
-    <span className={className} role="img" aria-label="Paragon Painting & Power Washing" style={{ display: 'inline-flex', alignItems: 'center', gap: height * 0.22, height, lineHeight: 1 }}>
-      <AppIcon size={height} tone={tone} />
-      <span aria-hidden="true" style={{ display: 'grid', gap: height * 0.09 }}>
-        <span style={{ font: `800 ${height * 0.5}px/0.9 var(--display)`, letterSpacing: '-0.03em', color: name }}>Paragon</span>
-        <span style={{ font: `700 ${Math.max(10.5, height * 0.15)}px/1 var(--sans)`, letterSpacing: height < 70 ? "0.14em" : "0.2em", textTransform: 'uppercase', color: sub, whiteSpace: 'nowrap' }}>Painting &amp; Power Washing</span>
-      </span>
-    </span>
+    <svg viewBox="0 0 300 244" width={width} height={height} className={className} role="img" aria-label="Paragon Painting & Power Washing" style={{ display: 'block' }}>
+      <g transform="translate(60 0) scale(1.5)"><HouseMarkPaths tone={tone} /></g>
+      <text x="150" y="176" textAnchor="middle" fill={ink} textLength="272" lengthAdjust="spacingAndGlyphs"
+        style={{ font: '400 50px Georgia, "Times New Roman", "Noto Serif", serif' }}>PARAGON</text>
+      <text x="150" y="210" textAnchor="middle" fill={ink} textLength="172" lengthAdjust="spacing"
+        style={{ font: '700 26px var(--sans), system-ui, sans-serif' }}>PAINTING</text>
+      <text x="150" y="238" textAnchor="middle" fill={ink} textLength="204" lengthAdjust="spacing"
+        style={{ font: '600 19px var(--sans), system-ui, sans-serif' }}>POWER WASHING</text>
+    </svg>
   );
 }
 
