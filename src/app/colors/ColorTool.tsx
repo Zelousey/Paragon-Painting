@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { SW_FAMILIES, colorLabel, swColors, type SwColor, type SwFamily } from '@/content/swColors';
 import {
-  chooseOutline, cleanSelection, surfaceOutline, findRoof, looksLikeRoof, lum, matchAll, matchConnected, matchingPieces, render, scaleMask,
+  chooseOutline, cleanSelection, closeGaps, findParts, surfaceOutline, findRoof, looksLikeRoof, lum, matchAll, matchConnected, matchingPieces, render, scaleMask,
   seedAt, shapeOf, softCopy, tapKind,
 } from './paint';
 import { CATEGORIES, SCENE_TEXT, WATER, blockedName, detectScene, guessCategory, kindOf, type Scene } from './scene';
@@ -19,7 +19,7 @@ import styles from './colors.module.css';
 // can't be picked), the other draws the exact outline of whatever you tap. One tap on a shutter
 // picks every matching shutter; tap a painted part again to change its colour.
 
-type Area = { id: number; mask: Uint8Array; color: SwColor | null; category: string | null };
+type Area = { id: number; mask: Uint8Array; color: SwColor | null; category: string | null; on: boolean };
 type Seg = { labels: string[]; cls: Uint8Array; w: number; h: number };
 type ModelState = { status: 'idle' | 'loading' | 'ready' | 'failed'; pct?: number };
 type MaskReply = { n: number; k: number; width: number; height: number; bits: Uint8Array; scores: Float32Array } | { error: string };
@@ -37,6 +37,30 @@ const SAMPLES = [
 // The colours most people start with, shown first.
 const POPULAR = ['SW 7005', 'SW 7008', 'SW 7029', 'SW 7015', 'SW 7036', 'SW 6204', 'SW 6244', 'SW 7069', 'SW 6258', 'SW 2802', 'SW 7587', 'SW 9130']
   .map((code) => swColors.find((c) => c.code === code)).filter((c): c is SwColor => !!c);
+
+// One-tap looks: a colour for each part (owner: "a full transformation"). Codes must exist in swColors.
+type Look = { name: string; colors: Record<string, string> };
+const LOOKS: Record<Scene, Look[]> = {
+  house: [
+    { name: 'Navy colonial', colors: { Siding: 'SW 6244', Trim: 'SW 7005', Shutters: 'SW 6258', Doors: 'SW 2802' } },
+    { name: 'Classic white', colors: { Siding: 'SW 7008', Trim: 'SW 7006', Shutters: 'SW 6258', Doors: 'SW 2802' } },
+    { name: 'Modern gray', colors: { Siding: 'SW 7029', Trim: 'SW 7005', Shutters: 'SW 7069', Doors: 'SW 7069' } },
+    { name: 'Coastal blue', colors: { Siding: 'SW 6204', Trim: 'SW 7005', Shutters: 'SW 6244', Doors: 'SW 6244' } },
+    { name: 'Bold charcoal', colors: { Siding: 'SW 7069', Trim: 'SW 7005', Shutters: 'SW 6258', Doors: 'SW 7587' } },
+  ],
+  deck: [
+    { name: 'Gray deck, white rails', colors: { 'Deck floor': 'SW 7029', Railings: 'SW 7005' } },
+    { name: 'Navy deck, white rails', colors: { 'Deck floor': 'SW 6244', Railings: 'SW 7005' } },
+    { name: 'Charcoal deck', colors: { 'Deck floor': 'SW 7069', Railings: 'SW 7006' } },
+  ],
+  room: [
+    { name: 'Soft gray', colors: { Walls: 'SW 7029', Ceiling: 'SW 7006', Trim: 'SW 7005' } },
+    { name: 'Warm white', colors: { Walls: 'SW 7008', Ceiling: 'SW 7006', Trim: 'SW 7005' } },
+    { name: 'Sea salt', colors: { Walls: 'SW 6204', Ceiling: 'SW 7006', Trim: 'SW 7005' } },
+  ],
+  unknown: [],
+};
+const swByCode = (code: string) => swColors.find((c) => c.code === code) ?? null;
 
 /** How many separate pieces a selection has (counted on a coarse grid, which is plenty for naming). */
 function countPieces(mask: Uint8Array, w: number, h: number) {
@@ -106,11 +130,44 @@ export function ColorTool() {
     if (!cv || !o || !ob) return;
     const ctx = cv.getContext('2d')!;
     if (showOriginal) { ctx.putImageData(o, 0, 0); return; }
-    render(o, areas, ob, active);
+    render(o, areas.filter((a) => a.on), ob, active);
     ctx.putImageData(ob, 0, 0);
   }, [areas, showOriginal, active, loaded]);
 
   useEffect(() => () => worker.current?.terminate(), []);
+
+  // Once the photo is understood, find its parts automatically (siding, trim, shutters, door…).
+  const autoDone = useRef(-1);
+  const [finding, setFinding] = useState(false);
+  useEffect(() => {
+    if (model.status !== 'ready' || outlines === 'loading' || autoDone.current === job.current) return;
+    autoDone.current = job.current;
+    const o = orig.current, sf = soft.current, b = blocked.current, kd = kinds.current;
+    if (!o || !sf || !b || !kd) return;
+    const myJob = job.current;
+    (async () => {
+      setFinding(true);
+      try {
+        const n = o.width * o.height;
+        const found: Area[] = [];
+        for (const sd of findParts(sf, b, kd, scene)) {
+          const r = await selectAt(sd.x, sd.y, !!sd.only);
+          if (myJob !== job.current) return;
+          if (!r) continue;
+          const size = r.mask.reduce((t, v) => t + v, 0);
+          if (size < n * 0.002) continue;
+          // A second seed for the same part (deck floor in sun and in shade) joins the first.
+          const same = found.find((f) => f.category === sd.category);
+          if (same) { for (let p = 0; p < n; p++) if (r.mask[p]) same.mask[p] = 1; continue; }
+          // Later parts (shutters, door) win where they overlap earlier ones (siding).
+          for (const f of found) f.mask = removeFrom(f.mask, r.mask);
+          found.push({ id: nextId.current++, mask: r.mask, color: null, category: sd.category, on: true });
+        }
+        setAreas((l) => (l.length ? l : found));
+      } finally { if (myJob === job.current) setFinding(false); }
+    })();
+  }, [model.status, outlines, scene]); // eslint-disable-line react-hooks/exhaustive-deps
+
 
   const remember = () => { history.current = [...history.current, areas].slice(-20); };
 
@@ -244,6 +301,86 @@ export function ColorTool() {
     return x < 0 || y < 0 || x >= cv.width || y >= cv.height ? null : { x, y };
   }
 
+  /** What a tap at (x, y) selects (see paint.ts for the pieces). Null if nothing. */
+  async function selectAt(x: number, y: number, only: boolean): Promise<{ mask: Uint8Array; category: string | null } | null> {
+    const o = orig.current!, sf = soft.current!;
+    const b = blocked.current;
+    const at = y * o.width + x;
+    const pt = { x, y };
+    const seed = seedAt(sf, x, y);
+    const n = o.width * o.height, w = o.width, h = o.height;
+    const off = limitTo(b, kinds.current, seed.y * w + seed.x);
+    const minArea = Math.round(n * 0.0004);
+    let picked: Uint8Array;
+
+    // Colour matching first: it handles big surfaces (siding, walls, deck boards) well, windows and all.
+    const raw = off && !only ? matchAll(sf, seed, tol, off) : matchConnected(sf, seed, tol, off);
+    const byColour = cleanSelection(raw, w, h, { tap: seed.y * w + seed.x, only: only || !off, minArea, holeMax: Math.round(n * 0.004), blocked: off });
+    const tapped = cleanSelection(raw, w, h, { tap: seed.y * w + seed.x, only: true, minArea, holeMax: Math.round(n * 0.004), blocked: off });
+    // A big, solid stretch is a surface (siding, walls, deck floor). A big but thin, spread-out network
+    // (all the trim) is handled like trim: each board traced whole.
+    const tShape = shapeOf(tapped, w);
+    const surface = tShape.size >= n * 0.03 && tShape.fill >= 0.3;
+    // Then the exact outline of what was tapped, for everything that isn't a big surface.
+    const first = outlines === 'ready' ? await outlinesAt([[pt.x, pt.y]]) : null;
+    const outline = first && !surface ? chooseOutline(first[0], sf, seed, tol, off) : null;
+    if (surface || !outline || !outline.some((v) => v)) {
+      picked = byColour;
+      // Big surfaces: add the model's outline of the whole surface, which fills in the parts that
+      // sun or shade made look like a different colour.
+      const fill = surface && first ? surfaceOutline(first[0], byColour, off) : null;
+      if (fill) for (let p = 0; p < n; p++) if (fill[p] && !(off && off[p])) picked[p] = 1;
+    } else {
+      picked = cleanSelection(outline, w, h, { tap: at, only: true, minArea, holeMax: Math.round(n * 0.004), blocked: off });
+      // Every matching part: the same colour, and for objects the same size and shape, each traced
+      // exactly with the outline model too (one shutter → every shutter, but not the door).
+      if (!only && off) {
+        const shape = shapeOf(picked, w), kind = tapKind(shape, n);
+        const more = matchingPieces(raw, w, h, picked, shape, kind, minArea);
+        if (kind === 'object' && more.points.length) {
+          const traced = await outlinesAt(more.points.slice(0, 24));
+          if (traced) {
+            for (const three of traced) {
+              let best: Uint8Array | null = null, diff = Infinity;
+              for (const m of three) {
+                const r = shapeOf(m, w).size / Math.max(1, shape.size);
+                if (r < 0.45 || r > 2.2) continue;
+                if (Math.abs(Math.log(r)) < diff) { diff = Math.abs(Math.log(r)); best = m; }
+              }
+              if (best) for (let p = 0; p < n; p++) if (best[p] && !off[p]) picked[p] = 1;
+            }
+          } else for (let p = 0; p < n; p++) if (more.mask[p]) picked[p] = 1;
+        } else if (kind === 'network' && more.points.length) {
+          // Trim and railings: colour finds the boards, the outline model traces each one whole, worn
+          // and scraped patches included, so the new paint covers them.
+          for (let p = 0; p < n; p++) if (more.mask[p]) picked[p] = 1;
+          const big = more.points.map((q, i) => ({ q, size: more.sizes[i] })).filter((x) => x.size > n * 0.0008).slice(0, 24);
+          const traced = big.length ? await outlinesAt(big.map((x) => x.q)) : null;
+          if (traced) traced.forEach((three, i) => {
+            let best: Uint8Array | null = null, diff = Infinity;
+            for (const m of three) {
+              const r = shapeOf(m, w).size / Math.max(1, big[i].size);
+              if (r < 0.7 || r > 3) continue;
+              if (Math.abs(Math.log(r / 1.3)) < diff) { diff = Math.abs(Math.log(r / 1.3)); best = m; }
+            }
+            if (best) for (let p = 0; p < n; p++) if (best[p] && !off[p]) picked[p] = 1;
+          });
+        } else {
+          for (let p = 0; p < n; p++) if (more.mask[p]) picked[p] = 1;
+        }
+      }
+    }
+
+    let cnt = 0, lsum = 0, csum = 0;
+    for (let p = 0; p < n; p++) if (picked[p]) { const k = p * 4; const l = lum(o.data[k], o.data[k + 1], o.data[k + 2]); cnt++; lsum += l; csum += Math.abs(o.data[k + 2] - l) + Math.abs(o.data[k] - l); }
+    if (!cnt) return null;
+    const category = seg.current
+      ? guessCategory(scene, labelAt(pt.x, pt.y), { share: cnt / n, meanLum: lsum / cnt, chroma: csum / cnt / 2, pieces: countPieces(picked, w, h) })
+      : null;
+
+    return { mask: closeGaps(picked, w, h, 2).map((v, p) => (v && !(off && off[p]) ? 1 : 0)), category };
+  }
+
   async function tap(e: React.PointerEvent<HTMLCanvasElement>) {
     const o = orig.current, sf = soft.current;
     if (!o || !sf || working) return;
@@ -273,72 +410,30 @@ export function ColorTool() {
     setNotice('');
     setWorking(true);
     try {
-      const off = limitTo(b, kinds.current, seed.y * w + seed.x);
-      const minArea = Math.round(n * 0.0004);
-      let picked: Uint8Array;
-
-      // Colour matching first: it handles big surfaces (siding, walls, deck boards) well, windows and all.
-      const raw = off && !only ? matchAll(sf, seed, tol, off) : matchConnected(sf, seed, tol, off);
-      const byColour = cleanSelection(raw, w, h, { tap: seed.y * w + seed.x, only: only || !off, minArea, holeMax: Math.round(n * 0.004), blocked: off });
-      const tapped = cleanSelection(raw, w, h, { tap: seed.y * w + seed.x, only: true, minArea, holeMax: Math.round(n * 0.004), blocked: off });
-      const surface = shapeOf(tapped, w).size >= n * 0.03;
-      // Then the exact outline of what was tapped, for everything that isn't a big surface.
-      const first = outlines === 'ready' ? await outlinesAt([[pt.x, pt.y]]) : null;
-      const outline = first && !surface ? chooseOutline(first[0], sf, seed, tol, off) : null;
-      if (surface || !outline || !outline.some((v) => v)) {
-        picked = byColour;
-        // Big surfaces: add the model's outline of the whole surface, which fills in the parts that
-        // sun or shade made look like a different colour.
-        const fill = surface && first ? surfaceOutline(first[0], byColour, off) : null;
-        if (fill) for (let p = 0; p < n; p++) if (fill[p] && !(off && off[p])) picked[p] = 1;
-      } else {
-        picked = cleanSelection(outline, w, h, { tap: at, only: true, minArea, holeMax: Math.round(n * 0.004), blocked: off });
-        // Every matching part: the same colour, and for objects the same size and shape, each traced
-        // exactly with the outline model too (one shutter → every shutter, but not the door).
-        if (!only && off) {
-          const shape = shapeOf(picked, w), kind = tapKind(shape, n);
-          const more = matchingPieces(raw, w, h, picked, shape, kind, minArea);
-          if (kind === 'object' && more.points.length) {
-            const traced = await outlinesAt(more.points.slice(0, 24));
-            if (traced) {
-              for (const three of traced) {
-                let best: Uint8Array | null = null, diff = Infinity;
-                for (const m of three) {
-                  const r = shapeOf(m, w).size / Math.max(1, shape.size);
-                  if (r < 0.45 || r > 2.2) continue;
-                  if (Math.abs(Math.log(r)) < diff) { diff = Math.abs(Math.log(r)); best = m; }
-                }
-                if (best) for (let p = 0; p < n; p++) if (best[p] && !off[p]) picked[p] = 1;
-              }
-            } else for (let p = 0; p < n; p++) if (more.mask[p]) picked[p] = 1;
-          } else {
-            for (let p = 0; p < n; p++) if (more.mask[p]) picked[p] = 1;
-          }
-        }
-      }
-
-      let cnt = 0, lsum = 0, csum = 0;
-      for (let p = 0; p < n; p++) if (picked[p]) { const k = p * 4; const l = lum(o.data[k], o.data[k + 1], o.data[k + 2]); cnt++; lsum += l; csum += Math.abs(o.data[k + 2] - l) + Math.abs(o.data[k] - l); }
-      if (!cnt) { setNotice('Nothing to pick there. Try tapping the middle of the part you want.'); return; }
-      const category = seg.current
-        ? guessCategory(scene, labelAt(pt.x, pt.y), { share: cnt / n, meanLum: lsum / cnt, chroma: csum / cnt / 2, pieces: countPieces(picked, w, h) })
-        : null;
-
+      const r = await selectAt(pt.x, pt.y, only);
+      if (!r) { setNotice('Nothing to pick there. Try tapping the middle of the part you want.'); return; }
+      const picked = r.mask, category = r.category;
       remember();
       const current = areas.find((a) => a.id === active);
       if (current && !current.color) {
         // Not coloured yet: the new tap replaces it ("no, I meant this").
-        setAreas((l) => l.map((a) => (a.id === current.id ? { ...a, mask: picked!, category } : a)));
+        setAreas((l) => l.map((a) => (a.id === current.id ? { ...a, mask: picked!, category, on: true } : a)));
       } else {
         const id = nextId.current++;
-        setAreas((l) => [...l.map((a) => ({ ...a, mask: removeFrom(a.mask, picked!) })), { id, mask: picked!, color: null, category }]);
+        setAreas((l) => [...l.map((a) => ({ ...a, mask: removeFrom(a.mask, picked!) })), { id, mask: picked!, color: null, category, on: true }]);
         setActive(id);
       }
     } finally { setWorking(false); }
   }
 
   const current = areas.find((a) => a.id === active);
-  const setColor = (col: SwColor) => { if (!current) return; remember(); setAreas((list) => list.map((a) => (a.id === active ? { ...a, color: col } : a))); };
+  const setColor = (col: SwColor) => { if (!current) return; remember(); setLookName(''); setAreas((list) => list.map((a) => (a.id === active ? { ...a, color: col, on: true } : a))); };
+  const toggle = (id: number) => { remember(); setAreas((list) => list.map((a) => (a.id === id ? { ...a, on: !a.on } : a))); };
+  const [lookName, setLookName] = useState('');
+  function applyLook(look: Look) {
+    remember(); setLookName(look.name); setActive(null);
+    setAreas((list) => list.map((a) => { const c = a.category ? swByCode(look.colors[a.category] ?? '') : null; return c ? { ...a, color: c, on: true } : a; }));
+  }
   const setCategory = (c: string) => setAreas((list) => list.map((a) => (a.id === active ? { ...a, category: c } : a)));
   const undo = () => { const prev = history.current.pop(); if (prev) { setAreas(prev); setActive(prev[prev.length - 1]?.id ?? null); } };
   const removeArea = (id: number) => { remember(); setAreas((l) => l.filter((a) => a.id !== id)); if (active === id) setActive(null); };
@@ -367,8 +462,11 @@ export function ColorTool() {
   const status = !ready
     ? `Getting your photo ready${model.pct ? ` (${model.pct}%)` : ''}…`
     : working ? 'Finding it…'
-      : current && !current.color ? `${nameOf(current)} selected. Now pick a color.`
-        : model.status === 'ready' ? SCENE_TEXT[scene] : 'Tap the part you want to change.';
+      : finding ? 'Finding the parts to paint…'
+        : current && !current.color ? `${nameOf(current)} selected. Now pick a color.`
+          : painted.length ? 'Here’s your new look. Hold “Compare” to see the before.'
+            : areas.length ? 'Pick a look below, or choose a color for each part.'
+              : model.status === 'ready' ? SCENE_TEXT[scene] : 'Tap the part you want to change.';
 
   return (
     <div className={styles.tool}>
@@ -404,7 +502,7 @@ export function ColorTool() {
         {loaded && (
           <div className={styles.under}>
             <button className="btn" onPointerDown={() => setShowOriginal(true)} onPointerUp={() => setShowOriginal(false)} onPointerLeave={() => setShowOriginal(false)} onKeyDown={(e) => e.key === ' ' && setShowOriginal(true)} onKeyUp={() => setShowOriginal(false)}>
-              Hold to compare
+              Compare
             </button>
             <button className="btn" onClick={undo} disabled={!history.current.length}>Undo</button>
             <button className="btn" onClick={startOver} disabled={!areas.length}>Start over</button>
@@ -415,59 +513,77 @@ export function ColorTool() {
       {loaded && (
         <div className={styles.panel}>
           <ol className={styles.flow}>
-            <li data-on={!current || !!current.color || undefined}><span>1</span>Tap what you want to change</li>
-            <li data-on={(current && !current.color) || undefined}><span>2</span>Pick a color</li>
-            <li data-on={painted.length > 0 || undefined}><span>3</span>See your price</li>
+            <li data-on={!painted.length || undefined}><span>1</span>Pick a look or your own colors</li>
+            <li data-on={(painted.length > 0 && !!current) || undefined}><span>2</span>Change any part you like</li>
+            <li data-on={(painted.length > 0 && !current) || undefined}><span>3</span>See your price</li>
           </ol>
 
-          {current ? (
-            <section className={styles.selected} aria-label="Selected part">
+          {finding && <p className={styles.hint}>Finding the parts of your {scene === 'room' ? 'room' : scene === 'deck' ? 'deck' : 'house'}…</p>}
+
+          {!finding && areas.some((a) => a.category && LOOKS[scene].some((l) => a.category! in l.colors)) && (
+            <section aria-label="Pick a look">
+              <p className={styles.smallH}>Pick a look: everything changes at once</p>
+              <div className={styles.looks}>
+                {LOOKS[scene].map((look) => (
+                  <button key={look.name} aria-pressed={lookName === look.name} onClick={() => applyLook(look)}>
+                    <span className={styles.lookDots} aria-hidden="true">
+                      {Object.values(look.colors).map((c, i) => <span key={i} style={{ background: swByCode(c)?.hex }} />)}
+                    </span>
+                    {look.name}
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {areas.length > 0 && (
+            <section aria-label="What gets painted">
+              <p className={styles.smallH}>What gets painted</p>
+              <ul className={styles.parts}>
+                {areas.map((a) => (
+                  <li key={a.id} data-active={a.id === active || undefined}>
+                    <label className={styles.partOn}>
+                      <input type="checkbox" checked={a.on} onChange={() => toggle(a.id)} aria-label={`Paint the ${nameOf(a).toLowerCase()}`} />
+                      <span className={styles.dot} style={{ background: a.color?.hex ?? 'transparent' }} />
+                      <strong>{nameOf(a)}</strong>
+                    </label>
+                    <button className={styles.partColor} aria-expanded={a.id === active} onClick={() => setActive(a.id === active ? null : a.id)}>
+                      {a.color ? a.color.name : 'Choose color'} <span aria-hidden="true">{a.id === active ? '▴' : '▾'}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              <p className="muted" style={{ fontSize: '0.88rem', marginTop: 6 }}>Missing something? Tap it in the photo to add it.</p>
+            </section>
+          )}
+          {!finding && !areas.length && ready && <p className={styles.hint}>Tap the siding, trim, shutters, door, deck or walls in your photo.</p>}
+
+          {current && (
+            <section className={styles.selected} aria-label={`Color for ${nameOf(current)}`}>
               <div className={styles.selHead}>
-                <span className={styles.dot} style={{ background: current.color?.hex ?? 'transparent' }} />
-                <strong>{nameOf(current)}</strong>
-                {current.color && <span className="muted">{current.color.name}</span>}
+                <strong>Color for: {nameOf(current)}</strong>
                 <button className={styles.linkBtn} onClick={() => removeArea(current.id)}>Remove</button>
               </div>
               <div className={styles.cats} role="group" aria-label="What this part is">
                 {CATEGORIES[scene].map((c) => <button key={c} aria-pressed={current.category === c} onClick={() => setCategory(c)}>{c}</button>)}
               </div>
-            </section>
-          ) : (
-            <p className={styles.hint}>Tap the siding, trim, shutters, door, deck or walls in your photo.</p>
-          )}
-
-          <div className={styles.pickerHead} aria-disabled={!current || undefined}>
-            <div className={styles.fams} role="tablist" aria-label="Color families">
-              {(['Popular', ...SW_FAMILIES] as const).map((f) => <button key={f} role="tab" aria-selected={!search && f === family} onClick={() => { setFamily(f); setSearch(''); }}>{f}</button>)}
-            </div>
-          </div>
-          <ul className={styles.swatches} data-disabled={!current || undefined}>
-            {list.map((col) => (
-              <li key={col.code}>
-                <button className={styles.swatch} aria-pressed={current?.color?.code === col.code} onClick={() => setColor(col)} title={colorLabel(col)} disabled={!current}>
-                  <span className={styles.chip} style={{ background: col.hex }} />
-                  <span className={styles.name}>{col.name}</span>
-                  <span className={styles.code}>{col.code}</span>
-                </button>
-              </li>
-            ))}
-            {list.length === 0 && <li className="muted">No match in our list. Try another name or number.</li>}
-          </ul>
-          <input className={styles.search} value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search a Sherwin-Williams name or number" aria-label="Search Sherwin-Williams colors" />
-
-          {painted.length > 0 && (
-            <section aria-label="Your colors">
-              <p className={styles.smallH}>Your colors</p>
-              <ul className={styles.yours}>
-                {painted.map((a) => (
-                  <li key={a.id}>
-                    <button aria-pressed={a.id === active} onClick={() => setActive(a.id)}>
-                      <span className={styles.dot} style={{ background: a.color!.hex }} />
-                      <span><strong>{nameOf(a)}</strong> {a.color!.name} <span className="muted">{a.color!.code}</span></span>
+              <div className={styles.fams} role="tablist" aria-label="Color families">
+                {(['Popular', ...SW_FAMILIES] as const).map((f) => <button key={f} role="tab" aria-selected={!search && f === family} onClick={() => { setFamily(f); setSearch(''); }}>{f}</button>)}
+              </div>
+              <ul className={styles.swatches}>
+                {list.map((col) => (
+                  <li key={col.code}>
+                    <button className={styles.swatch} aria-pressed={current.color?.code === col.code} onClick={() => setColor(col)} title={colorLabel(col)}>
+                      <span className={styles.chip} style={{ background: col.hex }} />
+                      <span className={styles.name}>{col.name}</span>
+                      <span className={styles.code}>{col.code}</span>
                     </button>
                   </li>
                 ))}
+                {list.length === 0 && <li className="muted">No match in our list. Try another name or number.</li>}
               </ul>
+              <input className={styles.search} value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search a Sherwin-Williams name or number" aria-label="Search Sherwin-Williams colors" />
+              <button className="btn btn-primary" onClick={() => setActive(null)}>Done</button>
             </section>
           )}
 

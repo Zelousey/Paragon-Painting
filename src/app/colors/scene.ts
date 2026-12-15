@@ -33,7 +33,7 @@ export function detectScene(share: Record<string, number>): Scene {
 
 export const SCENE_TEXT: Record<Scene, string> = {
   house: 'We see a house. Tap the siding, trim, shutters, windows or door you want to change.',
-  deck: 'We see a deck. Tap the deck boards, railings or posts you want to change.',
+  deck: 'We see a deck. Tap the deck boards, then the railings, to pick them.',
   room: 'We see a room. Tap a wall, the ceiling, trim or cabinets.',
   unknown: 'Tap the surface you want to change.',
 };

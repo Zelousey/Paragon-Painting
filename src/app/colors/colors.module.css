@@ -88,3 +88,16 @@
 .fine2 summary { cursor: pointer; font-weight: 600; color: var(--ink-2); }
 .fine2[open] { display: grid; gap: 12px; }
 @media (max-width: 520px) { .flow li { font-size: 0.78rem; padding: 8px 6px; gap: 6px; } }
+
+/* Automatic parts + one-tap looks (owner, 2026-12-15: "a full transformation") */
+.looks { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.looks button { display: grid; gap: 8px; justify-items: start; padding: 12px; border-radius: 12px; border: 1.5px solid var(--line); background: #fff; font: 700 0.92rem var(--sans); color: var(--navy); cursor: pointer; text-align: left; }
+.looks button[aria-pressed='true'] { border-color: var(--brand-blue); box-shadow: 0 0 0 3px rgba(42, 98, 196, 0.2); }
+.lookDots { display: flex; }
+.lookDots span { width: 26px; height: 26px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(0,0,0,0.12); margin-right: -6px; }
+.parts { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.parts li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 10px 8px 12px; border-radius: 12px; background: #fff; border: 1.5px solid var(--line-soft); }
+.parts li[data-active] { border-color: var(--brand-blue); }
+.partOn { display: flex; align-items: center; gap: 10px; cursor: pointer; font-size: 1rem; color: var(--navy); }
+.partOn input { width: 20px; height: 20px; accent-color: var(--brand-blue); }
+.partColor { min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1.5px solid var(--line); background: var(--paper); font: 600 0.9rem var(--sans); color: var(--ink); cursor: pointer; }
