@@ -193,6 +193,19 @@ photos are never uploaded.**
   tap" are tucked under "Picked too much or too little?". Selection shows as a light wash with an outline.
 - First load downloads ~19 MB of models + the ONNX runtime (cached afterwards); ready in ~15 s on a laptop.
 
+### Update 2026-12-15 (2): automatic parts + one-tap looks (owner: "a full transformation")
+- After both models are ready, `findParts` (paint.ts) finds seed points automatically. House: siding (the
+  building's most common colour), trim (largest light piece), door (tall piece at the bottom middle) and
+  shutters (2+ similar tall dark pieces). Room: walls, ceiling. Decks: none (sun/shade and railings in
+  front of the camera made it unreliable), so the customer taps the boards and railings.
+- Each seed runs the same `selectAt` as a tap. Trim is traced board by board with SlimSAM, so worn and
+  scraped wood is covered.
+- Panel: "Pick a look" (`LOOKS` in ColorTool.tsx, e.g. Navy colonial, Classic white, Modern gray, Coastal blue,
+  Bold charcoal) colours every part at once. "What gets painted" lists the parts with a checkbox and a
+  colour button each. Tapping the photo still adds a missed part.
+- Fresh-paint render: detail clamped to 0.88–1.08 with exponent 0.22, so peeling and scraping don't show
+  through.
+
 ## 6. Estimate system
 
 **Form** (`src/app/estimate/EstimateForm.tsx`): 5 steps, **Project → Photos → Details → Contact →

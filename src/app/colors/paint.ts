@@ -280,7 +280,8 @@ export function render(orig: ImageData, areas: PaintArea[], out: ImageData, high
       const l = lum(s[k], s[k + 1], s[k + 2]);
       const S = Math.max(shade[p], 1);
       const light = Math.pow(S / mean, 0.85);
-      const detail = Math.pow(Math.min(1.12, Math.max(0.8, l / S)), 0.45);
+      // Fresh paint: keep only a hint of the fine texture (board lines, edges), not the peeling or scraping.
+      const detail = Math.pow(Math.min(1.08, Math.max(0.88, l / S)), 0.22);
       const f = light * detail;
       d[k] = Math.min(255, tr * f); d[k + 1] = Math.min(255, tg * f); d[k + 2] = Math.min(255, tb * f);
     }
@@ -410,7 +411,7 @@ export function chooseOutline(cands: Uint8Array[], img: ImageData, seed: Seed, t
 }
 
 export type TapKind = 'surface' | 'object' | 'network';
-export const tapKind = (s: Shape, n: number): TapKind => (s.size >= n * 0.03 ? 'surface' : s.fill >= 0.55 ? 'object' : 'network');
+export const tapKind = (s: Shape, n: number): TapKind => (s.size >= n * 0.03 && s.fill >= 0.3 ? 'surface' : s.fill >= 0.55 ? 'object' : 'network');
 
 /**
  * Other pieces of the photo that match the tapped one: the same colour (raw), and for objects the
@@ -438,7 +439,7 @@ export function matchingPieces(raw: Uint8Array, w: number, h: number, ref: Uint8
       keep[l] = ratio >= 0.45 && ratio <= 2 && fill >= 0.5 && ar >= 0.6 && ar <= 1.65 ? 1 : 0;
     }
   }
-  const mask = new Uint8Array(n), points: [number, number][] = [];
+  const mask = new Uint8Array(n), points: [number, number][] = [], sizesOut: number[] = [];
   // A point inside each kept piece: the pixel nearest the middle of its box.
   const best = new Float64Array(L).fill(Infinity);
   for (let p = 0; p < n; p++) {
@@ -448,8 +449,8 @@ export function matchingPieces(raw: Uint8Array, w: number, h: number, ref: Uint8
     const x = p % w, y = (p - x) / w, d = (x - (x0[l] + x1[l]) / 2) ** 2 + (y - (y0[l] + y1[l]) / 2) ** 2;
     if (d < best[l]) { best[l] = d; pick[l] = p; }
   }
-  for (let l = 1; l < L; l++) if (keep[l] && pick[l] >= 0) points.push([pick[l] % w, Math.floor(pick[l] / w)]);
-  return { mask, points };
+  for (let l = 1; l < L; l++) if (keep[l] && pick[l] >= 0) { points.push([pick[l] % w, Math.floor(pick[l] / w)]); sizesOut.push(sizes[l]); }
+  return { mask, points, sizes: sizesOut };
 }
 
 /**
@@ -471,4 +472,134 @@ export function surfaceOutline(cands: Uint8Array[], byColour: Uint8Array, blocke
     if (size > bestSize) { best = m; bestSize = size; }
   }
   return best;
+}
+
+// ---------- Automatic parts (owner, 2026-12-15: "send a photo, click house, trim, windows… and it
+// changes the colour") ----------
+
+export type PartSeed = { category: string; x: number; y: number; only?: boolean };
+
+const keyOf = (r: number, g: number, b: number) => {
+  const y = lum(r, g, b), n = 180 / (y + 20);
+  return `${Math.round(y / 22)}:${Math.round(((b - y) * n) / 14)}:${Math.round(((r - y) * n) / 14)}`;
+};
+
+/** The most common colour in a region, and a point in the middle of it. */
+function mainColourPoint(img: ImageData, region: (p: number) => boolean, skip?: (key: string) => boolean): [number, number] | null {
+  const { width: w, height: h, data } = img;
+  const count = new Map<string, number>();
+  for (let p = 0; p < w * h; p += 3) if (region(p)) { const k = p * 4, key = keyOf(data[k], data[k + 1], data[k + 2]); count.set(key, (count.get(key) ?? 0) + 1); }
+  let best = '', most = 0;
+  for (const [k, v] of count) if (v > most && !skip?.(k)) { most = v; best = k; }
+  if (!most) return null;
+  // Of the pixels with that colour, the one whose neighbourhood is most the same colour (deep inside the surface).
+  let pick = -1, score = -1;
+  for (let p = 0; p < w * h; p += 7) {
+    if (!region(p)) continue;
+    const k = p * 4;
+    if (keyOf(data[k], data[k + 1], data[k + 2]) !== best) continue;
+    const x = p % w, y = (p - x) / w;
+    let s = 0;
+    for (let dy = -12; dy <= 12; dy += 6) for (let dx = -12; dx <= 12; dx += 6) {
+      const xx = x + dx, yy = y + dy;
+      if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue;
+      const q = (yy * w + xx) * 4;
+      if (region(yy * w + xx) && keyOf(data[q], data[q + 1], data[q + 2]) === best) s++;
+    }
+    if (s > score) { score = s; pick = p; }
+  }
+  return pick < 0 ? null : [pick % w, Math.floor(pick / w)];
+}
+
+type Piece = { size: number; x0: number; y0: number; x1: number; y1: number; mid: number };
+function pieces(mask: Uint8Array, w: number, h: number): Piece[] {
+  const { lab, sizes } = components(closeGaps(mask, w, h, 1), w, h, 1);
+  const out: Piece[] = sizes.map((size) => ({ size, x0: w, y0: h, x1: 0, y1: 0, mid: -1 }));
+  for (let p = 0; p < lab.length; p++) {
+    const l = lab[p];
+    if (!l) continue;
+    const x = p % w, y = (p - x) / w, o = out[l];
+    if (x < o.x0) o.x0 = x; if (x > o.x1) o.x1 = x; if (y < o.y0) o.y0 = y; if (y > o.y1) o.y1 = y;
+  }
+  // A pixel of each piece near its middle.
+  for (let p = 0; p < lab.length; p++) {
+    const l = lab[p];
+    if (!l || out[l].mid >= 0) continue;
+    const o = out[l], x = p % w, y = (p - x) / w;
+    if (Math.abs(y - (o.y0 + o.y1) / 2) <= 2 && Math.abs(x - (o.x0 + o.x1) / 2) <= Math.max(2, (o.x1 - o.x0) / 4)) o.mid = p;
+  }
+  return out.slice(1).filter((o) => o.mid >= 0);
+}
+
+/**
+ * Where to "tap" for each paintable part, found automatically. House: siding (the building's most
+ * common colour), trim (the biggest light piece), shutters (several dark, tall pieces of similar size)
+ * and the door (a tall piece near the bottom middle). Deck: floor and railings. Room: walls, ceiling.
+ */
+export function findParts(img: ImageData, blocked: Uint8Array, kinds: Uint8Array, scene: 'house' | 'deck' | 'room' | 'unknown'): PartSeed[] {
+  const { width: w, height: h, data } = img;
+  const n = w * h, seeds: PartSeed[] = [];
+  const Y = (p: number) => lum(data[p * 4], data[p * 4 + 1], data[p * 4 + 2]);
+  const chroma = (p: number) => { const k = p * 4, l = Y(p); return (Math.abs(data[k + 2] - l) + Math.abs(data[k] - l)) / 2; };
+  const light = (p: number) => Y(p) > 180 && chroma(p) < 20;
+
+  if (scene === 'room') {
+    const wall = mainColourPoint(img, (p) => kinds[p] === 1 && !blocked[p]);
+    if (wall) seeds.push({ category: 'Walls', x: wall[0], y: wall[1] });
+    const ceil = mainColourPoint(img, (p) => kinds[p] === 4 && !blocked[p]);
+    if (ceil) seeds.push({ category: 'Ceiling', x: ceil[0], y: ceil[1] });
+    return seeds;
+  }
+  // Decks: sun, shade and railings in front of the camera make automatic picking unreliable, so the
+  // visitor taps the boards and the railings (the looks still apply to whatever they tapped).
+  if (scene === 'deck') return seeds;
+  const inHouse = (p: number) => kinds[p] === 1 && !blocked[p];
+  let bx0 = w, bx1 = 0, by0 = h, by1 = 0;
+  for (let p = 0; p < n; p++) if (inHouse(p)) { const x = p % w, y = (p - x) / w; if (x < bx0) bx0 = x; if (x > bx1) bx1 = x; if (y < by0) by0 = y; if (y > by1) by1 = y; }
+  if (bx1 <= bx0) return seeds;
+  const siding = mainColourPoint(img, (p) => inHouse(p) && !light(p) && Y(p) > 60);
+  const sidingWhite = !siding ? mainColourPoint(img, inHouse) : null;
+  const s = siding ?? sidingWhite;
+  if (s) seeds.push({ category: 'Siding', x: s[0], y: s[1] });
+
+  // Trim: the biggest light piece on the house (unless the siding itself is light).
+  if (siding) {
+    const lm = new Uint8Array(n);
+    for (let p = 0; p < n; p++) if (inHouse(p) && light(p)) lm[p] = 1;
+    const big = pieces(lm, w, h).sort((a, b) => b.size - a.size)[0];
+    if (big && big.size > n * 0.003) seeds.push({ category: 'Trim', x: big.mid % w, y: Math.floor(big.mid / w) });
+  }
+
+  // Everything on the house that is neither siding-coloured nor light: shutters, the door, glass.
+  // "Siding-coloured" is a tolerant match (shade and peeling included), not an exact colour.
+  const sseed = s ? seedAt(img, s[0], s[1]) : null;
+  const other = new Uint8Array(n), dark = new Uint8Array(n);
+  for (let p = 0; p < n; p++) {
+    if (!inHouse(p) || light(p)) continue;
+    if (!sseed || far(data, p * 4, sseed, 30 * 30)) other[p] = 1;
+    if (Y(p) < 85 && chroma(p) < 26) dark[p] = 1;
+  }
+  const shape = (o: Piece) => { const bw = o.x1 - o.x0 + 1, bh = o.y1 - o.y0 + 1; return { ...o, bw, bh, fill: o.size / (bw * bh), aspect: bw / bh }; };
+  const ps = pieces(other, w, h).map(shape).filter((o) => o.size > n * 0.0015 && o.size < n * 0.05 && o.fill > 0.5);
+  const darkPs = pieces(dark, w, h).map(shape).filter((o) => o.size > n * 0.001 && o.size < n * 0.03 && o.fill > 0.55);
+  const houseW = bx1 - bx0, houseH = by1 - by0;
+  // Door: tall, near the bottom, near the middle; the biggest such piece.
+  const midX = (bx0 + bx1) / 2;
+  const door = [...ps, ...darkPs].filter((o) => o.aspect > 0.25 && o.aspect < 0.8 && o.y1 > by0 + houseH * 0.7
+    && Math.abs((o.x0 + o.x1) / 2 - midX) < houseW * 0.1)
+    .sort((a, b) => Math.abs((a.x0 + a.x1) / 2 - midX) - Math.abs((b.x0 + b.x1) / 2 - midX))[0];
+  if (door) seeds.push({ category: 'Doors', x: door.mid % w, y: Math.floor(door.mid / w), only: true });
+  // Shutters: at least two tall, similar pieces that aren't the door; the most common size wins.
+  const doorBox = door ? [door.x0, door.y0, door.x1, door.y1] : null;
+  const tall = darkPs.filter((o) => o.aspect < 0.62 && !(doorBox && o.x0 >= doorBox[0] - 4 && o.x1 <= doorBox[2] + 4 && o.y0 >= doorBox[1] - 4 && o.y1 <= doorBox[3] + 4));
+  let bestGroup: typeof tall = [];
+  for (const a of tall) {
+    const g = tall.filter((b) => b.size / a.size > 0.6 && b.size / a.size < 1.6);
+    if (g.length > bestGroup.length) bestGroup = g;
+  }
+  if (bestGroup.length >= 2) {
+    const a = bestGroup.sort((p, q) => q.size - p.size)[0];
+    seeds.push({ category: 'Shutters', x: a.mid % w, y: Math.floor(a.mid / w) });
+  }
+  return seeds;
 }
