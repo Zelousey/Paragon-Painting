@@ -81,6 +81,9 @@ _Last updated 2026-12-14._
 - **Estimates, nicer (2026-12-15):** quick starting price inside the colour tool with "Get a More Accurate
   Estimate" (form pre-filled); full estimate ends on a "submitted" panel with a counting-up price and the
   owner's follow-up message.
+- **Schedule availability (2026-12-15):** Today → "How busy are we?" (open / moderately booked / busy /
+  fully booked + weeks + note); customers see "Estimated scheduling availability: approximately X–Y weeks"
+  next to their estimate.
 
 ## Not done yet
 - Owner's 2026-12-14 list, priority 4: new logo direction, design polish, portfolio presentation. Then AI photo checks.

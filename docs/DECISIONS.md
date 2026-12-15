@@ -44,6 +44,7 @@
 | 2026-12-14 | Colour tool recognition will run **on the phone** (free models, photos stay on the device), not a paid online service | Owner's choice |
 | 2026-12-15 | Colour tool recognition: **SegFormer-B0 (ADE20K) via transformers.js in a Web Worker**, 4.4 MB, model from huggingface.co and runtime from jsdelivr, cached by the browser; roofs and blue water handled by rules because the model has no roof class and labels some decks as "sea" | The B2 model (29 MB) was not clearly better on decks and is far heavier for phones |
 | 2026-12-15 | `settings/pricing` made **public-read** so the colour tool's quick estimate uses the same live rates as the full estimate (rates only, nothing personal). Quick estimate shown only after an "I understand, not a final price" tap | Owner's list, priority 2 |
+| 2026-12-15 | **Scheduling availability** set by office staff on Today (4 statuses, weeks, optional note), stored in `settings/availability` (public read), shown beside every estimate; nothing shown until staff set it | Owner's list, priority 3 |
 
 ## Still open
 - Domain name (check availability; short and spellable matters more than including "network")

@@ -330,7 +330,13 @@ Original notes:
   team will review your project and get back to you. We may reach out by text or arrange an
   in-person visit to provide a more accurate quote."_ Keep the existing two follow-up choices.
 
-### Priority 3: staff-controlled availability and wait time
+### Priority 3: staff-controlled availability and wait time: DONE (2026-12-15)
+- `settings/availability` `{status, weeksMin, weeksMax, note, updatedAt, updatedBy}`: public read, office write
+  (rules + tests). Logic/wording in `shared/availability.ts`; dashboard control `src/app/admin/ScheduleControl.tsx`
+  on Today ("How busy are we?"); customers see `src/components/WaitTime.tsx` under the price on the full result
+  and the colour tool's quick estimate. Not set → nothing shown (never a hardcoded number).
+
+Original notes:
 - A new doc such as `settings/availability`: `{ status: 'open'|'moderate'|'busy'|'full', weeksMin,
   weeksMax, note?, updatedAt, updatedBy }`. Public read, office write. Add rules and rule tests.
 - A dashboard control on Today or Settings, sized for phones. Four status buttons plus the weeks.

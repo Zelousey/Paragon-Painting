@@ -11,6 +11,7 @@ import { townName } from './format';
 import { jobLabel, statusText, type Job } from '../../../shared/jobs';
 import { addDays, onDay } from '../../../shared/calendar';
 import { progress, starterTemplates, type JobChecklist } from '../../../shared/checklists';
+import { ScheduleControl } from './ScheduleControl';
 import styles from './admin.module.css';
 
 /** Saves the built-in templates as editable templates the first time an office user opens the dashboard. */
@@ -155,6 +156,8 @@ export function Today({ staff }: { staff: StaffUser }) {
           )}
         </section>
       )}
+
+      {office && <ScheduleControl uid={staff.uid} />}
 
       <section className={styles.panel}>
         <div className={styles.panelHead}><h2>Coming up</h2><span className="muted">Next 7 days</span></div>

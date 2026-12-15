@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { doc, getDoc } from 'firebase/firestore';
 import { firebase } from '@/lib/firebase';
 import { CountUp } from '@/components/CountUp';
+import { WaitTime } from '@/components/WaitTime';
 import { DEFAULT_PRICING, estimatePrice, mergePricing, type PricingConfig } from '../../../shared/pricing';
 import { branches, type ProjectType } from '../../../shared/estimateQuestions';
 import type { Scene } from './scene';
@@ -129,6 +130,7 @@ export function QuickEstimate({ scene, categories, colors }: { scene: Scene; cat
             <CountUp value={est.low} ms={1100} /> <span>–</span> <CountUp value={est.high} ms={1100} />
           </p>
           <p className="muted" style={{ fontSize: '0.88rem' }}>Not a final price. Prep work, repairs, access and the exact size can change it.</p>
+          <WaitTime compact />
           <Link className="btn btn-primary" href={href}>Get a More Accurate Estimate</Link>
         </div>
       ) : (

@@ -63,6 +63,17 @@ service cloud.firestore {
         && request.resource.data.updatedAt == request.time && request.resource.data.updatedBy == request.auth.uid;
     }
     match /settings/notifications { allow read: if isOffice(); allow write: if false; }
+    // How soon we can start new work (Today → Schedule). Shown to customers next to estimates.
+    match /settings/availability {
+      allow read: if true;
+      allow write: if isOffice()
+        && request.resource.data.keys().hasOnly(['status', 'weeksMin', 'weeksMax', 'note', 'updatedAt', 'updatedBy'])
+        && request.resource.data.status in ['open', 'moderate', 'busy', 'full']
+        && request.resource.data.weeksMin is int && request.resource.data.weeksMax is int
+        && request.resource.data.weeksMin >= 0 && request.resource.data.weeksMax >= request.resource.data.weeksMin && request.resource.data.weeksMax <= 52
+        && (!('note' in request.resource.data) || (request.resource.data.note is string && request.resource.data.note.size() <= 200))
+        && request.resource.data.updatedAt == request.time && request.resource.data.updatedBy == request.auth.uid;
+    }
     match /customers/{id}        { allow read: if isStaff(); allow write: if false; }
     match /properties/{id}       { allow read: if isStaff(); allow write: if false; }
 

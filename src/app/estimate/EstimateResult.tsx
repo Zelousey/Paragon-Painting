@@ -7,6 +7,7 @@ import { firebase } from '@/lib/firebase';
 import { useScrollLock } from '@/lib/useScrollLock';
 import { mainPhone } from '@/content/site';
 import { CountUp } from '@/components/CountUp';
+import { WaitTime } from '@/components/WaitTime';
 import { ESTIMATE_DISCLAIMER, type PreliminaryEstimate } from '../../../shared/pricing';
 import styles from './estimate.module.css';
 
@@ -78,6 +79,7 @@ export function EstimateResult({ name, refNo, id, estimate, test, contactPref, p
           </p>
           <p>Based on your project details, your estimated project cost is approximately {money(estimate.low)} to {money(estimate.high)}. This is an <strong>estimate, not a final price</strong>: it may change once we review your photos or see the project in person.</p>
           {estimate.needsVisit.length > 0 && <p className={styles.notice}>{estimate.needsVisit.join(' ')} That part isn’t included above.</p>}
+          <WaitTime />
           {test && (
             <details open className={styles.breakdown}>
               <summary>How this was worked out (staff only)</summary>
@@ -88,6 +90,9 @@ export function EstimateResult({ name, refNo, id, estimate, test, contactPref, p
         </section>
       )}
 
+      {!priced && (
+        <WaitTime />
+      )}
       {!priced && (
         <p className="lede">{estimate?.needsVisit.join(' ') || ''} We’ll review your {photoCount} photo{photoCount === 1 ? '' : 's'} and reply by {contactPref.toLowerCase()}, usually within two business days.</p>
       )}

@@ -1,0 +1,23 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import { doc, getDoc } from 'firebase/firestore';
+import { firebase } from './firebase';
+import { isAvailability, type Availability } from '../../shared/availability';
+
+/** The schedule availability staff set on the dashboard, or null when it isn't set (then nothing is shown). */
+export function useAvailability() {
+  const [a, setA] = useState<Availability | null>(null);
+  useEffect(() => {
+    let live = true;
+    (async () => {
+      try {
+        const snap = await getDoc(doc(firebase().db, 'settings/availability'));
+        const d = snap.data();
+        if (live && isAvailability(d)) setA({ status: d.status, weeksMin: d.weeksMin, weeksMax: d.weeksMax, note: typeof d.note === 'string' ? d.note : undefined });
+      } catch { /* not set or offline: show nothing */ }
+    })();
+    return () => { live = false; };
+  }, []);
+  return a;
+}

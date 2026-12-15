@@ -131,6 +131,16 @@ describe('rules: staff review of a request', () => {
     await assertFails(setDoc(doc(env.unauthenticatedContext().firestore(), 'settings/pricing'), { config: {}, updatedAt: serverTimestamp(), updatedBy: 'x' }));
     await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(), 'settings/notifications')));
     await assertFails(setDoc(doc(own, 'privateSettings/mail'), { pass: 'x' }));
+    // Schedule availability: office staff set it, everyone reads it, nothing odd gets in.
+    const av = (uid: string, extra: Record<string, unknown> = {}) => ({ status: 'busy', weeksMin: 4, weeksMax: 6, note: '', updatedAt: serverTimestamp(), updatedBy: uid, ...extra });
+    await assertSucceeds(setDoc(doc(est, 'settings/availability'), av('est1')));
+    await assertSucceeds(getDoc(doc(env.unauthenticatedContext().firestore(), 'settings/availability')));
+    await assertFails(setDoc(doc(est, 'settings/availability'), av('est1', { status: 'on vacation' })));
+    await assertFails(setDoc(doc(est, 'settings/availability'), av('est1', { weeksMin: 6, weeksMax: 2 })));
+    await assertFails(setDoc(doc(est, 'settings/availability'), av('est1', { weeksMax: 2.5 })));
+    await assertFails(setDoc(doc(est, 'settings/availability'), av('est1', { extra: true })));
+    await assertFails(setDoc(doc(env.authenticatedContext('crew1', tok('crew')).firestore(), 'settings/availability'), av('crew1')));
+    await assertFails(setDoc(doc(env.unauthenticatedContext().firestore(), 'settings/availability'), av('anon')));
     await assertFails(getDocs(collection(own, 'privateSettings')));
   });
 });
