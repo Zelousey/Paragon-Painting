@@ -48,9 +48,23 @@ export function EstimateForm() {
     if (col && /^[A-Za-z0-9 &'.;\-]{3,200}$/.test(col)) setNotes((n) => n || `Colors I picked in the color tool: ${col}`);
   }, [params]);
 
+  // ?type=exterior (or several: ?type=interior,cabinets) pre-selects the project; ?q= carries answers
+  // from the colour tool's quick estimate. Only known questions and allowed options are taken.
   useEffect(() => {
-    const t = params.get('type') as ProjectType | null;
-    if (t && projectTypes.some((p) => p.id === t)) setTypes([t]);
+    const ts = (params.get('type') ?? '').split(',').filter((t): t is ProjectType => projectTypes.some((p) => p.id === t));
+    if (!ts.length) return;
+    setTypes(ts);
+    try {
+      const raw = JSON.parse(params.get('q') ?? '{}') as Record<string, unknown>;
+      const ok: Answers = {};
+      for (const q of ts.flatMap((t) => branches[t])) {
+        const v = raw[q.id];
+        if (q.kind === 'choice' && typeof v === 'string' && q.options.includes(v)) ok[q.id] = v;
+        if (q.kind === 'multi' && Array.isArray(v) && v.every((x) => typeof x === 'string' && q.options.includes(x))) ok[q.id] = v as string[];
+        if (q.kind === 'number' && typeof v === 'string' && /^\d{1,3}$/.test(v) && (q.min === undefined || +v >= q.min) && (q.max === undefined || +v <= q.max)) ok[q.id] = v;
+      }
+      setAnswers((a) => (Object.keys(a).length ? a : ok));
+    } catch { /* ignore a bad link */ }
   }, [params]);
 
   useEffect(() => () => photos.forEach((p) => URL.revokeObjectURL(p.url)), []); // eslint-disable-line react-hooks/exhaustive-deps

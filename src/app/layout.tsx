@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from 'next';
+import { ViewTransition } from 'react';
 import '@fontsource/archivo/600.css';
 import '@fontsource/archivo/700.css';
 import '@fontsource/archivo/800.css';
@@ -10,6 +11,7 @@ import './globals.css';
 import { SiteHeader } from '@/components/SiteHeader';
 import { SiteFooter } from '@/components/SiteFooter';
 import { HideOnStaff } from '@/components/HideOnStaff';
+import { ScrollReveal } from '@/components/ScrollReveal';
 import { site, isDraft } from '@/content/site';
 
 export const metadata: Metadata = {
@@ -26,7 +28,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body>
         <a className="skip" href="#main">Skip to content</a>
         <HideOnStaff><SiteHeader /></HideOnStaff>
-        <main id="main">{children}</main>
+        {/* Page changes cross-fade with a slight rise (globals.css, "Page transitions"). */}
+        <main id="main"><ViewTransition default="page">{children}</ViewTransition></main>
+        <ScrollReveal />
         <HideOnStaff><SiteFooter /></HideOnStaff>
       </body>
     </html>

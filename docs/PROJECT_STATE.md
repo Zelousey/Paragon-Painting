@@ -75,6 +75,18 @@ _Last updated 2026-12-14._
   in my estimate" fills the estimate notes. Linked from the home page, header and footer. Colours are
   screen approximations, with a note to check a physical chip.
 
+- **Colour tool, smarter (2026-12-15):** on-device recognition (house / deck / room), refuses sky, trees,
+  grass, ground, water and roofs, one tap selects every matching part (all shutters, all trim), named
+  areas, hover preview, fresh-paint rendering that hides peeling.
+- **Estimates, nicer (2026-12-15):** quick starting price inside the colour tool with "Get a More Accurate
+  Estimate" (form pre-filled); full estimate ends on a "submitted" panel with a counting-up price and the
+  owner's follow-up message.
+- **Schedule availability (2026-12-15):** Today → "How busy are we?" (open / moderately booked / busy /
+  fully booked + weeks + note); customers see "Estimated scheduling availability: approximately X–Y weeks"
+  next to their estimate.
+- **Smoother site (2026-12-15):** gentle page-to-page cross-fade, home sections fade up as you scroll; all
+  motion switched off for people who prefer reduced motion.
+
 ## Not done yet
 - Owner's 2026-12-14 list, priority 4: new logo direction, design polish, portfolio presentation. Then AI photo checks.
   and new requests; email customers on replies), customer reviews after a finished job, customers

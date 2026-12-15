@@ -54,13 +54,26 @@ service cloud.firestore {
     // changed through the saveMailSettings function. The mail password lives in privateSettings, which
     // has no rule at all, so no browser can ever read or write it.
     match /settings/pricing {
-      allow read: if isOffice();
+      // Public read: the colour tool's quick estimate in the visitor's browser uses the same rates as
+      // the full estimate (owner, 2026-12-15). Rates only, nothing personal.
+      allow read: if true;
       allow write: if role() in ['owner', 'admin'] && staffSignIn()
         && request.resource.data.keys().hasOnly(['config', 'updatedAt', 'updatedBy'])
         && request.resource.data.config is map
         && request.resource.data.updatedAt == request.time && request.resource.data.updatedBy == request.auth.uid;
     }
     match /settings/notifications { allow read: if isOffice(); allow write: if false; }
+    // How soon we can start new work (Today → Schedule). Shown to customers next to estimates.
+    match /settings/availability {
+      allow read: if true;
+      allow write: if isOffice()
+        && request.resource.data.keys().hasOnly(['status', 'weeksMin', 'weeksMax', 'note', 'updatedAt', 'updatedBy'])
+        && request.resource.data.status in ['open', 'moderate', 'busy', 'full']
+        && request.resource.data.weeksMin is int && request.resource.data.weeksMax is int
+        && request.resource.data.weeksMin >= 0 && request.resource.data.weeksMax >= request.resource.data.weeksMin && request.resource.data.weeksMax <= 52
+        && (!('note' in request.resource.data) || (request.resource.data.note is string && request.resource.data.note.size() <= 200))
+        && request.resource.data.updatedAt == request.time && request.resource.data.updatedBy == request.auth.uid;
+    }
     match /customers/{id}        { allow read: if isStaff(); allow write: if false; }
     match /properties/{id}       { allow read: if isStaff(); allow write: if false; }
 

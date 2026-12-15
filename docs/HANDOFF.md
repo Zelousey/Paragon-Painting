@@ -142,51 +142,42 @@ change the order with the dashboard's Projects editor or a Firestore edit, not t
 
 ---
 
-## 5. The colour tool (as built in PR #18)
+## 5. The colour tool (rebuilt 2026-12-15, Priority 1)
 
-`src/app/colors/ColorTool.tsx`: a client component, about 330 lines. **Everything runs in the
-visitor's browser.** Photos are never uploaded, and the page says so. There is **no object
-recognition or AI** in it today.
+Files: `src/app/colors/ColorTool.tsx` (screen), `paint.ts` (image maths, unit-tested in
+`tests/paint.test.ts`), `scene.ts` (labels → blocked/kinds/scene/category names),
+`segment.worker.ts` (recognition in a Web Worker). **Everything runs in the visitor's browser;
+photos are never uploaded.**
 
-How it works:
-1. **Loading:** the visitor uploads a photo or picks a sample (`SAMPLES`: House =
-   `/examples/exterior-painting/before.webp`, an AI image of a peeling yellow colonial; Deck; Living
-   room). The photo is decoded with `createImageBitmap(..., { imageOrientation: 'from-image' })`,
-   scaled to at most 1600 px on its longest side, and drawn to a canvas. The tool keeps `orig`
-   (ImageData) and `soft` (`softCopy()`, a 5×5 box blur used only for picking).
-2. **Areas:** state is a list of `Area { id, mask: Uint8Array (1 per pixel), color: SwColor | null,
-   history: Uint8Array[] }` plus the active area. "+ Add area" adds one. Each area has one colour.
-3. **Tap to select** (`tap()` → `floodSelect()`):
-   - It's a 4-connected flood fill on the softened image.
-   - The seed is the middle-brightness pixel of an 11×11 patch around the tap, so a tap on a shadow
-     line still picks up the boards.
-   - Colour distance is chroma (Cb/Cr) **normalised by brightness** (`× 180/(Y+20)`), plus brightness
-     difference weighted 0.35, compared with the tolerance (slider 6–45, default 18).
-   - The result then goes through `closeGaps()` (3 rounds of dilate then erode) and is OR'd into the
-     area mask.
-   - Undo keeps the last 15 masks. There is also Clear.
-4. **Rendering** (`render()`): for each masked pixel, new colour = target RGB × (pixel luminance ÷ mean
-   luminance of the mask)^0.85. Shading is kept, but so is all the texture, which is why peeling
-   paint still shows through (an owner complaint). The active area with no colour yet is tinted blue.
-5. **Colours:** `src/content/swColors.ts` has about 60 popular Sherwin-Williams colours
-   (`c(code, name, hex, family)`) in 5 families with search. The hex values are approximate, and there
-   is a trademark / "not affiliated" note. **Sherwin-Williams only. The owner said no Behr and no
-   Benjamin Moore.**
-6. **Hand-off to the estimate:** "Use this color in my estimate" links to
-   `/estimate?color=SW 6244 Naval; …`. `EstimateForm.tsx` validates it with
-   `^[A-Za-z0-9 &'.;\-]{3,200}$` and pre-fills the notes. **No price is shown in the colour tool
-   yet.**
-7. Other features: hold to see the original, save the picture, new photo. On phones the layout is
-   one column; on desktop the canvas column is sticky.
-
-Known weaknesses, all confirmed by the owner (see §9, Priority 1):
-- Selection is colour-based. It doesn't know what a house, shutter or deck is, so it can bleed into
-  similar colours (grey decks into grey ground, white trim into a white sky) or leave patches.
-- Nothing stops it selecting trees, grass, sky or the roof.
-- There's no "select all shutters or windows" option. Each separate object needs its own tap.
-- Peeling and rough texture stay visible after recolouring.
-
----
+1. **Load**: upload or sample (House, Deck, Living room) → canvas, max 1400 px; `softCopy` (5×5 blur)
+   for picking; a quarter-size copy for the hover preview.
+2. **Recognition** (`segment.worker.ts`): transformers.js `@huggingface/transformers` 4.3.2,
+   model **`Xenova/segformer-b0-finetuned-ade-512-512`** (q8, 4.4 MB, ADE20K 150 classes) on a ≤512 px
+   copy, about 5 s on a laptop, longer on phones. Model files come from huggingface.co and the ONNX
+   runtime `.wasm` from cdn.jsdelivr.net (both cached by the browser). The tool works while it runs,
+   and falls back to "connected piece only" taps if it fails.
+   - **Blocked** (refused with a friendly message): sky, trees, plants, grass, ground/paths/roads, rocks,
+     people, vehicles, furniture…, plus water labels **only where the pixel is blue** (this model calls
+     some deck boards "sea"). **Roofs**: the model has no roof class, so `looksLikeRoof()` refuses a
+     grey/brown piece with sky or trees right above most of its top edge.
+   - **Kinds** (`kindOf`): a tap only spreads within its kind. Outdoors: building (house, wall, door,
+     window…) vs. deck+railings. Indoors: walls, ceiling, floor, cabinets, doors/windows, railings.
+   - **Scene** (`detectScene`): house / deck / room / unknown → the hint text and the category chips
+     (House: Siding, Trim, Shutters, Windows, Doors, Other; Deck: Deck floor, Railings, Posts, Trim,
+     Other; Room: Walls, Ceiling, Trim, Doors, Cabinets, Other). Each area gets a guessed category
+     (`guessCategory`) the visitor can change; the quick estimate (Priority 2) will use these.
+3. **Tap** (`seedAt` → `matchAll` or `matchConnected` → `cleanSelection`): "Every matching part" (default)
+   or "Only the piece I tap". `cleanSelection` decides which matching pieces join by the tapped piece's
+   type: a big surface keeps other big pieces (not small look-alikes like glass); a solid object
+   (shutter, door, post) keeps pieces of similar size and shape (one shutter → all shutters, not the
+   door or dark glass); thin networks (trim) keep everything but specks. Small holes relative to the
+   surrounding piece are filled (peeling patches), big ones (windows) are not. Desktop hover shows a
+   preview. Undo (15 steps), clear, slider for tolerance (6–45, default 18).
+4. **Render** (`render`): new colour × broad light (a blur of brightness that ignores outliers such as
+   peeling patches, `shadingFor`) × a little clamped fine detail, so it reads as fresh paint.
+5. Known limits: strong sun vs. shade on the same surface needs a second tap; the b0 model is coarse on
+   decks; colours are approximate (fine print says so).
+6. "Use this color in my estimate" → `/estimate?color=…` (validated in `EstimateForm.tsx`).
 
 ## 6. Estimate system
 
@@ -278,7 +269,7 @@ office-write `settings/availability` doc for the wait-time feature.
 
 ## 9. Outstanding work: the owner's list of 2026-12-14, in priority order
 
-### Priority 1: colour tool ("Color Swap") overhaul
+### Priority 1: colour tool ("Color Swap") overhaul: DONE (see §5)
 The goals, in the owner's words:
 - Recognise the object type (house or deck) and offer preset categories:
   - **House:** siding / main face, trim, shutters, windows, doors, other.
@@ -291,7 +282,9 @@ The goals, in the owner's words:
 - The repainted surface should look freshly painted: keep the lighting and architectural detail, but
   reduce the peeling texture.
 
-Implementation notes and decisions to make:
+Owner's decision: **on the phone** (option a below).
+
+Implementation notes:
 - This needs real segmentation. Options:
   - **(a) In the browser:** transformers.js (or onnxruntime-web) with a semantic model such as
     SegFormer on ADE20K, whose classes include wall, building/house, sky, tree, grass, plant, roof,
@@ -313,7 +306,16 @@ Implementation notes and decisions to make:
   the owner to approve them.
 - Test with the 3 samples and the owner's real photos in `public/projects/`.
 
-### Priority 2: estimate experience
+### Priority 2: estimate experience: DONE (2026-12-15)
+- Colour tool: `src/app/colors/QuickEstimate.tsx` maps the painted areas' categories to estimate answers
+  (`toEstimate`), asks storeys/size (exterior) or rooms/size (interior), prices with `estimatePrice` and the
+  live `settings/pricing` (now public-read), shows it only after "I understand", then "Get a More Accurate
+  Estimate" → `/estimate?type=…&q=<answers JSON>&color=…&src=color-tool` (the form validates and pre-fills).
+- Full estimate: `EstimateResult.tsx` shows a "Your estimate has been submitted!" panel (animated check,
+  the owner's follow-up text `AFTER_SUBMIT`) and the range counts up (`src/components/CountUp.tsx`,
+  instant with reduced motion). The disclaimer modal is unchanged.
+
+Original notes:
 - **Quick estimate in the colour tool:** once surfaces are selected and coloured, show a clean result
   panel with a starting price. Map the selected categories to `ext_include` (Siding, Trim, Doors,
   Shutters, Deck or porch) and ask 1–2 quick questions (storeys, rough size). The photo can't measure
@@ -328,7 +330,13 @@ Implementation notes and decisions to make:
   team will review your project and get back to you. We may reach out by text or arrange an
   in-person visit to provide a more accurate quote."_ Keep the existing two follow-up choices.
 
-### Priority 3: staff-controlled availability and wait time
+### Priority 3: staff-controlled availability and wait time: DONE (2026-12-15)
+- `settings/availability` `{status, weeksMin, weeksMax, note, updatedAt, updatedBy}`: public read, office write
+  (rules + tests). Logic/wording in `shared/availability.ts`; dashboard control `src/app/admin/ScheduleControl.tsx`
+  on Today ("How busy are we?"); customers see `src/components/WaitTime.tsx` under the price on the full result
+  and the colour tool's quick estimate. Not set → nothing shown (never a hardcoded number).
+
+Original notes:
 - A new doc such as `settings/availability`: `{ status: 'open'|'moderate'|'busy'|'full', weeksMin,
   weeksMax, note?, updatedAt, updatedBy }`. Public read, office write. Add rules and rule tests.
 - A dashboard control on Today or Settings, sized for phones. Four status buttons plus the weeks.
@@ -337,7 +345,10 @@ Implementation notes and decisions to make:
 - Optionally store the value shown on the `estimateRequests` doc for later reference. That would
   need a server-side change in `submitEstimate`.
 
-### Priority 4: home page "Our Work" photos
+### Priority 4: home page "Our Work" photos: DONE (PR #20)
+Owner's answer: show **office accent walls, boiler room, lakefront deck** (`HOME_WORK_SLUGS` in
+`shared/projects.ts`). The original note below is kept for history.
+
 The owner wants to keep the **deck** and the **living room with the bay window**, and to replace the
 remaining one with the **boiler room** project (`boiler-room-floor`). With the starter data, the row
 is living room / **office accent walls** / deck, so the one to swap out is most likely **office
@@ -348,7 +359,7 @@ image the living room, so the live Firestore order may differ (see §3).
 - If Firestore projects exist: change them in the dashboard.
 - Make sure all three use the same 4:3 crop and look consistent.
 
-### Priority 5: Connecticut towns on the map
+### Priority 5: Connecticut towns on the map: CANCELLED by the owner ("dont do ct")
 - `shared/towns.ts` is Massachusetts-only, with `tier` base/core/standard. Town pages, the map, the
   estimate form's town list and the home copy ("Central Massachusetts", "{n} towns") all come from it.
 - Add a `state: 'MA' | 'CT'` field, CT entries (nearby candidates include Union, Stafford, Woodstock,
@@ -358,7 +369,15 @@ image the living room, so the live Firestore order may differ (see §3).
   Connecticut requires its own home-improvement contractor registration. The owner should confirm
   they're registered there before the site advertises CT work. Don't make legal claims.
 
-### Priority 6: transitions, scrolling and loading
+### Priority 6: transitions, scrolling and loading: DONE (2026-12-15)
+- Page transitions: React `<ViewTransition default="page">` around `{children}` in `src/app/layout.tsx`; CSS in
+  `globals.css` ("Page transitions"): old page fades out 140 ms, new page fades in with an 8 px rise 260 ms; the
+  header (`viewTransitionName: 'site-header'`) stays put. Browsers without support just swap pages.
+- Scroll reveal: add `data-reveal` to a section; `src/components/ScrollReveal.tsx` fades it up once on scroll.
+  Hidden only after the script runs; off for reduced motion. Used on the home page sections so far.
+- Loading: no route-level loading screens added (pages are static or cached; a spinner would only flash).
+
+Original notes:
 - Smooth page transitions (check the Next 16 docs for View Transitions / React `ViewTransition`
   support; a CSS fade is the fallback).
 - Subtle reveal on scroll (fade and slide, via IntersectionObserver plus CSS) with consistent timing

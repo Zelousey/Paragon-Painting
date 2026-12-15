@@ -1,0 +1,310 @@
+// Image maths for the colour tool. Everything works on plain RGBA ImageData in the browser; nothing
+// leaves the visitor's device. Kept free of React so it can be unit tested.
+
+export const lum = (r: number, g: number, b: number) => 0.299 * r + 0.587 * g + 0.114 * b;
+export const hexToRgb = (h: string) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+
+/** A softened copy of the photo used only for picking: thin shadow lines between siding boards,
+ * wood grain and peeling flecks blend in, so one tap reads the surface's real colour. */
+export function softCopy(img: ImageData, rad = 2): ImageData {
+  const { width: w, height: h, data } = img;
+  const tmp = new Float32Array(w * h * 3);
+  const res = new ImageData(w, h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    let r = 0, g = 0, b = 0, n = 0;
+    for (let d = -rad; d <= rad; d++) { const xx = x + d; if (xx < 0 || xx >= w) continue; const k = (y * w + xx) * 4; r += data[k]; g += data[k + 1]; b += data[k + 2]; n++; }
+    const q = (y * w + x) * 3; tmp[q] = r / n; tmp[q + 1] = g / n; tmp[q + 2] = b / n;
+  }
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    let r = 0, g = 0, b = 0, n = 0;
+    for (let d = -rad; d <= rad; d++) { const yy = y + d; if (yy < 0 || yy >= h) continue; const q = (yy * w + x) * 3; r += tmp[q]; g += tmp[q + 1]; b += tmp[q + 2]; n++; }
+    const k = (y * w + x) * 4; res.data[k] = r / n; res.data[k + 1] = g / n; res.data[k + 2] = b / n; res.data[k + 3] = 255;
+  }
+  return res;
+}
+
+export type Seed = { x: number; y: number; y0: number; cb0: number; cr0: number };
+
+/** The colour to match for a tap. A fingertip is not a pixel: use the middle-brightness pixel of a
+ * small patch around the tap, so a tap on a shadow line between boards still reads the boards. */
+export function seedAt(img: ImageData, sx: number, sy: number): Seed {
+  const { width: w, height: h, data } = img;
+  const near: [number, number][] = [];
+  for (let dy = -5; dy <= 5; dy++) for (let dx = -5; dx <= 5; dx++) {
+    const x = sx + dx, y = sy + dy;
+    if (x < 0 || y < 0 || x >= w || y >= h) continue;
+    const k = (y * w + x) * 4;
+    near.push([lum(data[k], data[k + 1], data[k + 2]), y * w + x]);
+  }
+  near.sort((a, b) => a[0] - b[0]);
+  const p = near[near.length >> 1][1];
+  const k = p * 4;
+  const y0 = lum(data[k], data[k + 1], data[k + 2]), n0 = 180 / (y0 + 20);
+  return { x: p % w, y: Math.floor(p / w), y0, cb0: (data[k + 2] - y0) * n0, cr0: (data[k] - y0) * n0 };
+}
+
+/** Colour distance to the seed. Colour is compared relative to brightness, so the shaded side of a
+ * wall still counts as the same paint; brightness itself counts for less. */
+function far(data: Uint8ClampedArray, k: number, s: Seed, t2: number) {
+  const r = data[k], g = data[k + 1], b = data[k + 2];
+  const y = lum(r, g, b), n = 180 / (y + 20);
+  const dy = (y - s.y0) * 0.35, dcb = (b - y) * n - s.cb0, dcr = (r - y) * n - s.cr0;
+  return dy * dy + dcb * dcb + dcr * dcr > t2;
+}
+
+/** Every pixel in the photo that matches the seed's colour (not only the touching ones), skipping
+ * blocked pixels (sky, trees, grass… from the recognition model). */
+export function matchAll(img: ImageData, s: Seed, tol: number, blocked: Uint8Array | null): Uint8Array {
+  const { data } = img;
+  const n = img.width * img.height, out = new Uint8Array(n), t2 = tol * tol;
+  for (let p = 0; p < n; p++) if (!(blocked && blocked[p]) && !far(data, p * 4, s, t2)) out[p] = 1;
+  return out;
+}
+
+/** Pixels connected to the seed with a matching colour (used when recognition isn't available). */
+export function matchConnected(img: ImageData, s: Seed, tol: number, blocked: Uint8Array | null): Uint8Array {
+  const { width: w, height: h, data } = img;
+  const out = new Uint8Array(w * h), seen = new Uint8Array(w * h), stack = new Int32Array(w * h), t2 = tol * tol;
+  let top = 0;
+  const start = s.y * w + s.x;
+  stack[top++] = start; seen[start] = 1;
+  while (top) {
+    const p = stack[--top];
+    if ((blocked && blocked[p]) || far(data, p * 4, s, t2)) continue;
+    out[p] = 1;
+    const x = p % w;
+    if (x > 0 && !seen[p - 1]) { seen[p - 1] = 1; stack[top++] = p - 1; }
+    if (x < w - 1 && !seen[p + 1]) { seen[p + 1] = 1; stack[top++] = p + 1; }
+    if (p >= w && !seen[p - w]) { seen[p - w] = 1; stack[top++] = p - w; }
+    if (p < w * (h - 1) && !seen[p + w]) { seen[p + w] = 1; stack[top++] = p + w; }
+  }
+  return out;
+}
+
+/** Labels the 4-connected pieces of `mask` where `mask[p] === want`. Returns the label per pixel
+ * (0 = not part of any piece) and each piece's size (index = label). */
+export function components(mask: Uint8Array, w: number, h: number, want = 1) {
+  const lab = new Int32Array(w * h), sizes = [0];
+  const stack = new Int32Array(w * h);
+  let next = 1;
+  for (let i = 0; i < mask.length; i++) {
+    if (mask[i] !== want || lab[i]) continue;
+    let top = 0, size = 0;
+    stack[top++] = i; lab[i] = next;
+    while (top) {
+      const p = stack[--top]; size++;
+      const x = p % w;
+      if (x > 0 && mask[p - 1] === want && !lab[p - 1]) { lab[p - 1] = next; stack[top++] = p - 1; }
+      if (x < w - 1 && mask[p + 1] === want && !lab[p + 1]) { lab[p + 1] = next; stack[top++] = p + 1; }
+      if (p >= w && mask[p - w] === want && !lab[p - w]) { lab[p - w] = next; stack[top++] = p - w; }
+      if (p < w * (h - 1) && mask[p + w] === want && !lab[p + w]) { lab[p + w] = next; stack[top++] = p + w; }
+    }
+    sizes.push(size); next++;
+  }
+  return { lab, sizes };
+}
+
+/** Grow then shrink by one pixel a few times: closes thin cracks inside a surface. */
+export function closeGaps(mask: Uint8Array, w: number, h: number, rounds = 2) {
+  let m = mask;
+  const step = (src: Uint8Array, grow: boolean) => {
+    const dst = new Uint8Array(src.length);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const p = y * w + x;
+      const l = x > 0 ? src[p - 1] : src[p], r = x < w - 1 ? src[p + 1] : src[p];
+      const u = y > 0 ? src[p - w] : src[p], d = y < h - 1 ? src[p + w] : src[p];
+      dst[p] = grow ? (src[p] | l | r | u | d) : (src[p] & l & r & u & d);
+    }
+    return dst;
+  };
+  for (let i = 0; i < rounds; i++) m = step(m, true);
+  for (let i = 0; i < rounds; i++) m = step(m, false);
+  return m;
+}
+
+/**
+ * Turns a raw colour match into a clean selection:
+ * - closes thin cracks,
+ * - keeps only the piece under the tap (`only`), or drops specks smaller than `minArea`,
+ * - fills holes smaller than `holeMax` (peeling patches, nail holes, knots) unless they are blocked.
+ *   Bigger holes (windows, doors, shutters) stay out.
+ */
+export function cleanSelection(raw: Uint8Array, w: number, h: number, opts: { tap: number; only: boolean; minArea: number; holeMax: number; blocked: Uint8Array | null }) {
+  const closed = closeGaps(raw, w, h, 2);
+  const { lab, sizes } = components(closed, w, h, 1);
+  const keep = new Uint8Array(w * h);
+  // The tap may land on a crack the match skipped: use the nearest labelled pixel.
+  let tapLab = lab[opts.tap];
+  if (!tapLab) for (let r = 1; r <= 6 && !tapLab; r++) for (const d of [-r, r, -r * w, r * w]) { const q = opts.tap + d; if (q >= 0 && q < lab.length && lab[q]) { tapLab = lab[q]; break; } }
+  // Bounding boxes, to compare shapes.
+  const L = sizes.length, x0 = new Int32Array(L).fill(w), y0 = new Int32Array(L).fill(h), x1 = new Int32Array(L), y1 = new Int32Array(L);
+  for (let p = 0; p < lab.length; p++) {
+    const l = lab[p];
+    if (!l) continue;
+    const x = p % w, y = (p - x) / w;
+    if (x < x0[l]) x0[l] = x; if (x > x1[l]) x1[l] = x; if (y < y0[l]) y0[l] = y; if (y > y1[l]) y1[l] = y;
+  }
+  const fill = (l: number) => sizes[l] / ((x1[l] - x0[l] + 1) * (y1[l] - y0[l] + 1));
+  const aspect = (l: number) => (x1[l] - x0[l] + 1) / (y1[l] - y0[l] + 1);
+  const n = w * h, tapSize = tapLab ? sizes[tapLab] : 0;
+  // What kind of tap this was decides which other matching pieces join it:
+  // - a big surface (siding, a wall): other big pieces of it, not small look-alikes such as glass;
+  // - a solid object (a shutter, a door, a post): pieces of the same size and shape, so one tap on a
+  //   shutter picks every shutter but not the dark window glass or the door;
+  // - anything else (trim, railings: thin networks): every piece that isn't a speck.
+  const surface = tapSize >= n * 0.02;
+  const object = !surface && tapLab && fill(tapLab) >= 0.55;
+  const keepPiece = (l: number) => {
+    if (l === tapLab) return true;
+    if (opts.only) return false;
+    if (surface) return sizes[l] >= Math.max(opts.minArea, n * 0.003);
+    if (object) {
+      const ratio = sizes[l] / tapSize, ar = aspect(l) / aspect(tapLab);
+      return ratio >= 0.45 && ratio <= 2 && fill(l) >= 0.5 && ar >= 0.6 && ar <= 1.65;
+    }
+    return sizes[l] >= opts.minArea;
+  };
+  const decided = new Int8Array(L);
+  for (let p = 0; p < keep.length; p++) {
+    const l = lab[p];
+    if (!l) continue;
+    if (!decided[l]) decided[l] = keepPiece(l) ? 1 : -1;
+    if (decided[l] === 1) keep[p] = 1;
+  }
+  // Holes: filled when small for the piece around them (peeling flecks on a wall), left alone when
+  // big for it (window panes inside a white frame, the windows inside the siding).
+  const pieces = components(keep, w, h, 1);
+  const holes = components(keep, w, h, 0);
+  const edge = new Uint8Array(holes.sizes.length), blockedIn = new Uint8Array(holes.sizes.length), around = new Int32Array(holes.sizes.length);
+  for (let x = 0; x < w; x++) { edge[holes.lab[x]] = 1; edge[holes.lab[(h - 1) * w + x]] = 1; }
+  for (let y = 0; y < h; y++) { edge[holes.lab[y * w]] = 1; edge[holes.lab[y * w + w - 1]] = 1; }
+  for (let p = 0; p < keep.length; p++) {
+    const l = holes.lab[p];
+    if (!l) continue;
+    if (opts.blocked && opts.blocked[p]) blockedIn[l] = 1;
+    if (!around[l] && p % w > 0 && pieces.lab[p - 1]) around[l] = pieces.lab[p - 1];
+  }
+  for (let p = 0; p < keep.length; p++) {
+    const l = holes.lab[p];
+    if (!l || edge[l] || blockedIn[l]) continue;
+    const size = holes.sizes[l], host = around[l] ? pieces.sizes[around[l]] : 0;
+    if (size <= opts.holeMax && size <= host * 0.01) keep[p] = 1;
+  }
+  return keep;
+}
+
+/** Box blur of a Float32 plane (separable, radius r). */
+function blurPlane(src: Float32Array, w: number, h: number, r: number) {
+  const tmp = new Float32Array(src.length), out = new Float32Array(src.length);
+  for (let y = 0; y < h; y++) {
+    let acc = 0;
+    const row = y * w;
+    for (let x = -r; x <= r; x++) acc += src[row + Math.min(w - 1, Math.max(0, x))];
+    for (let x = 0; x < w; x++) {
+      tmp[row + x] = acc;
+      acc += src[row + Math.min(w - 1, x + r + 1)] - src[row + Math.max(0, x - r)];
+    }
+  }
+  for (let x = 0; x < w; x++) {
+    let acc = 0;
+    for (let y = -r; y <= r; y++) acc += tmp[Math.min(h - 1, Math.max(0, y)) * w + x];
+    for (let y = 0; y < h; y++) {
+      out[y * w + x] = acc;
+      acc += tmp[Math.min(h - 1, y + r + 1) * w + x] - tmp[Math.max(0, y - r) * w + x];
+    }
+  }
+  return out;
+}
+
+/** The broad light and shadow across an area (a blur of brightness that only looks inside the
+ * area). Fine texture is everything else; the renderer keeps only a little of it. */
+type Shading = { shade: Float32Array; mean: number };
+const shadingCache = new WeakMap<Uint8Array, Shading>();
+export function shadingFor(orig: ImageData, mask: Uint8Array): Shading {
+  const hit = shadingCache.get(mask);
+  if (hit) return hit;
+  const { width: w, height: h, data } = orig;
+  const L = new Float32Array(w * h), M = new Float32Array(w * h);
+  let sum = 0, n = 0;
+  for (let p = 0; p < mask.length; p++) if (mask[p]) { const k = p * 4; const l = lum(data[k], data[k + 1], data[k + 2]); L[p] = l; M[p] = 1; sum += l; n++; }
+  const r = Math.max(4, Math.round(Math.max(w, h) / 150));
+  // First a wide look at the light, then a closer one that ignores pixels far from it (peeling
+  // patches, bare wood, stains), so damage doesn't show through the new paint as dark blotches.
+  const wideL = blurPlane(L, w, h, r * 3), wideM = blurPlane(M, w, h, r * 3);
+  const Li = new Float32Array(w * h), Mi = new Float32Array(w * h);
+  for (let p = 0; p < mask.length; p++) {
+    if (!mask[p]) continue;
+    const wide = wideM[p] > 0 ? wideL[p] / wideM[p] : L[p];
+    if (Math.abs(L[p] / Math.max(wide, 1) - 1) < 0.18) { Li[p] = L[p]; Mi[p] = 1; }
+  }
+  const bl = blurPlane(Li, w, h, r), bm = blurPlane(Mi, w, h, r);
+  const shade = new Float32Array(w * h);
+  for (let p = 0; p < mask.length; p++) if (mask[p]) shade[p] = bm[p] > 0.5 ? bl[p] / bm[p] : wideM[p] > 0 ? wideL[p] / wideM[p] : L[p];
+  const res = { shade, mean: n ? Math.max(sum / n, 1) : 1 };
+  shadingCache.set(mask, res);
+  return res;
+}
+
+export type PaintArea = { id: number; mask: Uint8Array; color: { hex: string } | null };
+
+/**
+ * Repaints each area like fresh paint: the broad light and shadow of the photo are kept (so the
+ * house still looks like it's standing in the same light), board lines and edges keep a little of
+ * their texture, and peeling flecks and rough patches are mostly smoothed away.
+ */
+export function render(orig: ImageData, areas: PaintArea[], out: ImageData, highlight: number | null) {
+  const s = orig.data, d = out.data;
+  d.set(s);
+  for (const a of areas) {
+    const m = a.mask;
+    if (!a.color) {
+      if (a.id === highlight) for (let p = 0; p < m.length; p++) if (m[p]) { const k = p * 4; d[k] = d[k] * 0.5 + 42 * 0.5; d[k + 1] = d[k + 1] * 0.5 + 98 * 0.5; d[k + 2] = d[k + 2] * 0.5 + 196 * 0.5; }
+      continue;
+    }
+    const { shade, mean } = shadingFor(orig, m);
+    const [tr, tg, tb] = hexToRgb(a.color.hex);
+    for (let p = 0; p < m.length; p++) {
+      if (!m[p]) continue;
+      const k = p * 4;
+      const l = lum(s[k], s[k + 1], s[k + 2]);
+      const S = Math.max(shade[p], 1);
+      const light = Math.pow(S / mean, 0.85);
+      const detail = Math.pow(Math.min(1.12, Math.max(0.8, l / S)), 0.45);
+      const f = light * detail;
+      d[k] = Math.min(255, tr * f); d[k + 1] = Math.min(255, tg * f); d[k + 2] = Math.min(255, tb * f);
+    }
+  }
+}
+
+/** Light overlay for a hover preview (desktop) on a transparent canvas. */
+export function previewOverlay(mask: Uint8Array, out: ImageData) {
+  const d = out.data;
+  d.fill(0);
+  for (let p = 0; p < mask.length; p++) if (mask[p]) { const k = p * 4; d[k] = 42; d[k + 1] = 98; d[k + 2] = 196; d[k + 3] = 110; }
+}
+
+/**
+ * The recognition model has no "roof" label (roofs come back as "house"). A roof is a grey or brown
+ * surface with sky or trees directly above most of its top edge; siding and trim almost never are.
+ */
+export function looksLikeRoof(piece: Uint8Array, background: Uint8Array, img: ImageData) {
+  const { width: w, height: h, data } = img;
+  let n = 0, lsum = 0, csum = 0, ysum = 0;
+  const topRow = new Int32Array(w).fill(-1);
+  for (let p = 0; p < piece.length; p++) {
+    if (!piece[p]) continue;
+    const k = p * 4, l = lum(data[k], data[k + 1], data[k + 2]), x = p % w, y = (p - x) / w;
+    n++; lsum += l; csum += Math.abs(data[k + 2] - l) + Math.abs(data[k] - l); ysum += y;
+    if (topRow[x] < 0) topRow[x] = y;
+  }
+  if (!n) return false;
+  // Look straight up from the top edge of each column: sky or trees just above means a roof line.
+  let cols = 0, open = 0;
+  for (let x = 0; x < w; x++) {
+    const y = topRow[x];
+    if (y < 0) continue;
+    cols++;
+    for (let d = 1; d <= 14; d++) { const yy = y - d; if (yy < 0) break; if (background[yy * w + x]) { open++; break; } }
+  }
+  return cols > 0 && open / cols > 0.5 && lsum / n < 150 && csum / n / 2 < 22 && ysum / n / h < 0.6;
+}

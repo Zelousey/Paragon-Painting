@@ -161,3 +161,17 @@
   .quickTile strong { font-size: 1.05rem; }
   .quickTile span { font-size: 0.82rem; }
 }
+
+/* Today → How busy are we? */
+.statusBtns { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+.statusBtns button { min-height: 52px; padding: 8px 12px; border-radius: 10px; border: 2px solid var(--line); background: #fff; font: 700 0.95rem var(--sans); color: var(--ink); cursor: pointer; text-align: left; }
+.statusBtns button[aria-pressed='true'][data-status='open'] { border-color: var(--ok); background: #e6f2ea; }
+.statusBtns button[aria-pressed='true'][data-status='moderate'] { border-color: #2a62c4; background: #e3edfb; }
+.statusBtns button[aria-pressed='true'][data-status='busy'] { border-color: #c27c0e; background: #fdf1dc; }
+.statusBtns button[aria-pressed='true'][data-status='full'] { border-color: var(--danger); background: #fbe6e4; }
+.schedRow { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; margin-top: 14px; }
+.schedRow label { display: grid; gap: 4px; font-weight: 600; font-size: 0.9rem; }
+.weeks { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+.weeks input { width: 72px; min-height: 44px; text-align: center; }
+.schedNote { flex: 1 1 240px; }
+.schedNote input { width: 100%; min-height: 44px; }

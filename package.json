@@ -9,7 +9,7 @@
     "start": "next start",
     "typecheck": "tsc --noEmit && npm --prefix functions run typecheck",
     "check": "npm run typecheck && npm test && npm run build",
-    "test": "vitest run tests/validation.test.ts tests/calendar.test.ts tests/pricing.test.ts",
+    "test": "vitest run tests/validation.test.ts tests/calendar.test.ts tests/pricing.test.ts tests/paint.test.ts",
     "test:emulators": "npm --prefix functions run build && firebase emulators:exec --only auth,firestore,storage,functions --project demo-paragon \"vitest run\"",
     "emulators": "npm --prefix functions run build && firebase emulators:start --only auth,firestore,storage,functions --project demo-paragon"
   },
@@ -20,6 +20,7 @@
     "@fontsource/archivo": "^5.3.0",
     "@fontsource/permanent-marker": "^5.3.0",
     "@fontsource/source-sans-3": "^5.3.1",
+    "@huggingface/transformers": "^4.3.2",
     "firebase": "^13.4.0",
     "leaflet": "^1.9.4",
     "next": "^16.4.6",
