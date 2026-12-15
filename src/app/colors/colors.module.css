@@ -45,6 +45,18 @@
 .chip { display: block; height: 52px; border-radius: 6px; border: 1px solid rgba(0,0,0,0.08); }
 .name { font: 600 0.84rem/1.15 var(--sans); color: var(--ink); }
 .code { font-size: 0.76rem; color: var(--muted); }
+.quick { display: grid; gap: 12px; padding: 18px; border-radius: 14px; background: linear-gradient(160deg, #f3f7fd, #e6eefa); border: 1px solid var(--line); }
+.quickH { font: 800 1.2rem/1.1 var(--display); color: var(--navy); }
+.quickQs { display: flex; flex-wrap: wrap; gap: 12px; }
+.quickQs label { display: grid; gap: 4px; font-weight: 600; font-size: 0.9rem; color: var(--ink-2); }
+.quickQs select { min-height: 42px; border-radius: 8px; border: 1.5px solid var(--line); padding: 0 10px; background: #fff; font: inherit; font-weight: 400; max-width: 100%; }
+.quickGate { display: grid; gap: 10px; justify-items: start; font-size: 0.95rem; }
+.quickResult { display: grid; gap: 8px; justify-items: start; animation: qrise 380ms var(--ease-out) both; }
+.quickLabel { font-weight: 700; color: var(--brand-blue); }
+.quickRange { font: 800 clamp(1.9rem, 6vw, 2.6rem)/1 var(--display); letter-spacing: -0.02em; color: var(--navy); }
+.quickRange span { color: var(--muted); font-weight: 600; }
+@keyframes qrise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .quickResult { animation: none; } }
 .actions { display: flex; flex-wrap: wrap; gap: 10px; }
 .actions :global(.btn) { cursor: pointer; user-select: none; -webkit-user-select: none; }
 .fine { font-size: 0.82rem; color: var(--muted); }

@@ -54,7 +54,9 @@ service cloud.firestore {
     // changed through the saveMailSettings function. The mail password lives in privateSettings, which
     // has no rule at all, so no browser can ever read or write it.
     match /settings/pricing {
-      allow read: if isOffice();
+      // Public read: the colour tool's quick estimate in the visitor's browser uses the same rates as
+      // the full estimate (owner, 2026-12-15). Rates only, nothing personal.
+      allow read: if true;
       allow write: if role() in ['owner', 'admin'] && staffSignIn()
         && request.resource.data.keys().hasOnly(['config', 'updatedAt', 'updatedBy'])
         && request.resource.data.config is map

@@ -6,10 +6,15 @@ import { httpsCallable } from 'firebase/functions';
 import { firebase } from '@/lib/firebase';
 import { useScrollLock } from '@/lib/useScrollLock';
 import { mainPhone } from '@/content/site';
+import { CountUp } from '@/components/CountUp';
 import { ESTIMATE_DISCLAIMER, type PreliminaryEstimate } from '../../../shared/pricing';
 import styles from './estimate.module.css';
 
 const money = (n: number) => n.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
+
+// The owner's wording (2026-12-14) for what happens after a request is sent.
+export const AFTER_SUBMIT =
+  'Someone from our team will review your project and get back to you. We may reach out by text or arrange an in-person visit to provide a more accurate quote.';
 
 /**
  * What the customer sees after sending: first a notice that the price is only an estimate (they
@@ -43,8 +48,17 @@ export function EstimateResult({ name, refNo, id, estimate, test, contactPref, p
   return (
     <div className="stack" style={{ '--gap': '18px' } as React.CSSProperties}>
       {test && <p className={styles.testBar}>Test mode: this was not a real request. Nothing was sent to anyone.</p>}
-      <p className={styles.kicker}>Request received{refNo ? ` · ${refNo}` : ''}</p>
-      <h1 className={styles.h}>Thank you, {name.split(' ')[0] || 'and welcome'}.</h1>
+      <section className={styles.success} aria-labelledby="done-h">
+        <svg className={styles.check} viewBox="0 0 52 52" aria-hidden="true">
+          <circle cx="26" cy="26" r="24" />
+          <path d="M15 27l7 7 15-16" />
+        </svg>
+        <div>
+          <p className={styles.kicker}>Request received{refNo ? ` · ${refNo}` : ''}</p>
+          <h1 id="done-h" className={styles.h} tabIndex={-1}>Your estimate has been submitted!</h1>
+          <p className={styles.successText}>Thank you, {name.split(' ')[0] || 'and welcome'}. {AFTER_SUBMIT}</p>
+        </div>
+      </section>
 
       {showModal && (
         <div className={styles.modalBack} role="presentation">
@@ -58,8 +72,10 @@ export function EstimateResult({ name, refNo, id, estimate, test, contactPref, p
 
       {priced && ack && estimate && (
         <section className={styles.result} aria-labelledby="est-h">
-          <p id="est-h" className={styles.resultLabel}>Your preliminary estimate</p>
-          <p className={styles.range}>{money(estimate.low)} – {money(estimate.high)}</p>
+          <p id="est-h" className={styles.resultLabel}>Estimated project cost</p>
+          <p className={styles.range} aria-label={`${money(estimate.low)} to ${money(estimate.high)}`}>
+            <CountUp value={estimate.low} /> <span className={styles.dash}>–</span> <CountUp value={estimate.high} />
+          </p>
           <p>Based on your project details, your estimated project cost is approximately {money(estimate.low)} to {money(estimate.high)}. This is an <strong>estimate, not a final price</strong>: it may change once we review your photos or see the project in person.</p>
           {estimate.needsVisit.length > 0 && <p className={styles.notice}>{estimate.needsVisit.join(' ')} That part isn’t included above.</p>}
           {test && (
@@ -73,7 +89,7 @@ export function EstimateResult({ name, refNo, id, estimate, test, contactPref, p
       )}
 
       {!priced && (
-        <p className="lede">{estimate?.needsVisit.join(' ') || ''} A person at Paragon will review your {photoCount} photo{photoCount === 1 ? '' : 's'} and reply by {contactPref.toLowerCase()}, usually within two business days.</p>
+        <p className="lede">{estimate?.needsVisit.join(' ') || ''} We’ll review your {photoCount} photo{photoCount === 1 ? '' : 's'} and reply by {contactPref.toLowerCase()}, usually within two business days.</p>
       )}
 
       {(ack || !priced) && !sent && (

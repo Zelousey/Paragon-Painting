@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { SW_FAMILIES, colorLabel, swColors, type SwColor, type SwFamily } from '@/content/swColors';
 import { cleanSelection, looksLikeRoof, lum, matchAll, matchConnected, previewOverlay, render, seedAt, softCopy } from './paint';
 import { CATEGORIES, SCENE_TEXT, WATER, blockedName, detectScene, guessCategory, kindOf, type Scene } from './scene';
+import { QuickEstimate } from './QuickEstimate';
 import styles from './colors.module.css';
 
 // "See it in a new color": everything happens in the browser. The photo is never uploaded.
@@ -428,6 +429,11 @@ export function ColorTool() {
             ))}
             {list.length === 0 && <li className="muted">No match in our list. Try another name or number.</li>}
           </ul>
+
+          {chosen.length > 0 && (
+            <QuickEstimate scene={scene} colors={chosen}
+              categories={areas.filter((a) => a.color && a.category && a.mask.some((v) => v)).map((a) => a.category!)} />
+          )}
 
           <div className={styles.actions}>
             <button className="btn" onPointerDown={() => setShowOriginal(true)} onPointerUp={() => setShowOriginal(false)} onPointerLeave={() => setShowOriginal(false)} onKeyDown={(e) => e.key === ' ' && setShowOriginal(true)} onKeyUp={() => setShowOriginal(false)}>

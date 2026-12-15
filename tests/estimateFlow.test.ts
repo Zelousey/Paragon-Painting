@@ -121,12 +121,15 @@ describe('rules: staff review of a request', () => {
     await assertSucceeds(getDocs(collection(crew, 'testEstimates')));
     await assertFails(setDoc(doc(est, 'testEstimates/t2'), { ref: 'fake' }));
   });
-  it('pricing: owner/admin edit it; estimators read it; the mail password is unreachable', async () => {
+  it('pricing: owner/admin edit it; anyone can read it (quick estimate); the mail password is unreachable', async () => {
     const own = env.authenticatedContext('own1', tok('owner')).firestore();
     await assertSucceeds(setDoc(doc(own, 'settings/pricing'), { config: { minimum: 600 }, updatedAt: serverTimestamp(), updatedBy: 'own1' }));
     const est = env.authenticatedContext('est1', tok('estimator')).firestore();
     await assertFails(setDoc(doc(est, 'settings/pricing'), { config: { minimum: 1 }, updatedAt: serverTimestamp(), updatedBy: 'est1' }));
     await assertSucceeds(getDoc(doc(est, 'settings/pricing')));
+    await assertSucceeds(getDoc(doc(env.unauthenticatedContext().firestore(), 'settings/pricing')));
+    await assertFails(setDoc(doc(env.unauthenticatedContext().firestore(), 'settings/pricing'), { config: {}, updatedAt: serverTimestamp(), updatedBy: 'x' }));
+    await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(), 'settings/notifications')));
     await assertFails(setDoc(doc(own, 'privateSettings/mail'), { pass: 'x' }));
     await assertFails(getDocs(collection(own, 'privateSettings')));
   });

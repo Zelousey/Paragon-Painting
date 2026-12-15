@@ -78,6 +78,9 @@ _Last updated 2026-12-14._
 - **Colour tool, smarter (2026-12-15):** on-device recognition (house / deck / room), refuses sky, trees,
   grass, ground, water and roofs, one tap selects every matching part (all shutters, all trim), named
   areas, hover preview, fresh-paint rendering that hides peeling.
+- **Estimates, nicer (2026-12-15):** quick starting price inside the colour tool with "Get a More Accurate
+  Estimate" (form pre-filled); full estimate ends on a "submitted" panel with a counting-up price and the
+  owner's follow-up message.
 
 ## Not done yet
 - Owner's 2026-12-14 list, priority 4: new logo direction, design polish, portfolio presentation. Then AI photo checks.

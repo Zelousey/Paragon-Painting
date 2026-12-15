@@ -306,7 +306,16 @@ Implementation notes:
   the owner to approve them.
 - Test with the 3 samples and the owner's real photos in `public/projects/`.
 
-### Priority 2: estimate experience
+### Priority 2: estimate experience: DONE (2026-12-15)
+- Colour tool: `src/app/colors/QuickEstimate.tsx` maps the painted areas' categories to estimate answers
+  (`toEstimate`), asks storeys/size (exterior) or rooms/size (interior), prices with `estimatePrice` and the
+  live `settings/pricing` (now public-read), shows it only after "I understand", then "Get a More Accurate
+  Estimate" → `/estimate?type=…&q=<answers JSON>&color=…&src=color-tool` (the form validates and pre-fills).
+- Full estimate: `EstimateResult.tsx` shows a "Your estimate has been submitted!" panel (animated check,
+  the owner's follow-up text `AFTER_SUBMIT`) and the range counts up (`src/components/CountUp.tsx`,
+  instant with reduced motion). The disclaimer modal is unchanged.
+
+Original notes:
 - **Quick estimate in the colour tool:** once surfaces are selected and coloured, show a clean result
   panel with a starting price. Map the selected categories to `ext_include` (Siding, Trim, Doors,
   Shutters, Deck or porch) and ask 1–2 quick questions (storeys, rough size). The photo can't measure
