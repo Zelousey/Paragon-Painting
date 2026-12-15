@@ -1,6 +1,21 @@
 .tool { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(320px, 1fr); gap: clamp(20px, 3vw, 36px); align-items: start; }
 .stage { position: sticky; top: 96px; display: grid; gap: 10px; }
 .canvas { width: 100%; height: auto; border-radius: 12px; display: block; touch-action: manipulation; cursor: crosshair; box-shadow: 0 6px 24px rgba(10, 33, 72, 0.14); background: var(--paper-2); }
+.canvasWrap { position: relative; }
+.canvasWrap[hidden] { display: none; }
+.overlay { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; border-radius: 12px; image-rendering: auto; }
+.status { font-size: 0.95rem; color: var(--ink-2); padding: 10px 14px; border-radius: 10px; background: #fff; border: 1px solid var(--line-soft); }
+.status[data-state='loading'] { color: var(--muted); }
+.status[data-state='loading']::before { content: ''; display: inline-block; width: 10px; height: 10px; margin-right: 8px; border-radius: 50%; border: 2px solid var(--brand-blue); border-right-color: transparent; animation: spin 0.8s linear infinite; vertical-align: -1px; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .status[data-state='loading']::before { animation: none; } }
+.notice { font-weight: 600; color: #8a4b00; background: #fff6e5; border: 1px solid #f3d9a6; padding: 10px 14px; border-radius: 10px; }
+.modes { display: inline-flex; border: 1.5px solid var(--line); border-radius: 999px; overflow: hidden; background: #fff; width: fit-content; max-width: 100%; }
+.modes button { min-height: 42px; padding: 0 16px; border: 0; background: none; font: 600 0.9rem var(--sans); color: var(--ink-2); cursor: pointer; }
+.modes button[aria-pressed='true'] { background: var(--navy); color: #fff; }
+.cats { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.cats button { min-height: 36px; padding: 0 12px; border-radius: 999px; border: 1.5px solid var(--line); background: #fff; font: 600 0.86rem var(--sans); color: var(--ink-2); cursor: pointer; }
+.cats button[aria-pressed='true'] { background: var(--brand-blue); border-color: var(--brand-blue); color: #fff; }
 .start { display: grid; gap: 14px; justify-items: start; padding: clamp(20px, 4vw, 36px); border: 2px dashed var(--line); border-radius: 12px; background: #fff; }
 .startH { font: 800 1.5rem/1.1 var(--display); color: var(--navy); }
 .startBtns :global(.btn) { min-height: 54px; padding: 0 26px; cursor: pointer; }

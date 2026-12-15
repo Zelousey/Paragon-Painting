@@ -42,6 +42,7 @@
 | 2026-12-14 | Home "Our Work" row = office accent walls, boiler room floor, lakefront deck (`HOME_WORK_SLUGS` in `shared/projects.ts`); the bay-window living room stays in Our Work | Owner's answer |
 | 2026-12-14 | **No Connecticut** on the map or town pages for now (owner: "dont do ct") | |
 | 2026-12-14 | Colour tool recognition will run **on the phone** (free models, photos stay on the device), not a paid online service | Owner's choice |
+| 2026-12-15 | Colour tool recognition: **SegFormer-B0 (ADE20K) via transformers.js in a Web Worker**, 4.4 MB, model from huggingface.co and runtime from jsdelivr, cached by the browser; roofs and blue water handled by rules because the model has no roof class and labels some decks as "sea" | The B2 model (29 MB) was not clearly better on decks and is far heavier for phones |
 
 ## Still open
 - Domain name (check availability; short and spellable matters more than including "network")
