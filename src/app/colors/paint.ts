@@ -308,3 +308,42 @@ export function looksLikeRoof(piece: Uint8Array, background: Uint8Array, img: Im
   }
   return cols > 0 && open / cols > 0.5 && lsum / n < 150 && csum / n / 2 < 22 && ysum / n / h < 0.6;
 }
+
+/**
+ * The whole roof, worked out once per photo so no tap can spread onto it. Starting just below the
+ * top edge of the building in every column, it takes the typical roof colour (the middle of those
+ * samples) and grows through building pixels of that colour. Given up (null) when it doesn't look
+ * like a roof: too colourful, too light, or more than half the building.
+ */
+export function findRoof(img: ImageData, kinds: Uint8Array, buildingKind: number): Uint8Array | null {
+  const { width: w, height: h, data } = img;
+  const seeds: number[] = [];
+  let building = 0;
+  for (let p = 0; p < kinds.length; p++) if (kinds[p] === buildingKind) building++;
+  for (let x = 0; x < w; x += 2) {
+    let y = 0;
+    while (y < h && kinds[y * w + x] !== buildingKind) y++;
+    const yy = y + Math.max(3, Math.round(h * 0.006));
+    if (yy < h && kinds[yy * w + x] === buildingKind) seeds.push(yy * w + x);
+  }
+  if (seeds.length < 10 || !building) return null;
+  const ls = seeds.map((p) => { const k = p * 4; return lum(data[k], data[k + 1], data[k + 2]); }).sort((a, b) => a - b);
+  const midL = ls[ls.length >> 1];
+  const mid = seeds.find((p) => { const k = p * 4; return Math.abs(lum(data[k], data[k + 1], data[k + 2]) - midL) < 0.5; }) ?? seeds[0];
+  const s = seedAt(img, mid % w, Math.floor(mid / w));
+  const k0 = (s.y * w + s.x) * 4, chroma = (Math.abs(data[k0 + 2] - s.y0) + Math.abs(data[k0] - s.y0)) / 2;
+  if (s.y0 > 170 || chroma > 24) return null;
+  const roof = new Uint8Array(w * h), stack = new Int32Array(w * h), t2 = 20 * 20;
+  let top = 0, size = 0;
+  for (const p of seeds) if (!far(data, p * 4, s, t2)) { roof[p] = 1; stack[top++] = p; }
+  while (top) {
+    const p = stack[--top]; size++;
+    const x = p % w;
+    for (const q of [x > 0 ? p - 1 : -1, x < w - 1 ? p + 1 : -1, p - w, p + w]) {
+      if (q < 0 || q >= roof.length || roof[q] || kinds[q] !== buildingKind || far(data, q * 4, s, t2)) continue;
+      roof[q] = 1; stack[top++] = q;
+    }
+  }
+  if (size < building * 0.04 || size > building * 0.5) return null;
+  return closeGaps(roof, w, h, 2);
+}

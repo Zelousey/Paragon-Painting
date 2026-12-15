@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { SW_FAMILIES, colorLabel, swColors, type SwColor, type SwFamily } from '@/content/swColors';
-import { cleanSelection, looksLikeRoof, lum, matchAll, matchConnected, previewOverlay, render, seedAt, softCopy } from './paint';
+import { cleanSelection, findRoof, looksLikeRoof, lum, matchAll, matchConnected, previewOverlay, render, seedAt, softCopy } from './paint';
 import { CATEGORIES, SCENE_TEXT, WATER, blockedName, detectScene, guessCategory, kindOf, type Scene } from './scene';
 import { QuickEstimate } from './QuickEstimate';
 import styles from './colors.module.css';
@@ -79,6 +79,7 @@ export function ColorTool() {
   const out = useRef<ImageData | null>(null);
   const blocked = useRef<Uint8Array | null>(null);
   const kinds = useRef<Uint8Array | null>(null);
+  const roof = useRef<Uint8Array | null>(null);
   const kindsSmall = useRef<Uint8Array | null>(null);
   const blockedSmall = useRef<Uint8Array | null>(null);
   const seg = useRef<Seg | null>(null);
@@ -115,7 +116,7 @@ export function ColorTool() {
   /** Starts recognition for the current photo. The tool already works while it runs. */
   function recognise(img: ImageData) {
     const id = ++job.current;
-    seg.current = null; blocked.current = null; kinds.current = null; kindsSmall.current = null; blockedSmall.current = null; setScene('unknown');
+    seg.current = null; blocked.current = null; roof.current = null; kinds.current = null; kindsSmall.current = null; blockedSmall.current = null; setScene('unknown');
     if (typeof Worker === 'undefined') { setModel({ status: 'failed' }); return; }
     try {
       worker.current ??= new Worker(new URL('./segment.worker.ts', import.meta.url), { type: 'module' });
@@ -165,6 +166,10 @@ export function ColorTool() {
         else if (isWater[c]) { const k = p * 4, l = lum(d[k], d[k + 1], d[k + 2]); if ((d[k + 2] - l) * (180 / (l + 20)) > 8 && l < 170) b[p] = 1; }
       }
     }
+    // Roofs: the model has no roof label, so find the roof by its colour below the building's top edge.
+    const rf = sc !== 'room' ? findRoof(soft.current ?? o, kd, 1) : null;
+    if (rf) for (let p = 0; p < n; p++) if (rf[p]) b[p] = 1;
+    roof.current = rf;
     blocked.current = b; kinds.current = kd;
     const sw = Math.floor(o.width / PREVIEW_STEP), sh = Math.floor(o.height / PREVIEW_STEP);
     const bs = new Uint8Array(sw * sh), ks = new Uint8Array(sw * sh);
@@ -232,7 +237,15 @@ export function ColorTool() {
     const pt = point(e);
     if (!pt) return;
     clearPreview();
+    if (model.status === 'loading' || model.status === 'idle') {
+      setNotice('One moment: we’re still recognizing your photo so we know what can be painted. It only takes a few seconds.');
+      return;
+    }
     const b = blocked.current;
+    if (b && roof.current?.[pt.y * o.width + pt.x]) {
+      setNotice('That looks like the roof. We don’t paint roofs: tap the siding, trim, shutters or a door instead.');
+      return;
+    }
     if (b && b[pt.y * o.width + pt.x]) {
       setNotice(`That looks like ${blockedName(labelAt(pt.x, pt.y) ?? '') ?? (WATER.has(labelAt(pt.x, pt.y) ?? '') ? 'water' : 'something we don’t paint')}. Tap a wall, siding, trim, a door or the deck instead.`);
       return;
@@ -275,7 +288,7 @@ export function ColorTool() {
 
   /** Desktop only: hovering shows what a click would select. */
   function hover(e: React.PointerEvent<HTMLCanvasElement>) {
-    if (e.pointerType !== 'mouse' || !small.current || !overlay.current) return;
+    if (e.pointerType !== 'mouse' || !small.current || !overlay.current || model.status === 'loading') return;
     const pt = point(e);
     if (hoverTimer.current) window.clearTimeout(hoverTimer.current);
     if (!pt) { clearPreview(); return; }
@@ -331,7 +344,7 @@ export function ColorTool() {
   const areaName = (a: Area, i: number) => a.category ?? `Area ${i + 1}`;
 
   const status =
-    model.status === 'loading' ? `Recognizing your photo${model.pct ? ` (${model.pct}%)` : ''}… You can start tapping now.`
+    model.status === 'loading' || model.status === 'idle' ? `Recognizing your photo${model.pct ? ` (${model.pct}%)` : ''}… Tapping starts in a moment.`
       : model.status === 'ready' ? SCENE_TEXT[scene]
         : model.status === 'failed' ? 'Tap the surface you want to change. (Automatic recognition isn’t available on this device, so each tap selects the piece you touch.)'
           : '';

@@ -50,7 +50,7 @@ export function EstimateResult({ name, refNo, id, estimate, test, contactPref, p
     <div className="stack" style={{ '--gap': '18px' } as React.CSSProperties}>
       {test && <p className={styles.testBar}>Test mode: this was not a real request. Nothing was sent to anyone.</p>}
       <section className={styles.success} aria-labelledby="done-h">
-        <svg className={styles.check} viewBox="0 0 52 52" aria-hidden="true">
+        <svg className={styles.doneIcon} viewBox="0 0 52 52" aria-hidden="true">
           <circle cx="26" cy="26" r="24" />
           <path d="M15 27l7 7 15-16" />
         </svg>
