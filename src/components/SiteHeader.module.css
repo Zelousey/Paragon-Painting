@@ -11,6 +11,7 @@
 .ddAll { border-top: 1px solid var(--line-soft); margin-top: 6px; padding-top: 6px; }
 .cta { display: inline-flex; align-items: center; min-height: 52px; padding: 0 34px; border-radius: 999px; background: var(--brand-blue); color: #fff; font: 600 1.08rem/1 var(--sans); text-decoration: none; box-shadow: 0 6px 16px rgba(20, 70, 160, 0.25); transition: background var(--dur-base); }
 .cta:hover { background: var(--accent-hover); color: #fff; }
+.homeBtn { display: none; min-height: 42px; padding: 0 16px; align-items: center; font: 600 0.95rem var(--sans); border: 1.5px solid var(--line); border-radius: 999px; color: var(--ink); text-decoration: none; margin-left: auto; margin-right: 8px; }
 .menuBtn { display: none; min-height: 42px; padding: 0 16px; font: 600 0.95rem var(--sans); background: transparent; border: 1.5px solid var(--line); border-radius: 999px; color: var(--ink); }
 .mobileNav { display: grid; border-top: 1px solid var(--line); background: #fff; }
 .mobileNav a { padding: 14px var(--gutter); text-decoration: none; font-weight: 600; color: var(--navy); border-bottom: 1px solid var(--line-soft); }
@@ -19,6 +20,7 @@
 @media (max-width: 980px) {
   .nav, .cta { display: none; }
   .menuBtn { display: inline-flex; align-items: center; }
+  .homeBtn { display: inline-flex; }
   .mobileCta { display: block; position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; padding: 10px var(--gutter) calc(10px + env(safe-area-inset-bottom)); background: rgba(255, 255, 255, 0.97); border-top: 1px solid var(--line); }
   .mobileCta :global(.btn) { width: 100%; }
 }

@@ -258,7 +258,18 @@ export function render(orig: ImageData, areas: PaintArea[], out: ImageData, high
   for (const a of areas) {
     const m = a.mask;
     if (!a.color) {
-      if (a.id === highlight) for (let p = 0; p < m.length; p++) if (m[p]) { const k = p * 4; d[k] = d[k] * 0.5 + 42 * 0.5; d[k + 1] = d[k + 1] * 0.5 + 98 * 0.5; d[k + 2] = d[k + 2] * 0.5 + 196 * 0.5; }
+      // Selected but not coloured yet: a light blue wash with a crisp outline, so it's obvious what's picked.
+      if (a.id === highlight) {
+        const w = orig.width;
+        for (let p = 0; p < m.length; p++) {
+          if (!m[p]) continue;
+          const k = p * 4, x = p % w;
+          let edge = false;
+          for (let r = 1; r <= 2 && !edge; r++) edge = (x >= r && !m[p - r]) || (x < w - r && !m[p + r]) || (p >= r * w && !m[p - r * w]) || (p < m.length - r * w && !m[p + r * w]);
+          if (edge) { d[k] = 30; d[k + 1] = 110; d[k + 2] = 235; }
+          else { d[k] = d[k] * 0.62 + 42 * 0.38; d[k + 1] = d[k + 1] * 0.62 + 120 * 0.38; d[k + 2] = d[k + 2] * 0.62 + 235 * 0.38; }
+        }
+      }
       continue;
     }
     const { shade, mean } = shadingFor(orig, m);
@@ -346,4 +357,118 @@ export function findRoof(img: ImageData, kinds: Uint8Array, buildingKind: number
   }
   if (size < building * 0.04 || size > building * 0.5) return null;
   return closeGaps(roof, w, h, 2);
+}
+
+// ---------- Exact outlines from the tap-to-select model (SlimSAM) ----------
+
+export type Shape = { size: number; x0: number; y0: number; x1: number; y1: number; fill: number; aspect: number };
+export function shapeOf(mask: Uint8Array, w: number): Shape {
+  let size = 0, x0 = Infinity, y0 = Infinity, x1 = -1, y1 = -1;
+  for (let p = 0; p < mask.length; p++) {
+    if (!mask[p]) continue;
+    size++;
+    const x = p % w, y = (p - x) / w;
+    if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+  }
+  const bw = Math.max(1, x1 - x0 + 1), bh = Math.max(1, y1 - y0 + 1);
+  return { size, x0, y0, x1, y1, fill: size / (bw * bh), aspect: bw / bh };
+}
+
+/** One model mask (at the model's size) scaled to the photo's size. */
+export function scaleMask(bits: Uint8Array, offset: number, mw: number, mh: number, w: number, h: number) {
+  const out = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++) {
+    const my = Math.min(mh - 1, Math.floor((y * mh) / h)) * mw;
+    for (let x = 0; x < w; x++) if (bits[offset + my + Math.min(mw - 1, Math.floor((x * mw) / w))]) out[y * w + x] = 1;
+  }
+  return out;
+}
+
+/**
+ * The model gives three outlines per tap (small, middle, large: e.g. one board, the whole wall, the
+ * whole house). Take the largest one that is mostly the colour you tapped and isn't mostly sky,
+ * trees or roof. Returns the chosen mask with blocked pixels removed, or null.
+ */
+export function chooseOutline(cands: Uint8Array[], img: ImageData, seed: Seed, tol: number, blocked: Uint8Array | null) {
+  const t2 = (tol * 1.7) ** 2, n = img.width * img.height;
+  let best: Uint8Array | null = null, bestSize = 0;
+  for (const m of cands) {
+    let size = 0, like = 0, bad = 0;
+    for (let p = 0; p < n; p++) {
+      if (!m[p]) continue;
+      size++;
+      if (blocked && blocked[p]) bad++;
+      else if (!far(img.data, p * 4, seed, t2)) like++;
+    }
+    if (!size || bad / size > 0.2 || like / size < 0.6 || size > n * 0.6) continue;
+    if (size > bestSize) { best = m; bestSize = size; }
+  }
+  if (!best) return null;
+  const out = best.slice();
+  if (blocked) for (let p = 0; p < n; p++) if (blocked[p]) out[p] = 0;
+  return out;
+}
+
+export type TapKind = 'surface' | 'object' | 'network';
+export const tapKind = (s: Shape, n: number): TapKind => (s.size >= n * 0.03 ? 'surface' : s.fill >= 0.55 ? 'object' : 'network');
+
+/**
+ * Other pieces of the photo that match the tapped one: the same colour (raw), and for objects the
+ * same size and shape too. Returns them as one mask plus a point inside each (for exact outlines).
+ */
+export function matchingPieces(raw: Uint8Array, w: number, h: number, ref: Uint8Array, refShape: Shape, kind: TapKind, minArea: number) {
+  const n = w * h;
+  const { lab, sizes } = components(closeGaps(raw, w, h, 2), w, h, 1);
+  const L = sizes.length, x0 = new Int32Array(L).fill(w), y0 = new Int32Array(L).fill(h), x1 = new Int32Array(L), y1 = new Int32Array(L), overlap = new Int32Array(L), pick = new Int32Array(L).fill(-1);
+  for (let p = 0; p < n; p++) {
+    const l = lab[p];
+    if (!l) continue;
+    const x = p % w, y = (p - x) / w;
+    if (x < x0[l]) x0[l] = x; if (x > x1[l]) x1[l] = x; if (y < y0[l]) y0[l] = y; if (y > y1[l]) y1[l] = y;
+    if (ref[p]) overlap[l]++;
+  }
+  const keep = new Uint8Array(L);
+  for (let l = 1; l < L; l++) {
+    if (overlap[l] > sizes[l] * 0.3) continue; // that's the tapped piece itself
+    const bw = x1[l] - x0[l] + 1, bh = y1[l] - y0[l] + 1, fill = sizes[l] / (bw * bh);
+    if (kind === 'surface') keep[l] = sizes[l] >= Math.max(minArea, n * 0.003) ? 1 : 0;
+    else if (kind === 'network') keep[l] = sizes[l] >= minArea ? 1 : 0;
+    else {
+      const ratio = sizes[l] / refShape.size, ar = bw / bh / refShape.aspect;
+      keep[l] = ratio >= 0.45 && ratio <= 2 && fill >= 0.5 && ar >= 0.6 && ar <= 1.65 ? 1 : 0;
+    }
+  }
+  const mask = new Uint8Array(n), points: [number, number][] = [];
+  // A point inside each kept piece: the pixel nearest the middle of its box.
+  const best = new Float64Array(L).fill(Infinity);
+  for (let p = 0; p < n; p++) {
+    const l = lab[p];
+    if (!l || !keep[l]) continue;
+    mask[p] = 1;
+    const x = p % w, y = (p - x) / w, d = (x - (x0[l] + x1[l]) / 2) ** 2 + (y - (y0[l] + y1[l]) / 2) ** 2;
+    if (d < best[l]) { best[l] = d; pick[l] = p; }
+  }
+  for (let l = 1; l < L; l++) if (keep[l] && pick[l] >= 0) points.push([pick[l] % w, Math.floor(pick[l] / w)]);
+  return { mask, points };
+}
+
+/**
+ * For a big surface (wall, deck floor, siding): the largest model outline that is mostly made of the
+ * colour-matched surface. It fills the bits that sun or shade made look different. Null if none fits.
+ */
+export function surfaceOutline(cands: Uint8Array[], byColour: Uint8Array, blocked: Uint8Array | null) {
+  const n = byColour.length;
+  let best: Uint8Array | null = null, bestSize = 0;
+  for (const m of cands) {
+    let size = 0, inside = 0, bad = 0;
+    for (let p = 0; p < n; p++) {
+      if (!m[p]) continue;
+      size++;
+      if (blocked && blocked[p]) bad++;
+      else if (byColour[p]) inside++;
+    }
+    if (!size || size > n * 0.6 || bad / size > 0.1 || inside / size < 0.45) continue;
+    if (size > bestSize) { best = m; bestSize = size; }
+  }
+  return best;
 }
