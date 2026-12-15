@@ -24,8 +24,8 @@ you are doing before changing them. **Continue the existing site. Do not rebuild
   login and for notification emails.
 - **Look:** a clean blue theme. The owner rejected brush-stroke decorations and snap scrolling ("make it
   clean and high quality"). The header uses the owner's **original brush logo**. The footer, favicon
-  and staff app icon use the **"Roller P"** logo.
-- **No online deposits.** Leave the filler crew photos on the About page alone (the owner insisted).
+  and staff app icon use the owner's **house logo** (roof + paint drip, from 2026-12-15; it replaced the "Roller P").
+- **No online deposits.** The About page has **no photos** (owner, 2026-12-15): just facts (20+ years, three-person crew, Central Mass).
 - **Never show AI or example photos as real Paragon work.** Examples appear only on service pages and
   are labelled "Example" (`src/content/examples.ts`). They never appear in Our Work, on the map or on
   the home page.
@@ -179,6 +179,20 @@ photos are never uploaded.**
    decks; colours are approximate (fine print says so).
 6. "Use this color in my estimate" → `/estimate?color=…` (validated in `EstimateForm.tsx`).
 
+### Update 2026-12-15 (owner: "click what you want to change, it highlights it, choose a color, super simple")
+- A second model, **SlimSAM** (`Xenova/slimsam-77-uniform`, q8, ~14 MB), runs in the same worker after
+  SegFormer: it encodes the photo once (≤1024 px), then each tap returns three exact outlines (`outlinesAt`).
+- Tap logic (`ColorTool.tsx` `tap`): colour matching first; if the tapped piece is a big surface (≥3% of the
+  photo: siding, wall, deck floor) use the colour selection plus the largest model outline that is mostly
+  that surface (`surfaceOutline`, fills sun/shade patches). Otherwise use the exact outline
+  (`chooseOutline`) and, in "every matching part", trace each matching piece with the model too (all
+  shutters exactly, not the door). Taps wait until both models are ready.
+- UI: no more "areas"/"add area". Each tap makes a new part (or replaces a part that has no colour yet);
+  tapping a painted part selects it to recolour. Steps 1-2-3 (tap, pick a color, see your price), Popular
+  colours first, "Your colors" list, Undo / Start over / Hold to compare; tolerance and "only the piece I
+  tap" are tucked under "Picked too much or too little?". Selection shows as a light wash with an outline.
+- First load downloads ~19 MB of models + the ONNX runtime (cached afterwards); ready in ~15 s on a laptop.
+
 ## 6. Estimate system
 
 **Form** (`src/app/estimate/EstimateForm.tsx`): 5 steps, **Project → Photos → Details → Contact →
@@ -257,8 +271,7 @@ office-write `settings/availability` doc for the wait-time feature.
   - motion: `--dur-fast/base/slow` (120/180/260 ms), `--ease-out`
 - Buttons: `.btn`, `.btn-primary`. The home page uses rounded "pill" buttons (`home.module.css`).
   Layout helpers: `.wrap`, `.stack`, `.eyebrow`, `.lede`, `.muted`.
-- Logos are in `src/components/Brand.tsx`: `OriginalLogo` (header), `AppIcon` / `Logo` / `Wordmark`
-  (Roller P).
+- Logos are in `src/components/Brand.tsx`: `OriginalLogo` (header), `AppIcon` / `Logo` (house logo) / `Wordmark`.
 - Images are webp with a 1600w version and a `-sm` 640w version, delivered via srcset
   (`components/Photo.tsx`, `BeforeAfter.tsx`). The owner complained about grainy images before, so
   always provide both sizes.
@@ -397,7 +410,6 @@ Original notes:
 - App Check is not enforced (`ENFORCE_APP_CHECK=false`).
 - Hero photo: cropped from the owner's mockup; replace it with a full-size photo when available.
 - Example before/afters on service pages are AI-generated. Replace them with real photos over time.
-- Filler crew photos on the About page stay until the owner replaces them.
 - No HIC or lead-safe numbers yet (`site.hic`, `site.leadSafe` = null). Don't claim credentials.
 - The site is still `noindex` (`isDraft = true`). There's no domain yet.
 - Stale docs:

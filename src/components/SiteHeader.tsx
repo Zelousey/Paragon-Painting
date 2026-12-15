@@ -41,6 +41,7 @@ export function SiteHeader() {
             <OriginalLogo height={64} priority />
           </Link>
           <nav className={styles.nav} aria-label="Main">
+            <Link href="/" aria-current={path === '/' ? 'page' : undefined}>Home</Link>
             <div className={styles.dd} ref={svcRef} onMouseLeave={() => setSvcOpen(false)}>
               <button
                 className={styles.ddBtn}
@@ -65,12 +66,14 @@ export function SiteHeader() {
             ))}
           </nav>
           {!inEstimate && <Link href="/estimate" className={styles.cta}>Get an Estimate</Link>}
+          {path !== '/' && <Link href="/" className={styles.homeBtn}>Home</Link>}
           <button className={styles.menuBtn} aria-expanded={open} aria-controls="mobile-nav" onClick={() => setOpen((o) => !o)}>
             {open ? 'Close' : 'Menu'}
           </button>
         </div>
         {open && (
           <nav id="mobile-nav" className={styles.mobileNav} aria-label="Main">
+            <Link href="/">Home</Link>
             <Link href="/services">Services</Link>
             <Link href="/colors">Color tool</Link>
             {nav.map((n) => <Link key={n.href} href={n.href}>{n.label}</Link>)}

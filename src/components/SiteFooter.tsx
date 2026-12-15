@@ -9,7 +9,7 @@ export function SiteFooter() {
     <footer className={styles.footer}>
       <div className={`wrap ${styles.grid}`}>
         <div className="stack">
-          <Logo height={58} tone="dark" />
+          <Logo height={128} tone="dark" />
           <p className="muted">Based in {site.base}. Serving towns within about 40 minutes.</p>
           <p>
             {site.phones.map((ph) => (

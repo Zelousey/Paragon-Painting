@@ -48,7 +48,7 @@ export const CATEGORIES: Record<Scene, string[]> = {
 /** A first guess at what a fresh selection is. The visitor can change it with one tap. */
 export function guessCategory(scene: Scene, label: string | null, sel: { share: number; meanLum: number; chroma: number; pieces: number }): string {
   // A big stretch of a deck photo is the floor, whatever the model called the spot.
-  if (scene === 'deck' && sel.share > 0.15 && label !== 'windowpane' && label !== 'door') return 'Deck floor';
+  if (scene === 'deck' && sel.share > 0.1 && label !== 'windowpane' && label !== 'door') return 'Deck floor';
   if (label === 'door' || label === 'double door' || label === 'screen door') return 'Doors';
   if (label === 'windowpane' || label === 'window') return 'Windows';
   if (label === 'cabinet' || label === 'kitchen island') return scene === 'room' ? 'Cabinets' : 'Other';
@@ -58,13 +58,16 @@ export function guessCategory(scene: Scene, label: string | null, sel: { share: 
   if (scene === 'deck' && (label === 'floor' || label === 'sidewalk' || label === 'pier' || label === 'sea' || label === 'water' || label === 'stairs')) return 'Deck floor';
   const light = sel.meanLum > 175 && sel.chroma < 18;
   const dark = sel.meanLum < 70;
-  if (scene === 'room') return light && sel.pieces >= 4 ? 'Trim' : sel.share > 0.15 ? 'Walls' : light ? 'Trim' : 'Other';
-  if (scene === 'deck') return sel.share > 0.12 ? 'Deck floor' : light ? 'Trim' : 'Other';
-  // Trim is many separate white pieces; siding is one or two big ones (even when it's white).
-  if (light && sel.pieces >= 4) return 'Trim';
-  if (sel.share > 0.12) return 'Siding';
-  if (dark && sel.pieces >= 3) return 'Shutters';
+  if (scene === 'room') return light && sel.pieces >= 4 ? 'Trim' : sel.share > 0.1 ? 'Walls' : light ? 'Trim' : 'Other';
+  if (scene === 'deck') return sel.share > 0.08 ? 'Deck floor' : light ? 'Railings' : 'Other';
+  // Shares are of the whole photo. Shutters: several dark pieces. Trim: many light pieces. Siding:
+  // one big stretch. A single smaller dark or coloured piece on a house is usually the door.
+  if (dark && sel.pieces >= 3 && sel.share < 0.12) return 'Shutters';
+  if (light && (sel.pieces >= 4 || sel.share < 0.15)) return 'Trim';
+  if (sel.share > 0.06) return 'Siding';
   if (light) return 'Trim';
+  if (sel.pieces >= 3) return 'Windows';
+  if (sel.pieces <= 2 && sel.share < 0.03) return 'Doors';
   return 'Other';
 }
 

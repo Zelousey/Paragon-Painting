@@ -45,6 +45,10 @@
 | 2026-12-15 | Colour tool recognition: **SegFormer-B0 (ADE20K) via transformers.js in a Web Worker**, 4.4 MB, model from huggingface.co and runtime from jsdelivr, cached by the browser; roofs and blue water handled by rules because the model has no roof class and labels some decks as "sea" | The B2 model (29 MB) was not clearly better on decks and is far heavier for phones |
 | 2026-12-15 | `settings/pricing` made **public-read** so the colour tool's quick estimate uses the same live rates as the full estimate (rates only, nothing personal). Quick estimate shown only after an "I understand, not a final price" tap | Owner's list, priority 2 |
 | 2026-12-15 | **Scheduling availability** set by office staff on Today (4 statuses, weeks, optional note), stored in `settings/availability` (public read), shown beside every estimate; nothing shown until staff set it | Owner's list, priority 3 |
+| 2026-12-15 | **New house logo** (roof, chimney, window, blue paint drip; PARAGON / PAINTING / POWER WASHING) replaces the Roller P in the footer, browser tab and staff app icon; redrawn as SVG from the owner's image (`Brand.tsx`). The header keeps the original brush logo | Owner's choice |
+| 2026-12-15 | Colour tool made "tap, highlight, pick a color, see your price"; exact outlines from **SlimSAM** (on the device, ~14 MB) added to SegFormer | Owner: highlighting looked random |
+| 2026-12-15 | **About page: no photos** (crew photos removed at the owner's request); facts instead: 20+ years, three-person crew, Central Mass | Owner |
+| 2026-12-15 | Visible **Home** link in the header (desktop nav and a Home button on phones) | Owner: new visitors can't tell the logo goes home |
 
 ## Still open
 - Domain name (check availability; short and spellable matters more than including "network")

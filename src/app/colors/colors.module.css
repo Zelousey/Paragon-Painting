@@ -65,3 +65,26 @@
   .stage { position: static; }
   .swatches { max-height: 300px; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); }
 }
+
+/* Simple flow (owner, 2026-12-15): tap, pick a color, see your price. */
+.canvasWrap[data-working] .canvas { cursor: progress; }
+.under { display: flex; flex-wrap: wrap; gap: 8px; }
+.under :global(.btn) { min-height: 40px; padding: 0 16px; font-size: 0.92rem; cursor: pointer; user-select: none; -webkit-user-select: none; }
+.flow { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.flow li { display: flex; align-items: center; gap: 8px; padding: 10px; border-radius: 10px; background: #fff; border: 1px solid var(--line-soft); font: 600 0.88rem/1.2 var(--sans); color: var(--muted); }
+.flow li span { flex: none; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: var(--paper-2); color: var(--muted); font-size: 0.8rem; }
+.flow li[data-on] { color: var(--navy); border-color: var(--brand-blue); box-shadow: 0 0 0 2px rgba(42, 98, 196, 0.15); }
+.flow li[data-on] span { background: var(--brand-blue); color: #fff; }
+.hint { padding: 14px 16px; border-radius: 12px; background: #fff; border: 1px dashed var(--line); color: var(--ink-2); }
+.selected { display: grid; gap: 10px; padding: 14px 16px; border-radius: 12px; background: #fff; border: 1.5px solid var(--brand-blue); }
+.selHead { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 1.05rem; color: var(--navy); }
+.linkBtn { margin-left: auto; background: none; border: 0; color: var(--danger); font: 600 0.9rem var(--sans); cursor: pointer; padding: 6px; }
+.swatches[data-disabled] { opacity: 0.45; }
+.smallH { font: 700 0.85rem var(--sans); text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); margin-bottom: 6px; }
+.yours { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.yours button { width: 100%; display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; background: #fff; border: 1.5px solid var(--line-soft); cursor: pointer; text-align: left; font: 400 0.95rem var(--sans); color: var(--ink); }
+.yours button[aria-pressed='true'] { border-color: var(--brand-blue); }
+.fine2 { border-top: 1px solid var(--line-soft); padding-top: 10px; }
+.fine2 summary { cursor: pointer; font-weight: 600; color: var(--ink-2); }
+.fine2[open] { display: grid; gap: 12px; }
+@media (max-width: 520px) { .flow li { font-size: 0.78rem; padding: 8px 6px; gap: 6px; } }
