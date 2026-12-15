@@ -127,3 +127,23 @@ fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; scroll-behavior: auto !important; }
 }
+
+/* ---------- Page transitions (React <ViewTransition> in layout.tsx) ---------- */
+::view-transition { pointer-events: none; }
+::view-transition-old(.page) { animation: page-out 140ms ease-in both; }
+::view-transition-new(.page) { animation: page-in 260ms var(--ease-out) both; }
+@keyframes page-out { to { opacity: 0; } }
+@keyframes page-in { from { opacity: 0; transform: translateY(8px); } }
+/* The header stays put while the page underneath changes. */
+::view-transition-group(site-header) { animation: none; z-index: 100; }
+::view-transition-old(site-header) { display: none; }
+::view-transition-new(site-header) { animation: none; }
+
+/* ---------- Scroll reveal (components/ScrollReveal.tsx) ---------- */
+html.reveal-ready [data-reveal]:not([data-shown]) { opacity: 0; transform: translateY(18px); }
+html.reveal-ready [data-reveal] { transition: opacity 600ms var(--ease-out), transform 600ms var(--ease-out); }
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(*), ::view-transition-new(*), ::view-transition-group(*) { animation-duration: 0s !important; animation-delay: 0s !important; }
+  html.reveal-ready [data-reveal] { opacity: 1 !important; transform: none !important; transition: none; }
+}

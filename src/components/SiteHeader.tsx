@@ -35,7 +35,7 @@ export function SiteHeader() {
 
   return (
     <>
-      <header className={styles.header}>
+      <header className={styles.header} style={{ viewTransitionName: 'site-header' }}>
         <div className={`wrap ${styles.bar}`}>
           <Link href="/" className={styles.home} aria-label="Paragon Painting, home">
             <OriginalLogo height={64} priority />

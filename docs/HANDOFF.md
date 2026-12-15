@@ -369,7 +369,15 @@ image the living room, so the live Firestore order may differ (see §3).
   Connecticut requires its own home-improvement contractor registration. The owner should confirm
   they're registered there before the site advertises CT work. Don't make legal claims.
 
-### Priority 6: transitions, scrolling and loading
+### Priority 6: transitions, scrolling and loading: DONE (2026-12-15)
+- Page transitions: React `<ViewTransition default="page">` around `{children}` in `src/app/layout.tsx`; CSS in
+  `globals.css` ("Page transitions"): old page fades out 140 ms, new page fades in with an 8 px rise 260 ms; the
+  header (`viewTransitionName: 'site-header'`) stays put. Browsers without support just swap pages.
+- Scroll reveal: add `data-reveal` to a section; `src/components/ScrollReveal.tsx` fades it up once on scroll.
+  Hidden only after the script runs; off for reduced motion. Used on the home page sections so far.
+- Loading: no route-level loading screens added (pages are static or cached; a spinner would only flash).
+
+Original notes:
 - Smooth page transitions (check the Next 16 docs for View Transitions / React `ViewTransition`
   support; a CSS fade is the fallback).
 - Subtle reveal on scroll (fade and slide, via IntersectionObserver plus CSS) with consistent timing

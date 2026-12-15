@@ -51,7 +51,7 @@ export default async function Home() {
         </div>
       </section>
 
-      <section className={styles.services} aria-labelledby="svc-h">
+      <section data-reveal className={styles.services} aria-labelledby="svc-h">
         <div className="wrap">
           <p className={styles.label}><span>Our Services</span></p>
           <h2 id="svc-h" className={styles.svcH}>Quality painting services for your home or business.</h2>
@@ -71,7 +71,7 @@ export default async function Home() {
         </div>
       </section>
 
-      <section className={styles.work} aria-labelledby="work-h">
+      <section data-reveal className={styles.work} aria-labelledby="work-h">
         <div className="wrap">
           <div className={styles.workHead}>
             <div className={styles.workText}>
@@ -94,7 +94,7 @@ export default async function Home() {
         </div>
       </section>
 
-      <section className={styles.colorSec} aria-labelledby="color-h">
+      <section data-reveal className={styles.colorSec} aria-labelledby="color-h">
         <div className={`wrap ${styles.colorGrid}`}>
           <div className={styles.workText}>
             <p className={styles.kicker}>Color Tool</p>
@@ -112,7 +112,7 @@ export default async function Home() {
         </div>
       </section>
 
-      <section className={styles.mapSec} aria-labelledby="map-h">
+      <section data-reveal className={styles.mapSec} aria-labelledby="map-h">
         <div className={`wrap ${styles.mapGrid}`}>
           <div className={styles.workText}>
             <p className={styles.kicker}>Service Area</p>
@@ -124,7 +124,7 @@ export default async function Home() {
         </div>
       </section>
 
-      <section className={styles.band} aria-label="Get an estimate">
+      <section data-reveal className={styles.band} aria-label="Get an estimate">
         <div className={`wrap ${styles.bandInner}`}>
           <IconHouse size={64} className={styles.bandIcon} />
           <p>Residential and light commercial painting around Holland, Sturbridge, Brimfield and nearby towns.</p>
