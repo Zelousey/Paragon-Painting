@@ -45,16 +45,17 @@ jobs:
         run: |
           gcloud auth activate-service-account --key-file="$GOOGLE_APPLICATION_CREDENTIALS" --quiet
           gcloud services enable aiplatform.googleapis.com --project paragon-611c8 --quiet
-      # Customer-portal sign-in by emailed code: the functions sign a Firebase sign-in token, which needs
-      # the IAM credentials API and "Service Account Token Creator" for the functions' account on itself.
-      - name: Allow portal sign-in tokens
+      # Portal sign-in needs "Service Account Token Creator" for the functions' account on itself. The deploy
+      # account can't grant it; the owner granted it in Google Cloud IAM on 2026-12-16.
+      # One-time cleanup: the half-created scheduled function "photoReminders" (2026-12-16) can't be removed by
+      # `firebase deploy`, which also tries to delete its Cloud Scheduler job (no permission). Deleting the
+      # function directly works; afterwards this finds nothing and does nothing.
+      - name: Remove the old photoReminders function
         run: |
-          gcloud services enable iamcredentials.googleapis.com --project paragon-611c8 --quiet
-          N=$(gcloud projects describe paragon-611c8 --format='value(projectNumber)')
-          FSA="$N-compute@developer.gserviceaccount.com"
-          gcloud iam service-accounts add-iam-policy-binding "$FSA" --project paragon-611c8 \
-            --member="serviceAccount:$FSA" --role=roles/iam.serviceAccountTokenCreator --quiet >/dev/null \
-            || echo "::warning::Could not grant Token Creator to $FSA: portal sign-in shows SIGNIN-PERMISSION until it is granted in Google Cloud IAM"
+          gcloud auth activate-service-account --key-file="$GOOGLE_APPLICATION_CREDENTIALS" --quiet
+          if gcloud functions describe photoReminders --region us-east1 --project paragon-611c8 --gen2 >/dev/null 2>&1; then
+            gcloud functions delete photoReminders --region us-east1 --project paragon-611c8 --gen2 --quiet
+          else echo "nothing to remove"; fi
       - name: Deploy
         # --force: lets the CLI set the build-image cleanup policy (keeps storage costs down) and
         # removes functions that no longer exist in the code.
