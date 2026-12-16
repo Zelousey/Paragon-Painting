@@ -3,77 +3,133 @@
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { ProjectType } from '@/content/services';
 import { towns } from '@/content/towns';
 import { RollerLoader } from '@/components/RollerLoader';
 import { firebaseConfigured } from '@/lib/firebase';
 import { sendEstimate, photoContentType, type SendResult } from '@/lib/submitEstimate';
 import { useStaff } from '@/lib/staff';
 import { EstimateResult } from './EstimateResult';
-import { MAX_PHOTOS, MAX_PHOTO_MB as MAX_MB, PHOTO_TYPES, CONTACT_PREFS } from '../../../shared/estimateValidation';
-import { branches, branchTitles, projectTypes, timelines, type Question } from '../../../shared/estimateQuestions';
+import { MAX_PHOTOS, MAX_PHOTO_MB as MAX_MB, PHOTO_TYPES, CONTACT_PREFS, PHOTO_REMINDER_SMS_TEXT_V1 } from '../../../shared/estimateValidation';
+import { branches, branchTitles, legacyOptions, projectTypes, timelines, type ProjectType, type Question } from '../../../shared/estimateQuestions';
 import styles from './estimate.module.css';
+
+// The estimate as a short journey (owner's brief 2026-12-16): pick the project, add photos (or be
+// reminded later), answer one question at a time with picture choices while "Your project" notes fill
+// in, leave contact details, then see the estimate. Questions come from shared/estimateQuestions.ts.
 
 type Photo = { id: string; file: File; url: string };
 type Answers = Record<string, string | string[]>;
-type Contact = { name: string; email: string; phone: string; address: string; town: string; contactPref: string; smsOk: boolean; timeline: string; heard: string };
+type Contact = { first: string; last: string; email: string; phone: string; address: string; town: string; contactPref: string; smsOk: boolean; heard: string };
+type Q = Question & { branch: ProjectType | 'common' };
 
-const STEPS = ['Project', 'Photos', 'Details', 'Contact', 'Review'] as const;
+const STAGES = ['Project type', 'Photos', 'Project details', 'Contact', 'Your estimate!'] as const;
+const DRAFT = 'paragon.estimateDraft';
+const TEST_KEY = 'paragon.estimateTest';
+const TEST_CONTACT: Contact = { first: 'Test', last: 'Customer', email: 'test@example.com', phone: '7745550100', address: '1 Test Rd', town: 'holland', contactPref: 'Phone call', smsOk: false, heard: '' };
+const EMPTY_CONTACT: Contact = { first: '', last: '', email: '', phone: '', address: '', town: '', contactPref: 'Phone call', smsOk: false, heard: '' };
+
+// Asked of everyone, after the project's own questions. Kept apart from the project answers.
+const COMMON: Q[] = [
+  { id: '_built', branch: 'common', kind: 'choice', label: 'When was the building built?', summary: 'Built', hint: 'Homes built before 1978 may have lead paint, so we plan the work differently.', options: ['Before 1978', '1978 or later', 'Not sure'] },
+  { id: '_timeline', branch: 'common', kind: 'choice', label: 'When would you like it done?', summary: 'Timing', options: timelines },
+  { id: '_priority', branch: 'common', kind: 'choice', label: 'Want priority scheduling?', summary: 'Scheduling', hint: 'Get on our schedule sooner. It adds about 10% to the estimate.', options: ['Regular scheduling', 'Priority (sooner, about +10%)'] },
+  { id: '_notes', branch: 'common', kind: 'text', label: 'Anything else we should know?', summary: 'Notes', hint: 'Optional: colors you have in mind, timing, pets, access…', optional: true },
+];
+
+const short = (v: string) => v.replace(/\s*\(.*\)$/, '').replace(/ – .*$/, '');
+const shown = (v: string | string[] | undefined) => (Array.isArray(v) ? v.map(short).join(', ') : v ? short(v) : '');
+const answered = (q: Q, v: string | string[] | undefined) => (Array.isArray(v) ? v.length > 0 : v !== undefined && v !== '');
+
+function readDraft() {
+  try { const d = JSON.parse(localStorage.getItem(DRAFT) ?? 'null'); return d && Date.now() - d.at < 3 * 86400000 ? d : null; } catch { return null; }
+}
 
 export function EstimateForm() {
   const params = useSearchParams();
-  const [step, setStep] = useState(0);
+  const staff = useStaff();
+  const isStaff = staff.status === 'signed-in' && !!staff.role;
+  const [testOn, setTestOn] = useState(false);
+  const testMode = isStaff && testOn;
+
+  const [stage, setStage] = useState(0);
+  const [qi, setQi] = useState(0);
   const [types, setTypes] = useState<ProjectType[]>([]);
-  const [pre1978, setPre1978] = useState('');
+  const [answers, setAnswers] = useState<Answers>({});
   const [photos, setPhotos] = useState<Photo[]>([]);
   const [photoError, setPhotoError] = useState('');
-  const [answers, setAnswers] = useState<Answers>({});
-  const [notes, setNotes] = useState('');
-  const [contact, setContact] = useState<Contact>({ name: '', email: '', phone: '', address: '', town: '', contactPref: 'Phone call', smsOk: false, timeline: '', heard: '' });
+  const [later, setLater] = useState<{ channel: 'sms' | 'email'; smsConsent: boolean } | null>(null);
+  const [laterOpen, setLaterOpen] = useState(false);
+  const [contact, setContact] = useState<Contact>(EMPTY_CONTACT);
   const [state, setState] = useState<'editing' | 'sending' | 'done'>('editing');
   const [error, setError] = useState('');
   const [progress, setProgress] = useState('');
-  const [ref, setRef] = useState('');
   const [result, setResult] = useState<SendResult | null>(null);
-  const [priority, setPriority] = useState(false);
-  // Staff sandbox: /estimate?test=1 while signed in as staff. Test requests never become leads.
-  const staff = useStaff();
-  const testMode = params.get('test') === '1' && staff.status === 'signed-in' && !!staff.role;
+  const [notesOpen, setNotesOpen] = useState(false);
   const headingRef = useRef<HTMLHeadingElement>(null);
+  const advance = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const restored = useRef(false);
   const src = params.get('src');
 
-  // From the "See it in a new color" tool: /estimate?color=SW 7008 Alabaster; SW 6258 Tricorn Black
+  // Test mode: on with ?test=1 or the switch, for signed-in staff only (the server checks too).
   useEffect(() => {
-    const col = params.get('color');
-    if (col && /^[A-Za-z0-9 &'.;\-]{3,200}$/.test(col)) setNotes((n) => n || `Colors I picked in the color tool: ${col}`);
-  }, [params]);
+    if (!isStaff) return;
+    let on = params.get('test') === '1';
+    try { on = on || localStorage.getItem(TEST_KEY) === '1'; } catch { /* ignore */ }
+    setTestOn(on);
+  }, [isStaff, params]);
+  function toggleTest(on: boolean) {
+    setTestOn(on);
+    try { if (on) localStorage.setItem(TEST_KEY, '1'); else localStorage.removeItem(TEST_KEY); } catch { /* ignore */ }
+    if (on) setContact((c) => (c.first ? c : TEST_CONTACT));
+  }
+  useEffect(() => { if (testMode) setContact((c) => (c.first ? c : TEST_CONTACT)); }, [testMode]);
 
-  // ?type=exterior (or several: ?type=interior,cabinets) pre-selects the project; ?q= carries answers
-  // from the colour tool's quick estimate. Only known questions and allowed options are taken.
+  // Picks up where they left off (answers are saved as they go; photos can't be).
+  useEffect(() => {
+    if (restored.current) return;
+    restored.current = true;
+    if (params.get('type')) return; // a link with its own project wins
+    const d = readDraft();
+    if (!d) return;
+    setTypes(d.types ?? []); setAnswers(d.answers ?? {}); setContact({ ...EMPTY_CONTACT, ...(d.contact ?? {}) });
+    setStage(Math.min(d.stage ?? 0, 3)); setQi(d.qi ?? 0); setLater(d.later ?? null);
+  }, [params]);
+  useEffect(() => {
+    if (!restored.current || state !== 'editing') return;
+    try { localStorage.setItem(DRAFT, JSON.stringify({ at: Date.now(), types, answers, contact: testMode ? {} : contact, stage, qi, later })); } catch { /* private mode */ }
+  }, [types, answers, contact, stage, qi, later, state, testMode]);
+
+  // From the colour tool: ?type=exterior&q={...}&color=SW 7008 Alabaster
   useEffect(() => {
     const ts = (params.get('type') ?? '').split(',').filter((t): t is ProjectType => projectTypes.some((p) => p.id === t));
     if (!ts.length) return;
     setTypes(ts);
+    const ok: Answers = {};
     try {
       const raw = JSON.parse(params.get('q') ?? '{}') as Record<string, unknown>;
-      const ok: Answers = {};
       for (const q of ts.flatMap((t) => branches[t])) {
         const v = raw[q.id];
-        if (q.kind === 'choice' && typeof v === 'string' && q.options.includes(v)) ok[q.id] = v;
-        if (q.kind === 'multi' && Array.isArray(v) && v.every((x) => typeof x === 'string' && q.options.includes(x))) ok[q.id] = v as string[];
+        const allowed = (x: string) => q.kind !== 'number' && q.kind !== 'text' && (q.options.includes(x) || !!legacyOptions[q.id]?.includes(x));
+        if (q.kind === 'choice' && typeof v === 'string' && allowed(v)) ok[q.id] = v;
+        if (q.kind === 'multi' && Array.isArray(v) && v.every((x) => typeof x === 'string' && allowed(x))) ok[q.id] = v as string[];
         if (q.kind === 'number' && typeof v === 'string' && /^\d{1,3}$/.test(v) && (q.min === undefined || +v >= q.min) && (q.max === undefined || +v <= q.max)) ok[q.id] = v;
       }
-      setAnswers((a) => (Object.keys(a).length ? a : ok));
     } catch { /* ignore a bad link */ }
+    const col = params.get('color');
+    if (col && /^[A-Za-z0-9 &'.:;\-]{3,300}$/.test(col)) ok._notes = `Colors I picked in the color tool: ${col}`;
+    setAnswers(ok);
   }, [params]);
 
   useEffect(() => () => photos.forEach((p) => URL.revokeObjectURL(p.url)), []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { headingRef.current?.focus({ preventScroll: true }); }, [stage, qi, state]);
+  useEffect(() => { window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior }); }, [stage, state]);
+  useEffect(() => () => { if (advance.current) clearTimeout(advance.current); }, []);
 
-  useEffect(() => { headingRef.current?.focus(); }, [step, state]);
-  // Each new step (and the result) starts at the top of the page, not where the last one was scrolled.
-  useEffect(() => { window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior }); }, [step, state]);
-
-  const questions = useMemo(() => types.flatMap((t) => branches[t].map((q) => ({ ...q, branch: t }))), [types]);
+  const queue: Q[] = useMemo(() => [...types.flatMap((t) => branches[t].map((q) => ({ ...q, branch: t }))), ...COMMON], [types]);
+  const cur = queue[Math.min(qi, queue.length - 1)];
+  const total = 2 + queue.length + 1;
+  const pos = stage === 0 ? 0 : stage === 1 ? 1 : stage === 2 ? 2 + qi : stage === 3 ? 2 + queue.length : total;
+  const pct = Math.round((pos / total) * 100);
 
   function addPhotos(list: FileList | null) {
     if (!list) return;
@@ -84,280 +140,388 @@ export function EstimateForm() {
       if (f.size > MAX_MB * 1024 * 1024) { setPhotoError(`${f.name} is over ${MAX_MB} MB.`); continue; }
       next.push({ id: `${f.name}-${f.size}-${f.lastModified}`, file: f, url: URL.createObjectURL(f) });
     }
-    setPhotos((cur) => {
-      const merged = [...cur, ...next.filter((n) => !cur.some((c) => c.id === n.id))];
+    setPhotos((c) => {
+      const merged = [...c, ...next.filter((n) => !c.some((x) => x.id === n.id))];
       if (merged.length > MAX_PHOTOS) setPhotoError(`Up to ${MAX_PHOTOS} photos. The first ${MAX_PHOTOS} were kept.`);
       return merged.slice(0, MAX_PHOTOS);
     });
+    if (next.length) { setLater(null); setLaterOpen(false); }
   }
   function removePhoto(id: string) {
-    setPhotos((cur) => { const p = cur.find((x) => x.id === id); if (p) URL.revokeObjectURL(p.url); return cur.filter((x) => x.id !== id); });
+    setPhotos((c) => { const p = c.find((x) => x.id === id); if (p) URL.revokeObjectURL(p.url); return c.filter((x) => x.id !== id); });
   }
 
-  function validate(s: number): string {
-    if (s === 0) { if (!types.length) return 'Choose at least one type of project.'; if (!pre1978) return 'Tell us roughly when the building was built.'; }
-    if (s === 1 && !photos.length && !testMode && !types.every((t) => t === 'commercial')) return 'Add at least one photo. A wide shot of each area is ideal.';
-    if (s === 3) {
-      if (!contact.name.trim()) return 'Please enter your name.';
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contact.email)) return 'Please enter a valid email address.';
-      if (contact.phone.replace(/\D/g, '').length < 10) return 'Please enter a 10-digit phone number.';
-      if (!contact.address.trim() || !contact.town) return 'Please enter the project address and town.';
-      if (!contact.timeline) return 'When would you like the work done?';
+  const go = (s: number, q = 0) => { setError(''); setStage(s); setQi(q); };
+  function nextFromProject() { if (!types.length) return setError('Choose at least one type of project.'); go(1); }
+  function nextFromPhotos() {
+    const onlyCommercial = types.every((t) => t === 'commercial');
+    if (!photos.length && !later && !testMode && !onlyCommercial) return setError('Add a photo or two, or choose “Remind me later”.');
+    if (later?.channel === 'sms' && !later.smsConsent) return setError('Tick the box to agree to text reminders, or choose email.');
+    go(2, 0);
+  }
+  function nextQuestion() {
+    setError('');
+    if (!answered(cur, answers[cur.id]) && !cur.optional) return setError(cur.kind === 'multi' ? 'Choose at least one.' : cur.kind === 'number' ? 'Enter a number.' : 'Choose one to continue.');
+    if (qi + 1 < queue.length) setQi(qi + 1); else go(3);
+  }
+  function back() {
+    setError('');
+    if (stage === 2 && qi > 0) return setQi(qi - 1);
+    if (stage === 2) return go(1);
+    if (stage === 3) return go(2, queue.length - 1);
+    go(Math.max(0, stage - 1));
+  }
+  function setAnswer(id: string, v: string | string[]) { setAnswers((a) => ({ ...a, [id]: v })); }
+  function pick(q: Q, o: string) {
+    if (q.kind === 'multi') {
+      const arr = (Array.isArray(answers[q.id]) ? answers[q.id] : []) as string[];
+      return setAnswer(q.id, arr.includes(o) ? arr.filter((x) => x !== o) : [...arr, o]);
     }
+    setAnswer(q.id, o);
+    setError('');
+    if (advance.current) clearTimeout(advance.current);
+    advance.current = setTimeout(() => { if (qi + 1 < queue.length) setQi(qi + 1); else go(3); }, 320); // a moment to see the choice land
+  }
+
+  function contactError(c: Contact) {
+    if (!c.first.trim() || !c.last.trim()) return 'Please enter your first and last name.';
+    if (c.phone.replace(/\D/g, '').length < 10) return 'Please enter a 10-digit phone number.';
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c.email)) return 'Please enter a valid email address.';
+    if (!c.address.trim() || !c.town) return 'Please enter the project address and town.';
     return '';
   }
-  function next() { const e = validate(step); setError(e); if (!e) setStep((s) => Math.min(s + 1, STEPS.length - 1)); }
-  function back() { setError(''); setStep((s) => Math.max(0, s - 1)); }
-  async function submit() {
-    setError('');
-    setState('sending');
-    if (!firebaseConfigured) {
-      // Draft mode (no Firebase settings): show the flow without sending anything.
-      setTimeout(() => { setRef(''); setState('done'); }, 1500);
-      return;
-    }
+
+  async function submit(c: Contact = contact) {
+    const e = contactError(c);
+    if (e) return setError(e);
+    setError(''); setState('sending');
+    if (!firebaseConfigured) { setTimeout(() => setState('done'), 1200); return; }
+    const built = answers._built === 'Before 1978' ? 'before-1978' : answers._built === '1978 or later' ? '1978-or-later' : 'unsure';
+    const projectAnswers = Object.fromEntries(Object.entries(answers).filter(([k]) => !k.startsWith('_')));
     try {
-      const built = pre1978 === 'Before 1978' ? 'before-1978' : pre1978 === '1978 or later' ? '1978-or-later' : 'unsure';
       const r = await sendEstimate(
-        { projectTypes: types, built, answers, notes, contact: { ...contact, contactPref: contact.contactPref as (typeof CONTACT_PREFS)[number], heard: src ? '' : contact.heard }, smsConsent: contact.smsOk, source: src, priority, test: testMode },
+        {
+          projectTypes: types, built, answers: projectAnswers, notes: String(answers._notes ?? ''),
+          contact: { name: `${c.first.trim()} ${c.last.trim()}`, email: c.email, phone: c.phone, address: c.address, town: c.town, contactPref: c.contactPref as (typeof CONTACT_PREFS)[number], timeline: String(answers._timeline ?? 'Flexible'), heard: src ? '' : c.heard },
+          smsConsent: c.smsOk, source: src, priority: answers._priority === 'Priority (sooner, about +10%)', photosLater: photos.length ? null : later, test: testMode,
+        },
         photos.map((p) => p.file),
         setProgress,
       );
-      setRef(r.ref);
-      setResult(r);
-      setState('done');
-    } catch (e) {
-      const msg = e instanceof Error ? e.message.replace(/^.*?:\s*/, '') : '';
-      setError(msg && msg.length < 200 ? msg : 'Something went wrong sending your request. Please try again, or call us.');
+      setResult(r); setState('done');
+      try { localStorage.removeItem(DRAFT); } catch { /* ignore */ }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message.replace(/^.*?:\s*/, '') : '';
+      setError(msg && msg.length < 240 ? msg : 'Something went wrong sending your request. Please try again, or call us.');
       setState('editing');
     }
   }
 
-  if (state === 'sending') return <RollerLoader label={progress || 'Sending your photos and details'} />;
+  function restart() {
+    setState('editing'); setResult(null); setTypes([]); setAnswers({}); setPhotos([]); setLater(null); setLaterOpen(false);
+    setContact(testMode ? TEST_CONTACT : EMPTY_CONTACT); go(0);
+  }
+
+  const notes = (
+    <ProjectNotes types={types} queue={queue} answers={answers} photos={photos.length} later={later}
+      onEdit={(i) => { setNotesOpen(false); go(2, i); }} />
+  );
+
+  if (state === 'sending') return <RollerLoader label={progress || 'Working out your estimate'} />;
   if (state === 'done') {
-    if (!result) {
-      // Draft mode (no Firebase settings): nothing was sent.
-      return <p className={styles.notice}>Draft mode: nothing was actually sent. This screen shows what a customer would see.</p>;
-    }
+    if (!result) return <p className={styles.notice}>Draft mode: nothing was actually sent. This screen shows what a customer would see.</p>;
     return (
-      <EstimateResult name={contact.name} refNo={ref} id={result.id} estimate={result.estimate} test={!!result.test} contactPref={contact.contactPref} photoCount={photos.length}
-        onAgain={result.test ? () => { setState('editing'); setStep(0); setResult(null); setAnswers({}); setPriority(false); } : undefined} />
+      <div className={styles.flow}>
+        <Progress pct={100} stage={4} />
+        <EstimateResult name={contact.first} refNo={result.ref} id={result.id} estimate={result.estimate} test={!!result.test} contactPref={contact.contactPref}
+          photoCount={photos.length} photoUrl={result.photoUrl ?? null} preview={result.preview ?? null}
+          summary={{ types: types.map((t) => branchTitles[t]), lines: queue.filter((q) => answered(q, answers[q.id]) && q.id !== '_notes').map((q) => ({ label: q.summary, value: shown(answers[q.id]) })) }}
+          onAgain={result.test ? restart : undefined} />
+      </div>
     );
   }
 
   return (
-    <form className={styles.form} onSubmit={(e) => { e.preventDefault(); if (step < STEPS.length - 1) next(); else submit(); }} noValidate>
-      {testMode && (
-        <div className={styles.testBar}>
-          Test mode: this goes to Estimates → Test estimates on the dashboard, never to real leads, and nobody is emailed. Photos are optional.{' '}
-          {step === 3 && <button type="button" className="btn" style={{ minHeight: 36, marginLeft: 8 }} onClick={() => setContact({ ...contact, name: 'Test Customer', email: 'test@example.com', phone: '7745550100', address: '1 Test Rd', town: contact.town || 'holland', timeline: contact.timeline || 'Flexible' })}>Fill test contact details</button>}
+    <div className={styles.flow}>
+      {isStaff && (
+        <div className={styles.testSwitch} data-on={testMode || undefined}>
+          <label><input type="checkbox" checked={testMode} onChange={(e) => toggleTest(e.target.checked)} /> <strong>Test mode</strong></label>
+          <span>{testMode ? 'On: nothing goes to real leads and nobody is emailed or texted. Contact details are filled in for you.' : 'Off: this is a real estimate request.'}</span>
         </div>
       )}
-      <ol className={styles.progress} aria-label="Progress">
-        {STEPS.map((s, i) => (
-          <li key={s} data-state={i < step ? 'done' : i === step ? 'current' : 'todo'} aria-current={i === step ? 'step' : undefined}>
-            <span className={styles.swatch} aria-hidden="true" />
-            <span className={styles.stepLabel}>{s}</span>
-          </li>
-        ))}
-      </ol>
-      <p className="eyebrow">Step {step + 1} of {STEPS.length}</p>
+      <Progress pct={pct} stage={stage} />
 
-      {step === 0 && (
-        <div className="stack" style={{ '--gap': '22px' } as React.CSSProperties}>
-          <h1 ref={headingRef} tabIndex={-1} className={styles.h}>What would you like painted?</h1>
-          <fieldset>
-            <legend className="sr-only">Project types (choose one or more)</legend>
-            <div className={styles.choices}>
-              {projectTypes.map((p) => (
-                <label key={p.id} className={styles.choice} data-on={types.includes(p.id) || undefined}>
-                  <input type="checkbox" checked={types.includes(p.id)} onChange={(e) => setTypes((cur) => (e.target.checked ? [...cur, p.id] : cur.filter((x) => x !== p.id)))} />
-                  <span><strong>{p.label}</strong><br /><span className="muted">{p.hint}</span></span>
-                </label>
-              ))}
-            </div>
-          </fieldset>
-          <fieldset className="field">
-            <legend>When was the building built?</legend>
-            <span className="hint">Homes built before 1978 may have lead paint, so we plan the work differently.</span>
-            <div className={styles.pills}>
-              {['Before 1978', '1978 or later', 'Not sure'].map((o) => (
-                <label key={o} className={styles.pill} data-on={pre1978 === o || undefined}>
-                  <input type="radio" name="pre1978" checked={pre1978 === o} onChange={() => setPre1978(o)} />{o}
-                </label>
-              ))}
-            </div>
-          </fieldset>
-        </div>
-      )}
-
-      {step === 1 && (
-        <div className="stack" style={{ '--gap': '18px' } as React.CSSProperties}>
-          <h1 ref={headingRef} tabIndex={-1} className={styles.h}>Add photos</h1>
-          <p className="muted">One wide shot of each wall or side of the house, plus close-ups of any damage. Include a door or window so we can judge the size.</p>
-          <div className={styles.dropRow}>
-            <label className="btn btn-primary">
-              Take or choose photos
-              <input className="sr-only" type="file" accept="image/*,.heic,.heif" multiple onChange={(e) => { addPhotos(e.target.files); e.target.value = ''; }} />
-            </label>
-            <span className="muted">{photos.length} of {MAX_PHOTOS} · up to {MAX_MB} MB each</span>
-          </div>
-          {photoError && <p className={styles.err} role="alert">{photoError}</p>}
-          {photos.length > 0 && (
-            <ul className={styles.thumbs}>
-              {photos.map((p) => (
-                <li key={p.id} className={styles.thumb}>
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={p.url} alt={`Your photo ${p.file.name}`} />
-                  <button type="button" onClick={() => removePhoto(p.id)} aria-label={`Remove ${p.file.name}`}>Remove</button>
-                </li>
-              ))}
-            </ul>
-          )}
-          <p className="hint muted" style={{ fontSize: '0.88rem' }}>Your photos stay private. We only use them to prepare your estimate, and never publish them without asking you.</p>
-        </div>
-      )}
-
-      {step === 2 && (
-        <div className="stack" style={{ '--gap': '26px' } as React.CSSProperties}>
-          <h1 ref={headingRef} tabIndex={-1} className={styles.h}>A few details</h1>
-          {types.map((t) => (
-            <section key={t} className="stack" style={{ '--gap': '18px' } as React.CSSProperties}>
-              {types.length > 1 && <h2 className={styles.branch}>{branchTitles[t]}</h2>}
-              {questions.filter((q) => q.branch === t).map((q) => (
-                <QuestionField key={q.id} q={q} value={answers[q.id]} onChange={(v) => setAnswers((a) => ({ ...a, [q.id]: v }))} />
-              ))}
+      <div className={styles.layout} data-notes={stage === 2 || stage === 3 || undefined}>
+        <div className={styles.main}>
+          {stage === 0 && (
+            <section className={styles.panelIn} key="s0">
+              <h1 ref={headingRef} tabIndex={-1} className={styles.h}>What would you like painted?</h1>
+              <p className="muted">Pick one, or more if it’s a bigger project.</p>
+              <div className={styles.typeGrid} role="group" aria-label="Project types">
+                {projectTypes.map((p) => {
+                  const on = types.includes(p.id);
+                  return (
+                    <button key={p.id} type="button" className={styles.typeCard} aria-pressed={on}
+                      onClick={() => { setError(''); setTypes((c) => (c.includes(p.id) ? c.filter((x) => x !== p.id) : [...c, p.id])); }}>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={p.image} alt="" loading="eager" />
+                      <span className={styles.typeText}><strong>{p.label}</strong><span>{p.hint}</span></span>
+                      <span className={styles.tick} aria-hidden="true" />
+                    </button>
+                  );
+                })}
+              </div>
+              <Nav error={error} onNext={nextFromProject} nextLabel={types.length ? `Continue with ${types.map((t) => branchTitles[t]).join(' + ')}` : 'Continue'} />
             </section>
-          ))}
-          <div className="field">
-            <label htmlFor="notes">Anything else we should know? (optional)</label>
-            <textarea id="notes" value={notes} onChange={(e) => setNotes(e.target.value)} />
-          </div>
-        </div>
-      )}
+          )}
 
-      {step === 3 && (
-        <div className="stack" style={{ '--gap': '18px' } as React.CSSProperties}>
-          <h1 ref={headingRef} tabIndex={-1} className={styles.h}>Where and how to reach you</h1>
-          <div className={styles.two}>
-            <TextField id="name" label="Your name" autoComplete="name" value={contact.name} onChange={(v) => setContact({ ...contact, name: v })} />
-            <TextField id="phone" label="Mobile phone" type="tel" autoComplete="tel" value={contact.phone} onChange={(v) => setContact({ ...contact, phone: v })} />
-          </div>
-          <TextField id="email" label="Email" type="email" autoComplete="email" value={contact.email} onChange={(v) => setContact({ ...contact, email: v })} />
-          <div className={styles.two}>
-            <TextField id="address" label="Project street address" autoComplete="street-address" hint="Kept private. Never shown on our website or map." value={contact.address} onChange={(v) => setContact({ ...contact, address: v })} />
-            <div className="field">
-              <label htmlFor="town">Town</label>
-              <select id="town" value={contact.town} onChange={(e) => setContact({ ...contact, town: e.target.value })}>
-                <option value="">Choose…</option>
-                {towns.map((t) => <option key={t.slug} value={t.slug}>{t.name}</option>)}
-                <option value="other">Another town</option>
-              </select>
-            </div>
-          </div>
-          {contact.town === 'other' && <p className={styles.notice}>We mainly work within about 40 minutes of Holland. Send your request anyway and we will tell you honestly whether we can help.</p>}
-          <div className={styles.two}>
-            <div className="field">
-              <label htmlFor="pref">Preferred contact</label>
-              <select id="pref" value={contact.contactPref} onChange={(e) => setContact({ ...contact, contactPref: e.target.value })}>
-                {['Phone call', 'Text message', 'Email'].map((o) => <option key={o}>{o}</option>)}
-              </select>
-            </div>
-            <div className="field">
-              <label htmlFor="timeline">When would you like it done?</label>
-              <select id="timeline" value={contact.timeline} onChange={(e) => setContact({ ...contact, timeline: e.target.value })}>
-                <option value="">Choose…</option>
-                {timelines.map((o) => <option key={o}>{o}</option>)}
-              </select>
-            </div>
-          </div>
-          <label className={styles.check}>
-            <input type="checkbox" checked={priority} onChange={(e) => setPriority(e.target.checked)} />
-            <span><strong>Priority scheduling:</strong> get on our schedule sooner. Adds about 10% to the estimate.</span>
-          </label>
-          <div className="field">
-            <label htmlFor="heard">How did you hear about us? (optional)</label>
-            <select id="heard" value={src ? 'code' : contact.heard} disabled={!!src} onChange={(e) => setContact({ ...contact, heard: e.target.value })}>
-              {src ? <option value="code">Scanned code {src}</option> : <option value="">Choose…</option>}
-              {['Google', 'Friend or neighbour', 'Yard sign', 'Paint can label', 'Saw the truck', 'Facebook or Nextdoor', 'Paint store', 'Realtor or property manager', 'Other'].map((o) => <option key={o}>{o}</option>)}
-            </select>
-          </div>
-          <label className={styles.check}>
-            <input type="checkbox" checked={contact.smsOk} onChange={(e) => setContact({ ...contact, smsOk: e.target.checked })} />
-            <span>Paragon Painting may text me about this estimate. Message and data rates may apply; reply STOP to opt out. (Optional; we can still call or email.)</span>
-          </label>
-        </div>
-      )}
+          {stage === 1 && (
+            <section className={styles.panelIn} key="s1">
+              <h1 ref={headingRef} tabIndex={-1} className={styles.h}>Add a few photos</h1>
+              <p className="muted">Photos give you a more accurate estimate. One wide shot of each wall or side of the house, plus close-ups of any damage.</p>
+              <label className={styles.drop}>
+                <input className="sr-only" type="file" accept="image/*,.heic,.heif" multiple onChange={(e) => { addPhotos(e.target.files); e.target.value = ''; }} />
+                <span className={styles.dropIcon} aria-hidden="true">
+                  <svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z" /><circle cx="12" cy="13" r="3.5" /></svg>
+                </span>
+                <strong>Take or choose photos</strong>
+                <span className="muted">{photos.length} of {MAX_PHOTOS} · up to {MAX_MB} MB each</span>
+              </label>
+              {photoError && <p className={styles.err} role="alert">{photoError}</p>}
+              {photos.length > 0 && (
+                <ul className={styles.thumbs}>
+                  {photos.map((p) => (
+                    <li key={p.id} className={styles.thumb}>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={p.url} alt={`Your photo ${p.file.name}`} />
+                      <button type="button" onClick={() => removePhoto(p.id)} aria-label={`Remove ${p.file.name}`}>×</button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {!photos.length && (
+                <div className={styles.later} data-open={laterOpen || undefined}>
+                  {!laterOpen ? (
+                    <button type="button" className={styles.laterBtn} onClick={() => { setLaterOpen(true); setLater(later ?? { channel: 'sms', smsConsent: false }); }}>
+                      <strong>No photos handy? Remind me later</strong>
+                      <span>Get your estimate now and send photos when you can.</span>
+                    </button>
+                  ) : (
+                    <fieldset className="stack" style={{ '--gap': '12px' } as React.CSSProperties}>
+                      <legend><strong>How should we remind you?</strong></legend>
+                      <div className={styles.pills}>
+                        {([['sms', 'Text message (best)'], ['email', 'Email']] as const).map(([v, l]) => (
+                          <label key={v} className={styles.pill} data-on={later?.channel === v || undefined}>
+                            <input type="radio" name="remind" checked={later?.channel === v} onChange={() => setLater({ channel: v, smsConsent: false })} />{l}
+                          </label>
+                        ))}
+                      </div>
+                      {later?.channel === 'sms' && (
+                        <label className={styles.check}>
+                          <input type="checkbox" checked={!!later.smsConsent} onChange={(e) => setLater({ channel: 'sms', smsConsent: e.target.checked })} />
+                          <span>{PHOTO_REMINDER_SMS_TEXT_V1}</span>
+                        </label>
+                      )}
+                      <p className="muted" style={{ fontSize: '0.9rem' }}>We’ll use the {later?.channel === 'sms' ? 'mobile number' : 'email'} you give us at the end. A few reminders at most, and you can stop them any time.</p>
+                      <button type="button" className={styles.linkBtn} onClick={() => { setLaterOpen(false); setLater(null); }}>Never mind, I’ll add photos now</button>
+                    </fieldset>
+                  )}
+                </div>
+              )}
+              <p className="muted" style={{ fontSize: '0.86rem' }}>Your photos stay private. We only use them for your estimate and never publish them without asking you.</p>
+              <Nav error={error} onBack={back} onNext={nextFromPhotos} nextLabel={photos.length ? 'Continue' : later ? 'Continue without photos' : testMode ? 'Continue (test: no photos)' : 'Continue'} />
+            </section>
+          )}
 
-      {step === 4 && (
-        <div className="stack" style={{ '--gap': '18px' } as React.CSSProperties}>
-          <h1 ref={headingRef} tabIndex={-1} className={styles.h}>Check and send</h1>
-          <dl className={styles.summary}>
-            <div><dt>Project</dt><dd>{types.map((t) => branchTitles[t]).join(', ')} · built {pre1978.toLowerCase()}</dd></div>
-            <div><dt>Photos</dt><dd>{photos.length}</dd></div>
-            {questions.filter((q) => answers[q.id] && String(answers[q.id]).length).map((q) => (
-              <div key={q.id}><dt>{q.label}</dt><dd>{Array.isArray(answers[q.id]) ? (answers[q.id] as string[]).join(', ') : answers[q.id]}</dd></div>
-            ))}
-            {notes && <div><dt>Notes</dt><dd>{notes}</dd></div>}
-            <div><dt>Contact</dt><dd>{contact.name} · {contact.phone} · {contact.email} · prefers {contact.contactPref.toLowerCase()}</dd></div>
-            <div><dt>Where</dt><dd>{contact.address}, {towns.find((t) => t.slug === contact.town)?.name ?? 'another town'}</dd></div>
-            <div><dt>Timeline</dt><dd>{contact.timeline}{priority ? ' · priority scheduling' : ''}</dd></div>
-          </dl>
-          <p className="muted" style={{ fontSize: '0.92rem' }}>
-            By sending, you agree that we may use these details and photos to prepare your estimate. See our privacy policy (draft). Next you’ll see a preliminary price range. It is an estimate, not a final price.
-          </p>
-        </div>
-      )}
+          {stage === 2 && cur && (
+            <section className={styles.panelIn} key={`q-${cur.id}`}>
+              <p className={styles.kicker}>{cur.branch === 'common' ? 'Almost done' : branchTitles[cur.branch]} · question {qi + 1} of {queue.length}</p>
+              <h1 ref={headingRef} tabIndex={-1} className={styles.qh}>{cur.label}</h1>
+              {cur.hint && <p className="muted">{cur.hint}</p>}
+              <QuestionCard q={cur} value={answers[cur.id]} onPick={(o) => pick(cur, o)} onSet={(v) => setAnswer(cur.id, v)} onEnter={nextQuestion} />
+              <Nav error={error} onBack={back} onNext={cur.kind === 'choice' ? (answered(cur, answers[cur.id]) ? nextQuestion : undefined) : nextQuestion}
+                nextLabel={answered(cur, answers[cur.id]) || !cur.optional ? 'Continue' : 'Skip'} />
+            </section>
+          )}
 
-      {error && <p className={styles.err} role="alert">{error}</p>}
-      <div className={styles.nav}>
-        {step > 0 ? <button type="button" className="btn" onClick={back}>Back</button> : <span />}
-        <button type="submit" className="btn btn-primary">{step === STEPS.length - 1 ? (testMode ? 'Send test request' : 'Send and see my estimate') : 'Continue'}</button>
+          {stage === 3 && (
+            <section className={styles.panelIn} key="s3">
+              <h1 ref={headingRef} tabIndex={-1} className={styles.h}>Where should we send your estimate?</h1>
+              <p className="muted">We use these to send your estimate and follow up about your project. Your address stays private.</p>
+              {testMode && (
+                <div className={styles.testBar}>
+                  Test mode: test contact details are filled in. <button type="button" className="btn" style={{ minHeight: 36, marginLeft: 8 }} onClick={() => { setContact(TEST_CONTACT); submit(TEST_CONTACT); }}>Skip to the estimate</button>
+                </div>
+              )}
+              <form className="stack" style={{ '--gap': '14px' } as React.CSSProperties} onSubmit={(e) => { e.preventDefault(); submit(); }} noValidate>
+                <div className={styles.two}>
+                  <TextField id="first" label="First name" autoComplete="given-name" value={contact.first} onChange={(v) => setContact({ ...contact, first: v })} />
+                  <TextField id="last" label="Last name" autoComplete="family-name" value={contact.last} onChange={(v) => setContact({ ...contact, last: v })} />
+                </div>
+                <div className={styles.two}>
+                  <TextField id="phone" label="Mobile phone" type="tel" autoComplete="tel" value={contact.phone} onChange={(v) => setContact({ ...contact, phone: v })} />
+                  <TextField id="email" label="Email" type="email" autoComplete="email" value={contact.email} onChange={(v) => setContact({ ...contact, email: v })} />
+                </div>
+                <div className={styles.two}>
+                  <TextField id="address" label="Project address" autoComplete="street-address" value={contact.address} onChange={(v) => setContact({ ...contact, address: v })} />
+                  <div className="field">
+                    <label htmlFor="town">Town</label>
+                    <select id="town" value={contact.town} onChange={(e) => setContact({ ...contact, town: e.target.value })}>
+                      <option value="">Choose…</option>
+                      {towns.map((t) => <option key={t.slug} value={t.slug}>{t.name}</option>)}
+                      <option value="other">Another town</option>
+                    </select>
+                  </div>
+                </div>
+                {contact.town === 'other' && <p className={styles.notice}>We mainly work within about 40 minutes of Holland. Send it anyway and we’ll tell you honestly whether we can help.</p>}
+                <details className={styles.more}>
+                  <summary>Contact preferences (optional)</summary>
+                  <div className="stack" style={{ '--gap': '12px', marginTop: 12 } as React.CSSProperties}>
+                    <div className={styles.two}>
+                      <div className="field">
+                        <label htmlFor="pref">Best way to reach you</label>
+                        <select id="pref" value={contact.contactPref} onChange={(e) => setContact({ ...contact, contactPref: e.target.value })}>
+                          {CONTACT_PREFS.map((o) => <option key={o}>{o}</option>)}
+                        </select>
+                      </div>
+                      <div className="field">
+                        <label htmlFor="heard">How did you hear about us?</label>
+                        <select id="heard" value={src ? 'code' : contact.heard} disabled={!!src} onChange={(e) => setContact({ ...contact, heard: e.target.value })}>
+                          {src ? <option value="code">Scanned code {src}</option> : <option value="">Choose…</option>}
+                          {['Google', 'Friend or neighbor', 'Yard sign', 'Paint can label', 'Saw the truck', 'Facebook or Nextdoor', 'Paint store', 'Realtor or property manager', 'Other'].map((o) => <option key={o}>{o}</option>)}
+                        </select>
+                      </div>
+                    </div>
+                    <label className={styles.check}>
+                      <input type="checkbox" checked={contact.smsOk} onChange={(e) => setContact({ ...contact, smsOk: e.target.checked })} />
+                      <span>Paragon Painting may text me about this estimate. Message and data rates may apply; reply STOP to opt out.</span>
+                    </label>
+                  </div>
+                </details>
+                <p className="muted" style={{ fontSize: '0.88rem' }}>By continuing, you agree we may use these details and photos to prepare your estimate. Your estimate is a preliminary range, not a final price.</p>
+                <Nav error={error} onBack={back} submit nextLabel={testMode ? 'See the test estimate' : 'See my estimate'} />
+              </form>
+            </section>
+          )}
+        </div>
+
+        {(stage === 2 || stage === 3) && (
+          <aside className={styles.notesWrap} aria-label="Your project so far">
+            <button type="button" className={styles.notesToggle} aria-expanded={notesOpen} onClick={() => setNotesOpen(!notesOpen)}>
+              Your project · {queue.filter((q) => answered(q, answers[q.id])).length} answers <span aria-hidden="true">{notesOpen ? '▴' : '▾'}</span>
+            </button>
+            <div className={styles.notesBody} data-open={notesOpen || undefined}>{notes}</div>
+          </aside>
+        )}
       </div>
-    </form>
-  );
-}
-
-function TextField({ id, label, hint, type = 'text', autoComplete, value, onChange }: { id: string; label: string; hint?: string; type?: string; autoComplete?: string; value: string; onChange: (v: string) => void }) {
-  return (
-    <div className="field">
-      <label htmlFor={id}>{label}</label>
-      <input id={id} type={type} autoComplete={autoComplete} value={value} onChange={(e) => onChange(e.target.value)} aria-describedby={hint ? `${id}-hint` : undefined} />
-      {hint && <span id={`${id}-hint`} className="hint">{hint}</span>}
+      {stage === 0 && <p className="muted" style={{ fontSize: '0.9rem', marginTop: 8 }}>Prefer to talk? <Link href="/contact">Call or email us</Link>.</p>}
     </div>
   );
 }
 
-function QuestionField({ q, value, onChange }: { q: Question; value: string | string[] | undefined; onChange: (v: string | string[]) => void }) {
-  if (q.kind === 'number' || q.kind === 'text') {
+function Progress({ pct, stage }: { pct: number; stage: number }) {
+  return (
+    <div className={styles.prog}>
+      <div className={styles.progTop}>
+        <span className={styles.progStage}>{STAGES[stage]}</span>
+        <span className={styles.progPct} aria-hidden="true">{pct}%</span>
+      </div>
+      <div className={styles.progTrack} role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Estimate progress">
+        <span className={styles.progFill} style={{ width: `${Math.max(pct, 3)}%` }} />
+      </div>
+      <ol className={styles.progSteps}>
+        {STAGES.map((s, i) => <li key={s} data-state={i < stage ? 'done' : i === stage ? 'current' : 'todo'}>{s}</li>)}
+      </ol>
+    </div>
+  );
+}
+
+function Nav({ error, onBack, onNext, nextLabel, submit }: { error: string; onBack?: () => void; onNext?: () => void; nextLabel: string; submit?: boolean }) {
+  return (
+    <>
+      {error && <p className={styles.err} role="alert">{error}</p>}
+      <div className={styles.nav}>
+        {onBack ? <button type="button" className="btn" onClick={onBack}>Back</button> : <span />}
+        {submit ? <button type="submit" className="btn btn-primary">{nextLabel}</button>
+          : onNext ? <button type="button" className="btn btn-primary" onClick={onNext}>{nextLabel}</button> : <span />}
+      </div>
+    </>
+  );
+}
+
+function QuestionCard({ q, value, onPick, onSet, onEnter }: { q: Q; value: string | string[] | undefined; onPick: (o: string) => void; onSet: (v: string) => void; onEnter: () => void }) {
+  if (q.kind === 'number') {
+    const n = Number(value ?? '') || 0;
+    const min = q.min ?? 0, max = q.max ?? 99;
+    const set = (x: number) => onSet(String(Math.min(max, Math.max(min, x))));
     return (
-      <div className="field">
-        <label htmlFor={q.id}>{q.label}</label>
-        {q.hint && <span className="hint">{q.hint}</span>}
-        {q.kind === 'number'
-          ? <input id={q.id} type="number" inputMode="numeric" min={q.min} max={q.max} value={(value as string) ?? ''} onChange={(e) => onChange(e.target.value)} style={{ maxWidth: 160 }} />
-          : <input id={q.id} type="text" value={(value as string) ?? ''} onChange={(e) => onChange(e.target.value)} />}
+      <div className={styles.numberQ}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        {q.image && <img src={q.image} alt="" className={styles.numberImg} />}
+        <div className={styles.stepper}>
+          <button type="button" onClick={() => set((value === undefined || value === '' ? min + 1 : n) - 1)} aria-label="One less">−</button>
+          <input aria-label={q.label} inputMode="numeric" value={value ?? ''} placeholder="0"
+            onChange={(e) => onSet(e.target.value.replace(/\D/g, '').slice(0, 3))} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); onEnter(); } }} />
+          <button type="button" onClick={() => set((value === undefined || value === '' ? min - 1 : n) + 1)} aria-label="One more">+</button>
+        </div>
       </div>
     );
   }
+  if (q.kind === 'text') {
+    return <textarea className={styles.textQ} aria-label={q.label} value={(value as string) ?? ''} maxLength={1500} onChange={(e) => onSet(e.target.value)} />;
+  }
   const multi = q.kind === 'multi';
   const arr = (Array.isArray(value) ? value : []) as string[];
+  const withImages = !!q.images && Object.keys(q.images).length > 0;
   return (
-    <fieldset className="field">
-      <legend>{q.label}</legend>
-      {q.hint && <span className="hint">{q.hint}</span>}
-      <div className={styles.pills}>
-        {q.options.map((o) => {
-          const on = multi ? arr.includes(o) : value === o;
-          return (
-            <label key={o} className={styles.pill} data-on={on || undefined}>
-              <input type={multi ? 'checkbox' : 'radio'} name={q.id} checked={on}
-                onChange={(e) => onChange(multi ? (e.target.checked ? [...arr, o] : arr.filter((x) => x !== o)) : o)} />
-              {o}
-            </label>
-          );
-        })}
-      </div>
-    </fieldset>
+    <div className={withImages ? styles.optGrid : styles.optList} role={multi ? 'group' : 'radiogroup'} aria-label={q.label}>
+      {q.options.map((o, i) => {
+        const on = multi ? arr.includes(o) : value === o;
+        const img = q.images?.[o];
+        const [main, sub] = [short(o), o.match(/\((.*)\)$/)?.[1] ?? o.split(' – ')[1] ?? ''];
+        return (
+          <button key={o} type="button" role={multi ? 'checkbox' : 'radio'} aria-checked={on} className={styles.opt} data-on={on || undefined}
+            data-img={withImages || undefined} style={{ animationDelay: `${i * 35}ms` }} onClick={() => onPick(o)}>
+            {withImages && (img
+              // eslint-disable-next-line @next/next/no-img-element
+              ? <img src={img} alt="" />
+              : <span className={styles.optNoImg} aria-hidden="true">{main.slice(0, 1)}</span>)}
+            <span className={styles.optText}><strong>{main}</strong>{sub && <span>{sub}</span>}</span>
+            <span className={styles.tick} aria-hidden="true" />
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function ProjectNotes({ types, queue, answers, photos, later, onEdit }: {
+  types: ProjectType[]; queue: Q[]; answers: Answers; photos: number; later: { channel: string } | null; onEdit: (i: number) => void;
+}) {
+  return (
+    <div className={styles.notes}>
+      <p className={styles.notesHead}>Your project</p>
+      <p className={styles.notesTitle}>{types.map((t) => branchTitles[t]).join(' + ')}{types.length === 1 && types[0] !== 'other' && types[0] !== 'commercial' ? ' painting' : ''}</p>
+      <ul>
+        <li className={styles.noteLine}><span className={styles.noteTick} aria-hidden="true">✓</span>Photos: {photos ? `${photos} added` : later ? `later, by ${later.channel === 'sms' ? 'text' : 'email'}` : 'none yet'}</li>
+        {queue.map((q, i) => answered(q, answers[q.id]) && q.id !== '_notes' && (
+          <li key={q.id} className={styles.noteLine}>
+            <button type="button" onClick={() => onEdit(i)} title="Change this answer">
+              <span className={styles.noteTick} aria-hidden="true">✓</span>{q.summary}: <em>{shown(answers[q.id])}</em>
+            </button>
+          </li>
+        ))}
+      </ul>
+      <p className={styles.notesHint}>Tap a line to change it.</p>
+    </div>
+  );
+}
+
+function TextField({ id, label, type = 'text', autoComplete, value, onChange }: { id: string; label: string; type?: string; autoComplete?: string; value: string; onChange: (v: string) => void }) {
+  return (
+    <div className="field">
+      <label htmlFor={id}>{label}</label>
+      <input id={id} type={type} autoComplete={autoComplete} value={value} onChange={(e) => onChange(e.target.value)} />
+    </div>
   );
 }

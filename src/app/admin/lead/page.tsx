@@ -5,6 +5,7 @@ import { Suspense, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { doc, getDoc, type DocumentData } from 'firebase/firestore';
 import { getDownloadURL, ref } from 'firebase/storage';
+import { httpsCallable } from 'firebase/functions';
 import { RollerLoader } from '@/components/RollerLoader';
 import { firebase } from '@/lib/firebase';
 import { friendlyAuthError, useStaff, isOfficeRole } from '@/lib/staff';
@@ -82,6 +83,7 @@ function Lead() {
         </div>
 
         <h2 style={{ fontSize: '1.4rem' }}>Photos</h2>
+        <PhotoRequest id={id} req={req} />
         {photos.length ? (
           <div className={styles.photos}>
             {photos.map((u, i) => u ? (
@@ -97,3 +99,36 @@ function Lead() {
     </section>
   );
 }
+
+/** "Remind me later": photos requested from the customer, and the reminders (functions/src/photoRequests.ts). */
+function PhotoRequest({ id, req }: { id: string; req: DocumentData }) {
+  const pr = req.photoRequest as { channel?: string; sent?: number; stopped?: boolean; stoppedBy?: string | null; lastError?: string | null; nextAt?: { toDate(): Date } | null } | null | undefined;
+  const [stopped, setStopped] = useState(!!pr?.stopped);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState('');
+  if (!pr && req.photoStatus !== 'awaiting') return null;
+  const awaiting = req.photoStatus === 'awaiting';
+  async function toggle() {
+    setBusy(true); setMsg('');
+    try { await httpsCallable(firebase().functions, 'photoRequestAction')({ id, action: stopped ? 'resume' : 'stop' }); setStopped(!stopped); }
+    catch (e) { setMsg(friendlyAuthError(e)); } finally { setBusy(false); }
+  }
+  return (
+    <div className={styles.panel} style={{ borderLeft: `4px solid ${awaiting ? 'var(--ochre)' : 'var(--ok)'}` }}>
+      <p><strong>{awaiting ? 'Photos requested — awaiting customer' : 'Photos received from the customer'}</strong></p>
+      {pr && (
+        <p className="muted" style={{ fontSize: '0.92rem', marginTop: 6 }}>
+          Asked to be reminded by {pr.channel === 'sms' ? 'text (agreed to text reminders)' : 'email'}.
+          {pr.channel === 'sms' && ' Texting isn’t set up on the website yet, so reminders go by email: text them yourself if you can.'}
+          {' '}Reminders sent: {pr.sent ?? 0}.
+          {awaiting && !stopped && pr.nextAt && ` Next: ${pr.nextAt.toDate().toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}.`}
+          {stopped && ` Reminders stopped${pr.stoppedBy ? ` (${pr.stoppedBy})` : ''}.`}
+          {pr.lastError && ` Last problem: ${pr.lastError}.`}
+        </p>
+      )}
+      {awaiting && pr && <button className="btn" style={{ marginTop: 10 }} disabled={busy} onClick={toggle}>{stopped ? 'Resume reminders' : 'Stop reminders'}</button>}
+      {msg && <p role="alert">{msg}</p>}
+    </div>
+  );
+}
+

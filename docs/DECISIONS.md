@@ -61,6 +61,10 @@
 
 | 2026-12-16 | **Customer portal sign-in by 6-digit code too** (owner: don't make people leave the website for a link). Replaces the emailed link. Codes only where needed: portal and colour tool; staff keep passwords | Server signs a Firebase token (needs Token Creator on the functions' account) |
 
+| 2026-12-16 | **Estimate v2** (owner's brief): a short step-by-step journey with picture choices, a progress bar and a "Your project" notepad; a branch of questions for each of the 6 types; "Remind me later" for photos; test mode with email previews; customer confirmation email | Existing pricing kept; missing rates (fence, commercial, crown, wainscoting, windows, railings) are owner-set, default "priced after a visit" |
+| 2026-12-16 | **Texts not built yet**: an SMS provider (e.g. Twilio plus US carrier registration) costs money, so the owner decides first. Text-reminder consent is recorded; reminders go by email | See docs/WEBSITE-FEATURES.md "Costs" |
+| 2026-12-16 | **Invitations** for staff and owners: an emailed/texted link, 7 days, works once; owners only; at most 2 owners, checked again when the link is used | Dad = owner, brother = staff |
+
 ## Still open
 - Domain name (check availability; short and spellable matters more than including "network")
 - The three crew members' employment status (W-2?)

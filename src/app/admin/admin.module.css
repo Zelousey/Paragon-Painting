@@ -219,3 +219,7 @@
 /* How busy are we? reminder */
 .alertBar { margin: -4px 0 14px; padding: 12px 14px; border-radius: 10px; background: #fdecea; border: 1px solid #f2b8b5; color: #7a1c15; }
 .panel[data-alert] { border: 2px solid #e57368; }
+.inviteMade { margin-top: 14px; padding: 14px; border-radius: 10px; background: #eef5ff; border: 1px solid #c9dbf5; display: grid; gap: 10px; }
+.inviteMade input { font-size: 0.9rem; }
+.inviteList { list-style: none; padding: 0; margin: 14px 0 0; display: grid; gap: 8px; }
+.inviteList li { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 0; border-top: 1px solid var(--line-soft); }

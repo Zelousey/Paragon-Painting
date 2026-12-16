@@ -8,7 +8,7 @@ export const metadata: Metadata = { title: 'Get an estimate', description: 'Send
 export default function EstimatePage() {
   return (
     <section className="section" style={{ paddingTop: 40 }}>
-      <div className="wrap" style={{ maxWidth: 760 }}>
+      <div className="wrap" style={{ maxWidth: 1080 }}>
         <Suspense fallback={<RollerLoader />}>
           <EstimateForm />
         </Suspense>

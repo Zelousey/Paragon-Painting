@@ -15,7 +15,7 @@ import styles from './admin.module.css';
 
 type Lead = {
   id: string; ref: string; customerName: string; townSlug: string; projectTypes: ProjectType[];
-  photoCount: number; leadSafeFlag: boolean; source: string | null; heard: string | null; status: string; createdAt: Timestamp | null;
+  photoCount: number; photoStatus?: string; leadSafeFlag: boolean; source: string | null; heard: string | null; status: string; createdAt: Timestamp | null;
   estimate?: { low: number; high: number; priced: boolean }; followUp?: { choice: string };
 };
 
@@ -70,7 +70,7 @@ function Dashboard({ role }: { role: string }) {
                   {leads.map((l) => (
                     <tr key={l.id}>
                       <td className={styles.mono}><Link href={`/admin/lead?id=${l.id}`}>{l.ref}</Link></td>
-                      <td>{l.customerName}{l.followUp && <span className={styles.flag} style={{ marginLeft: 6 }}>{l.followUp.choice === 'inspection' ? 'Wants visit' : 'Wants exact price'}</span>}</td><td>{townName(l.townSlug)}</td><td>{typesLabel(l.projectTypes)}</td><td>{l.estimate?.priced ? `$${l.estimate.low.toLocaleString()}–$${l.estimate.high.toLocaleString()}` : '–'}</td><td>{l.photoCount}</td>
+                      <td>{l.customerName}{l.followUp && <span className={styles.flag} style={{ marginLeft: 6 }}>{l.followUp.choice === 'inspection' ? 'Wants visit' : 'Wants exact price'}</span>}</td><td>{townName(l.townSlug)}</td><td>{typesLabel(l.projectTypes)}</td><td>{l.estimate?.priced ? `$${l.estimate.low.toLocaleString()}–$${l.estimate.high.toLocaleString()}` : '–'}</td><td>{l.photoStatus === 'awaiting' ? <span className={styles.flag} title="Photos requested — awaiting customer">Awaiting photos</span> : l.photoCount}</td>
                       <td>{l.leadSafeFlag ? <span className={styles.flag}>Pre-1978</span> : '–'}</td>
                       <td className="muted">{l.source ?? l.heard ?? '–'}</td>
                       <td><span className={styles.status} data-s={statusLabel[l.status] ?? l.status}>{statusLabel[l.status] ?? l.status}</span></td>
@@ -82,13 +82,68 @@ function Dashboard({ role }: { role: string }) {
             </div>
           )}
         </section>
-        {role === 'owner' && <StaffRoles />}
         <CapacitySample />
     </>
   );
 }
 
-function StaffRoles() {
+/** Owner: invite someone (an emailed or texted link; functions/src/invites.ts). */
+export function InviteStaff() {
+  const [email, setEmail] = useState('');
+  const [name, setName] = useState('');
+  const [role, setRole] = useState<'owner' | 'crew'>('crew');
+  const [made, setMade] = useState<{ link: string; emailed: boolean; email: string } | null>(null);
+  const [pending, setPending] = useState<{ id: string; email: string; role: string; name: string; expires: number }[]>([]);
+  const [msg, setMsg] = useState('');
+  const [busy, setBusy] = useState(false);
+  const call = (data: unknown) => httpsCallable<unknown, Record<string, unknown>>(firebase().functions, 'staffInvites')(data);
+  const load = () => call({ action: 'list' }).then((r) => setPending(r.data.invites as typeof pending)).catch(() => undefined);
+  useEffect(() => { load(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  async function create(e: React.FormEvent) {
+    e.preventDefault(); setBusy(true); setMsg(''); setMade(null);
+    try {
+      const r = await call({ action: 'create', email, name, role });
+      setMade({ link: r.data.link as string, emailed: !!r.data.emailed, email }); setEmail(''); setName(''); load();
+    } catch (err) { setMsg(friendlyAuthError(err)); } finally { setBusy(false); }
+  }
+  const text = made ? `You're invited to the Paragon Painting dashboard. Open this link and choose a password: ${made.link}` : '';
+  return (
+    <section className={styles.panel}>
+      <div className={styles.panelHead}><h2>Invite someone</h2><span className="muted">They open a link and choose a password</span></div>
+      <form onSubmit={create} style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'end' }}>
+        <div className="field" style={{ flex: '1 1 240px' }}><label htmlFor="ie">Their email</label><input id="ie" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></div>
+        <div className="field" style={{ flex: '1 1 160px' }}><label htmlFor="in">Their name</label><input id="in" value={name} maxLength={60} onChange={(e) => setName(e.target.value)} /></div>
+        <div className="field"><label htmlFor="ir">Role</label><select id="ir" value={role} onChange={(e) => setRole(e.target.value as 'owner' | 'crew')}><option value="crew">Staff (jobs, checklists, pictures)</option><option value="owner">Owner (everything)</option></select></div>
+        <button className="btn btn-primary" disabled={busy}>{busy ? 'Creating…' : 'Create invitation'}</button>
+      </form>
+      {msg && <p role="alert" style={{ marginTop: 8 }}>{msg}</p>}
+      {made && (
+        <div className={styles.inviteMade} role="status">
+          <p><strong>Invitation ready for {made.email}.</strong> {made.emailed ? 'We emailed it to them. You can also text them the link:' : 'Email isn’t set up, so send them this link yourself (text or email):'}</p>
+          <input readOnly value={made.link} onFocus={(e) => e.target.select()} aria-label="Invitation link" />
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+            <button className="btn" onClick={() => navigator.clipboard?.writeText(made.link).then(() => setMsg('Link copied.'))}>Copy link</button>
+            <a className="btn" href={`sms:?&body=${encodeURIComponent(text)}`}>Text it</a>
+            <a className="btn" href={`mailto:${made.email}?subject=${encodeURIComponent('Paragon Painting dashboard')}&body=${encodeURIComponent(text)}`}>Email it</a>
+          </div>
+          <p className="muted" style={{ fontSize: '0.88rem' }}>The link works once, for 7 days.</p>
+        </div>
+      )}
+      {pending.length > 0 && (
+        <ul className={styles.inviteList}>
+          {pending.map((i) => (
+            <li key={i.id}>
+              <span>{i.name || i.email} · {i.role === 'owner' ? 'Owner' : 'Staff'} · waiting, expires {new Date(i.expires).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</span>
+              <button className="btn" onClick={() => call({ action: 'cancel', id: i.id }).then(load)}>Cancel</button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+export function StaffRoles() {
   const [email, setEmail] = useState('');
   const [role, setRole] = useState('crew');
   const [name, setName] = useState('');
@@ -104,14 +159,14 @@ function StaffRoles() {
   }
   return (
     <section className={styles.panel}>
-      <div className={styles.panelHead}><h2>Owner &amp; staff access</h2><span className="muted">Two owners and one staff member</span></div>
+      <div className={styles.panelHead}><h2>Change someone’s access</h2><span className="muted">Two owners and one staff member</span></div>
       <form onSubmit={save} style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'end' }}>
         <div className="field" style={{ flex: '1 1 240px' }}><label htmlFor="se">Their email</label><input id="se" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></div>
         <div className="field" style={{ flex: '1 1 160px' }}><label htmlFor="sn">Name (shown on jobs)</label><input id="sn" value={name} maxLength={60} onChange={(e) => setName(e.target.value)} /></div>
         <div className="field"><label htmlFor="sr">Role</label><select id="sr" value={role} onChange={(e) => setRole(e.target.value)}><option value="crew">Staff (jobs, checklists, pictures)</option><option value="owner">Owner (everything)</option><option value="none">Remove access</option></select></div>
         <button className="btn btn-primary" disabled={busy}>Save</button>
       </form>
-      <p className="muted" style={{ marginTop: 10, fontSize: '0.9rem' }}>Create the person’s account first in Firebase console → Authentication → Add user. They sign in with that email and password.</p>
+      <p className="muted" style={{ marginTop: 10, fontSize: '0.9rem' }}>For someone who already has an account. New people: use “Invite someone” above.</p>
       {msg && <p role="status" style={{ marginTop: 8 }}>{msg}</p>}
     </section>
   );

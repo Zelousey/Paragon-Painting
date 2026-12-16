@@ -9,6 +9,7 @@ import { mainPhone } from '@/content/site';
 import { CountUp } from '@/components/CountUp';
 import { WaitTime } from '@/components/WaitTime';
 import { ESTIMATE_DISCLAIMER, type PreliminaryEstimate } from '../../../shared/pricing';
+import type { MailPreview } from '@/lib/submitEstimate';
 import styles from './estimate.module.css';
 
 const money = (n: number) => n.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
@@ -21,8 +22,9 @@ export const AFTER_SUBMIT =
  * What the customer sees after sending: first a notice that the price is only an estimate (they
  * must acknowledge it), then the range and two follow-up choices.
  */
-export function EstimateResult({ name, refNo, id, estimate, test, contactPref, photoCount, onAgain }: {
-  name: string; refNo: string; id: string; estimate: PreliminaryEstimate | null; test: boolean; contactPref: string; photoCount: number; onAgain?: () => void;
+export function EstimateResult({ name, refNo, id, estimate, test, contactPref, photoCount, photoUrl, preview, summary, onAgain }: {
+  name: string; refNo: string; id: string; estimate: PreliminaryEstimate | null; test: boolean; contactPref: string; photoCount: number;
+  photoUrl?: string | null; preview?: MailPreview[] | null; summary?: { types: string[]; lines: { label: string; value: string }[] }; onAgain?: () => void;
 }) {
   const [ack, setAck] = useState(false);
   const [sent, setSent] = useState<'' | 'more_accurate' | 'inspection'>('');
@@ -56,7 +58,7 @@ export function EstimateResult({ name, refNo, id, estimate, test, contactPref, p
         </svg>
         <div>
           <p className={styles.kicker}>Request received{refNo ? ` · ${refNo}` : ''}</p>
-          <h1 id="done-h" className={styles.h} tabIndex={-1}>Your estimate has been submitted!</h1>
+          <h1 id="done-h" className={styles.h} tabIndex={-1}>{priced ? 'Your project estimate is ready!' : 'Your request is in!'}</h1>
           <p className={styles.successText}>Thank you, {name.split(' ')[0] || 'and welcome'}. {AFTER_SUBMIT}</p>
         </div>
       </section>
@@ -80,6 +82,12 @@ export function EstimateResult({ name, refNo, id, estimate, test, contactPref, p
           <p>Based on your project details, your estimated project cost is approximately {money(estimate.low)} to {money(estimate.high)}. This is an <strong>estimate, not a final price</strong>: it may change once we review your photos or see the project in person.</p>
           {estimate.needsVisit.length > 0 && <p className={styles.notice}>{estimate.needsVisit.join(' ')} That part isn’t included above.</p>}
           <WaitTime />
+          {summary && (
+            <details className={styles.breakdown}>
+              <summary>Your project: {summary.types.join(' + ')}</summary>
+              <ul>{summary.lines.map((l) => <li key={l.label}><span>{l.label}</span><span>{l.value}</span></li>)}</ul>
+            </details>
+          )}
           {test && (
             <details open className={styles.breakdown}>
               <summary>How this was worked out (staff only)</summary>
@@ -110,6 +118,23 @@ export function EstimateResult({ name, refNo, id, estimate, test, contactPref, p
             <button className="btn" disabled={busy} onClick={() => follow('inspection')}>Request an in-person inspection</button>
           </div>
           {error && <p className={styles.err} role="alert">{error}</p>}
+        </section>
+      )}
+      {photoUrl && (
+        <p className={styles.notice}>
+          {photoCount ? 'Want to send more photos later? ' : 'When you have photos, add them here (we’ll also email you this link): '}
+          <a href={photoUrl}>Add photos to this estimate</a>
+        </p>
+      )}
+      {preview && preview.length > 0 && (
+        <section className={styles.preview} aria-labelledby="pv-h">
+          <h2 id="pv-h">Emails this would send (test mode: none were sent)</h2>
+          {preview.map((m) => (
+            <details key={m.to}>
+              <summary><strong>{m.to}</strong> · {m.subject}</summary>
+              <pre>{m.text}</pre>
+            </details>
+          ))}
         </section>
       )}
       {sent && (
