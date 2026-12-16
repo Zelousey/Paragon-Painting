@@ -142,6 +142,16 @@ change the order with the dashboard's Projects editor or a Firestore edit, not t
 
 ---
 
+## 4b. Owner / Staff / Customer (2026-12-16)
+- **Owner** (`owner`, and legacy `admin`; `isOwnerRole`): everything. Today shows owner shortcuts (+ New job, Leads, Calendar, Jobs) and "How busy are we?". Leads, Estimates, Checklist templates, Projects & map and Settings are owner-only in the menu.
+- **Staff** (`crew`): Today (their jobs today), Jobs, Before & After, Calendar. They see **every** job and its checklists, photos and updates (rules `canSeeJob` = office or crew), never `private/office` (money and internal notes), leads, estimates or settings.
+- **Customer**: the portal (emailed link).
+- Accounts: two owners plus one staff member. `setStaffRole` lets an owner make one more owner (max 2) or staff; the dashboard box is "Owner & staff access".
+- **Testing without extra accounts**: owners get a "View as: Owner / Staff / Customer" switch (sidebar and the phone's More sheet). Staff mode is display only, kept in localStorage `paragon.viewAs`, with a banner and "Back to the owner view". Customer: on any job, "See what the customer sees" opens `/portal/job?id=…` in preview mode (office read access; no message box).
+- **Before & After pictures** (`/admin/photos`, formerly Photos): pick the job (current jobs first, yours first); big "Add BEFORE pictures" / "Add AFTER pictures" buttons (several at once) and "Other job-site pictures". Each of today's jobs has a "Before & After pictures" button.
+- **Special requests**: on a job's checklist, an owner adds a one-off item (`specialItem`, `special: true`). It shows first with a "★ Special request from …" tag. Today shows "★ n special" on that checklist. Staff tick it like any item.
+- **Estimates → Accuracy**: plain-language sentence plus "Website estimates run… x% low/high", "How far off, usually ±y%", "Price landed in the range".
+
 ## 5. The colour tool: AI makeover (rebuilt 2026-12-16)
 
 The on-device tap-to-select tool (SegFormer + SlimSAM in the browser, Dec 14–15) was replaced at the

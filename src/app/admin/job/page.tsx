@@ -192,6 +192,7 @@ function JobView({ staff }: { staff: StaffUser }) {
         )}
       </section>
 
+      {office && <p><Link className="btn" href={`/portal/job?id=${job.id}`}>See what the customer sees</Link></p>}
       {office && <CustomerPanel job={job} officeQuote={money_?.quote ?? null} uid={staff.uid} me={me} />}
 
       <section className={styles.panel}>

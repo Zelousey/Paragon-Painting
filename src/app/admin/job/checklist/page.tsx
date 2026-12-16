@@ -10,7 +10,7 @@ import { friendlyAuthError, isOfficeRole } from '@/lib/staff';
 import { displayName, logActivity, saveChecklist, uploadJobPhoto, useStaffDirectory } from '@/lib/jobs';
 import { StaffGate, AdminShell, type StaffUser } from '../../StaffGate';
 import { jobLabel } from '../../../../../shared/jobs';
-import { cannotComplete, categoryLabel, progress, type ChecklistItem, type JobChecklist } from '../../../../../shared/checklists';
+import { cannotComplete, categoryLabel, progress, specialItem, type ChecklistItem, type JobChecklist } from '../../../../../shared/checklists';
 import styles from '../../admin.module.css';
 
 export default function ChecklistPage() {
@@ -37,6 +37,9 @@ function Runner({ staff }: { staff: StaffUser }) {
   const [jobNo, setJobNo] = useState<number | null>(null);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [sTitle, setSTitle] = useState('');
+  const [sDesc, setSDesc] = useState('');
+  const [sReq, setSReq] = useState(true);
   const [uploading, setUploading] = useState<string | null>(null);
   const latest = useRef<JobChecklist | null>(null);
 
@@ -71,6 +74,29 @@ function Runner({ staff }: { staff: StaffUser }) {
       if (activity) await logActivity(jobId, staff.uid, me, 'checklist', activity);
       if (done && !base.completedAt) await logActivity(jobId, staff.uid, me, 'checklist', `Checklist finished: ${base.name}`, false);
     } catch (e) { setError(friendlyAuthError(e)); } finally { setSaving(false); }
+  }
+
+  /** Owner: add a one-off "special request" to this job's checklist. It shows first, marked for the crew. */
+  async function addSpecial(e: React.FormEvent) {
+    e.preventDefault();
+    if (!sTitle.trim()) return;
+    const base = latest.current ?? list!;
+    const item = specialItem(sTitle, sDesc, sReq, me);
+    const next: JobChecklist = { ...base, items: [...base.items, item], completedAt: null };
+    latest.current = next; setList(next); setSaving(true); setError('');
+    try {
+      await saveChecklist(jobId, next, staff.uid);
+      await logActivity(jobId, staff.uid, me, 'checklist', `Special request added to ${base.name}: ${item.title}`);
+      setSTitle(''); setSDesc(''); setSReq(true);
+    } catch (er) { setError(friendlyAuthError(er)); } finally { setSaving(false); }
+  }
+  async function removeSpecial(id: string) {
+    if (!confirm('Remove this special request?')) return;
+    const base = latest.current ?? list!;
+    const items = base.items.filter((i) => i.id !== id);
+    const next: JobChecklist = { ...base, items, completedAt: progress(items).complete ? base.completedAt ?? new Date().toISOString() : null };
+    latest.current = next; setList(next); setSaving(true);
+    try { await saveChecklist(jobId, next, staff.uid); } catch (er) { setError(friendlyAuthError(er)); } finally { setSaving(false); }
   }
 
   function toggle(item: ChecklistItem, checked: boolean) {
@@ -136,14 +162,24 @@ function Runner({ staff }: { staff: StaffUser }) {
           </div>
         </section>
       )}
+      {office && (
+        <form className={`${styles.panel} ${styles.specialForm}`} onSubmit={addSpecial}>
+          <div className={styles.panelHead}><h2>Add a special request</h2><span className="muted">Shows at the top of this checklist, marked for the crew</span></div>
+          <div className="field"><label htmlFor="sp-t">What needs doing</label><input id="sp-t" value={sTitle} maxLength={200} onChange={(e) => setSTitle(e.target.value)} placeholder="e.g. Customer wants the front door done first" /></div>
+          <div className="field"><label htmlFor="sp-d">Details (optional)</label><input id="sp-d" value={sDesc} maxLength={500} onChange={(e) => setSDesc(e.target.value)} /></div>
+          <label className={styles.pick}><input type="checkbox" checked={sReq} onChange={(e) => setSReq(e.target.checked)} /> Must be done before the checklist is finished</label>
+          <button className="btn btn-primary" disabled={!sTitle.trim() || saving} style={{ justifySelf: 'start' }}>Add special request</button>
+        </form>
+      )}
       {error && <p className={styles.preview} role="alert">{error}</p>}
 
       <ol className={styles.items}>
-        {list.items.map((it) => (
-          <li key={it.id} className={styles.item} data-done={it.done}>
+        {[...list.items].sort((a, b) => Number(!!b.special) - Number(!!a.special)).map((it) => (
+          <li key={it.id} className={styles.item} data-done={it.done} data-special={it.special || undefined}>
             <div className={styles.itemHead}>
               <input type="checkbox" id={`c-${it.id}`} checked={it.done} onChange={(e) => toggle(it, e.target.checked)} />
               <label htmlFor={`c-${it.id}`}>
+                {it.special && <span className={styles.specialTag}>★ Special request{it.addedByName ? ` from ${it.addedByName}` : ''}</span>}
                 <strong>{it.title}</strong>
                 {!it.required && <span className="muted"> (optional)</span>}
                 {it.requirePhoto && <span className={styles.flag} style={{ marginLeft: 8 }}>Photo required</span>}
@@ -151,6 +187,7 @@ function Runner({ staff }: { staff: StaffUser }) {
                 {it.done && <span className="muted" style={{ display: 'block', fontSize: '0.85rem' }}>✓ {it.doneByName ?? 'Someone'}{it.doneAt ? `, ${new Date(it.doneAt).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' })}` : ''}</span>}
               </label>
             </div>
+            {office && it.special && <button type="button" className={styles.linkBtnDark} onClick={() => removeSpecial(it.id)}>Remove special request</button>}
             <div className={styles.itemBody}>
               {(it.kind === 'measurement' || it.kind === 'quantity' || it.kind === 'text') && (
                 <div className="field">

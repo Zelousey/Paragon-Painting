@@ -16,13 +16,15 @@ import styles from '../portal.module.css';
 export default function PortalJobPage() {
   const [state] = usePortal();
   if (state.status === 'loading') return <section className="section"><div className="wrap"><RollerLoader label="Loading" /></div></section>;
+  // Owners can preview a job the way its customer sees it (from the job page: "See what the customer sees").
+  if (state.status === 'staff') return <Suspense fallback={<RollerLoader />}><ProjectView uid="" email="" preview /></Suspense>;
   if (state.status !== 'ready') return <section className="section"><div className="wrap"><p>Please <Link href="/portal">sign in to the customer portal</Link> first.</p></div></section>;
   return <Suspense fallback={<RollerLoader />}><ProjectView uid={state.uid} email={state.email} /></Suspense>;
 }
 
 type Update = { id: string; text: string; at: Timestamp | null };
 
-function ProjectView({ uid, email }: { uid: string; email: string }) {
+function ProjectView({ uid, email, preview = false }: { uid: string; email: string; preview?: boolean }) {
   const id = useSearchParams().get('id') ?? '';
   const [job, setJob] = useState<Job | null>(null);
   const [quote, setQuote] = useState<{ quote: number; note: string } | null>(null);
@@ -61,7 +63,8 @@ function ProjectView({ uid, email }: { uid: string; email: string }) {
   return (
     <section className="section">
       <div className="wrap stack" style={{ '--gap': '18px', maxWidth: 820 } as React.CSSProperties}>
-        <p className="eyebrow"><Link href="/portal">Your projects</Link> / {jobLabel(job.number)}</p>
+        {preview && <p className={styles.previewBar}>Customer view (preview). This is what {job.customerName || 'the customer'} sees for this job. <Link href={`/admin/job?id=${id}`}>Back to the job</Link></p>}
+        <p className="eyebrow"><Link href={preview ? `/admin/job?id=${id}` : '/portal'}>{preview ? 'Back to the job' : 'Your projects'}</Link> / {jobLabel(job.number)}</p>
         <h1 className={styles.h}>{job.title}</h1>
         <span className={styles.status}>{statusText(job.status)}</span>
 
@@ -98,7 +101,7 @@ function ProjectView({ uid, email }: { uid: string; email: string }) {
             ))}
             <li ref={end} aria-hidden="true" style={{ listStyle: 'none' }} />
           </ol>
-          <form onSubmit={send} style={{ display: 'grid', gap: 8 }}>
+          {!preview && <form onSubmit={send} style={{ display: 'grid', gap: 8 }}>
             <label htmlFor="msg" className="sr-only">Message</label>
             <textarea id="msg" value={text} maxLength={2000} onChange={(e) => setText(e.target.value)} placeholder="Write a message to Paragon Painting" style={{ minHeight: 80 }} />
             {error && <p className={styles.err} role="alert">{error}</p>}
@@ -106,7 +109,7 @@ function ProjectView({ uid, email }: { uid: string; email: string }) {
               <span className="muted" style={{ fontSize: '0.88rem' }}>For anything urgent, call <a href={`tel:${mainPhone.tel}`}>{mainPhone.display}</a>.</span>
               <button className="btn btn-primary" disabled={busy || !text.trim()}>{busy ? 'Sending…' : 'Send'}</button>
             </div>
-          </form>
+          </form>}
         </div>
 
         <div className={styles.panel}>

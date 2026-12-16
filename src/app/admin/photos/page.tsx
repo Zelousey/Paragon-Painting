@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useMemo, useState } from 'react';
-import { collection, onSnapshot, orderBy, query, where } from 'firebase/firestore';
+import { collection, onSnapshot, orderBy, query } from 'firebase/firestore';
 import { RollerLoader } from '@/components/RollerLoader';
 import { firebase } from '@/lib/firebase';
 import { friendlyAuthError, isOfficeRole } from '@/lib/staff';
@@ -32,16 +32,16 @@ function Photos({ staff }: { staff: StaffUser }) {
   const [picked, setPicked] = useState<string[]>([]);
 
   useEffect(() => {
-    const base = collection(firebase().db, 'jobs');
-    const q = office ? base : query(base, where('assigned', 'array-contains', staff.uid));
-    return onSnapshot(q, (s) => setJobs(s.docs.map((d) => ({ ...(d.data() as Omit<Job, 'id'>), id: d.id })).filter((j) => j.status !== 'cancelled')), (e) => setError(friendlyAuthError(e)));
-  }, [office, staff.uid]);
+    return onSnapshot(collection(firebase().db, 'jobs'), (s) => setJobs(s.docs.map((d) => ({ ...(d.data() as Omit<Job, 'id'>), id: d.id })).filter((j) => j.status !== 'cancelled')), (e) => setError(friendlyAuthError(e)));
+  }, []);
 
   // Current jobs first, then upcoming, then finished (most recent first).
   const sorted = useMemo(() => {
+    // Current jobs first (yours before others), then upcoming, then finished.
     const rank = { current: 0, future: 1, past: 2 } as const;
-    return [...(jobs ?? [])].sort((a, b) => rank[bucketOf(a)] - rank[bucketOf(b)] || b.number - a.number);
-  }, [jobs]);
+    const mine = (j: Job) => (j.assigned.includes(staff.uid) ? 0 : 1);
+    return [...(jobs ?? [])].sort((a, b) => rank[bucketOf(a)] - rank[bucketOf(b)] || mine(a) - mine(b) || b.number - a.number);
+  }, [jobs, staff.uid]);
   useEffect(() => { if (!jobId && sorted.length) setJobId(sorted[0].id); }, [sorted, jobId]);
 
   useEffect(() => {
@@ -76,9 +76,9 @@ function Photos({ staff }: { staff: StaffUser }) {
   if (!jobs) return <RollerLoader label="Loading jobs" />;
   return (
     <div className="stack" style={{ '--gap': '18px' } as React.CSSProperties}>
-      <h1 className={styles.h1}>Job photos</h1>
+      <h1 className={styles.h1}>Before &amp; After pictures</h1>
       {sorted.length === 0 ? (
-        <p className="muted">{office ? <>No jobs yet. Create one under <Link href="/admin/jobs">Jobs</Link>, then add its photos here.</> : 'You’re not assigned to any jobs yet.'}</p>
+        <p className="muted">{office ? <>No jobs yet. Create one under <Link href="/admin/jobs">Jobs</Link>, then add its photos here.</> : 'No jobs yet.'}</p>
       ) : (
         <>
           <div className="field" style={{ maxWidth: 520 }}>
@@ -88,20 +88,27 @@ function Photos({ staff }: { staff: StaffUser }) {
             </select>
           </div>
 
-          <div className={styles.photoBtns}>
-            {JOB_PHOTO_KINDS.map((k) => (
-              <label key={k.id} className={`btn ${k.id === 'progress' ? '' : 'btn-primary'}`} aria-disabled={!!busy}>
-                Add {k.label.toLowerCase()} photo
-                <input type="file" accept="image/*" multiple className="sr-only" disabled={!!busy} onChange={(e) => { add(k.id, e.target.files); e.target.value = ''; }} />
-              </label>
-            ))}
+          {/* Owner, 2026-12-16: open the page, add pictures, move on. */}
+          <div className={styles.bigPhotoBtns}>
+            <label className={styles.bigPhotoBtn} aria-disabled={!!busy}>
+              <strong>Add BEFORE pictures</strong><span>Before any work starts</span>
+              <input type="file" accept="image/*" multiple className="sr-only" disabled={!!busy} onChange={(e) => { add('before', e.target.files); e.target.value = ''; }} />
+            </label>
+            <label className={styles.bigPhotoBtn} data-after aria-disabled={!!busy}>
+              <strong>Add AFTER pictures</strong><span>When it’s finished</span>
+              <input type="file" accept="image/*" multiple className="sr-only" disabled={!!busy} onChange={(e) => { add('after', e.target.files); e.target.value = ''; }} />
+            </label>
           </div>
-          <p className="muted" style={{ fontSize: '0.9rem' }}>On a phone this opens the camera or your photos. Photos are resized and location data is removed before upload. Only staff can see them.</p>
+          <label className="btn" style={{ justifySelf: 'start' }} aria-disabled={!!busy}>
+            Other job-site pictures
+            <input type="file" accept="image/*" multiple className="sr-only" disabled={!!busy} onChange={(e) => { add('progress', e.target.files); e.target.value = ''; }} />
+          </label>
+          <p className="muted" style={{ fontSize: '0.9rem' }}>You can pick several pictures at once. On a phone this opens the camera or your photos. Pictures are resized and location data is removed; only Paragon staff can see them.</p>
           {busy && <p role="status"><strong>{busy}</strong></p>}
           {error && <p className={styles.preview} role="alert">{error}</p>}
 
           {!photos ? <div className="skeleton" style={{ height: 160 }} /> : photos.length === 0 ? (
-            <p className="muted">No photos for this job yet. Start with a few wide “before” shots of each area.</p>
+            <p className="muted">No pictures for this job yet. Start with a few wide “before” shots of each area.</p>
           ) : JOB_PHOTO_KINDS.map((k) => {
             const list = photos.filter((p) => p.kind === k.id);
             if (!list.length) return null;

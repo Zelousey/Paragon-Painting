@@ -98,17 +98,17 @@ function StaffRoles() {
     e.preventDefault(); setBusy(true); setMsg('');
     try {
       await httpsCallable(firebase().functions, 'setStaffRole')({ email, role, name });
-      setMsg(role === 'none' ? `${email} no longer has staff access.` : `${email} is now ${role}. They must sign out and back in.`);
+      setMsg(role === 'none' ? `${email} no longer has access.` : `${email} is now ${role === 'owner' ? 'an owner' : 'staff'}. They must sign out and back in.`);
       setEmail(''); setName('');
     } catch (err) { setMsg(friendlyAuthError(err)); } finally { setBusy(false); }
   }
   return (
     <section className={styles.panel}>
-      <div className={styles.panelHead}><h2>Staff access</h2><span className="muted">Owner only</span></div>
+      <div className={styles.panelHead}><h2>Owner &amp; staff access</h2><span className="muted">Two owners and one staff member</span></div>
       <form onSubmit={save} style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'end' }}>
-        <div className="field" style={{ flex: '1 1 240px' }}><label htmlFor="se">Staff email</label><input id="se" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></div>
+        <div className="field" style={{ flex: '1 1 240px' }}><label htmlFor="se">Their email</label><input id="se" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></div>
         <div className="field" style={{ flex: '1 1 160px' }}><label htmlFor="sn">Name (shown on jobs)</label><input id="sn" value={name} maxLength={60} onChange={(e) => setName(e.target.value)} /></div>
-        <div className="field"><label htmlFor="sr">Role</label><select id="sr" value={role} onChange={(e) => setRole(e.target.value)}><option value="crew">Crew (painter)</option><option value="estimator">Estimator</option><option value="admin">Admin</option><option value="none">Remove access</option></select></div>
+        <div className="field"><label htmlFor="sr">Role</label><select id="sr" value={role} onChange={(e) => setRole(e.target.value)}><option value="crew">Staff (jobs, checklists, pictures)</option><option value="owner">Owner (everything)</option><option value="none">Remove access</option></select></div>
         <button className="btn btn-primary" disabled={busy}>Save</button>
       </form>
       <p className="muted" style={{ marginTop: 10, fontSize: '0.9rem' }}>Create the person’s account first in Firebase console → Authentication → Add user. They sign in with that email and password.</p>

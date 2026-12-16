@@ -53,6 +53,8 @@
 | 2026-12-16 | **Colour tool → AI makeover**: the customer picks parts and colours, and Google's image model (Vertex AI, Gemini image) repaints the photo. The photo goes to Google and Paragon doesn't keep it. About 4–5¢ each, limited to 8 per visitor and 250 per day. Replaces the on-device tap tool | Owner's choice: the tap tool "just doesn't look good" and loaded slowly |
 | 2026-12-16 | About page: no big number boxes at the top; one line of facts under "Who we are" | Owner |
 | 2026-12-16 | AI makeover needs an **email sign-in** (portal link). Per-person free pictures plus daily, monthly and site caps, all editable by the owner, with usage and cost on Settings. **No rewarded ads**: on the web they can't be verified by the server and earn about 0.5–0.7¢ per view against about 4¢ per picture | Owner's request; research in HANDOFF §5 |
+| 2026-12-16 | **Three experiences**: Owner (business), Staff (jobs), Customer (portal). Leads, estimates, pricing, templates and settings owner-only. Staff see every job on the calendar and jobs list (no money). Two owners plus one staff account; owners test with "View as" instead of extra accounts | Owner's list |
+| 2026-12-16 | Photos renamed **Before & After pictures** and simplified; owners can add **special requests** to a job's checklist | Owner's list |
 
 ## Still open
 - Domain name (check availability; short and spellable matters more than including "network")

@@ -10,7 +10,10 @@ import { addAudit } from './audit';
 const OWNER_EMAILS = defineString('OWNER_EMAILS', { default: '' });
 
 export const STAFF_ROLES = ['owner', 'admin', 'estimator', 'crew'] as const;
-const ASSIGNABLE = ['admin', 'estimator', 'crew'] as const;
+// The business has two owners (owner and his dad, 2026-12-16) and one staff member: an owner can make
+// one more owner, and give or remove staff access.
+const ASSIGNABLE = ['owner', 'admin', 'estimator', 'crew'] as const;
+const MAX_OWNERS = 2;
 
 function emailSignIn(req: CallableRequest) {
   return (req.auth?.token.firebase as { sign_in_provider?: string } | undefined)?.sign_in_provider === 'password';
@@ -47,7 +50,7 @@ export const claimOwner = onCall({ region: 'us-east1', maxInstances: 2, invoker:
   return { role: 'owner' };
 });
 
-/** Owner only: give an existing account the admin, estimator or crew role (and a display name), or remove its role. */
+/** Owner only: make an existing account an owner (at most two) or staff (crew), give it a display name, or remove its access. */
 export const setStaffRole = onCall({ region: 'us-east1', maxInstances: 2, invoker: 'public' }, async (req) => {
   const uid = req.auth?.uid;
   if (!uid || req.auth?.token.role !== 'owner' || !emailSignIn(req)) throw new HttpsError('permission-denied', 'Only the owner can change staff roles.');
@@ -55,11 +58,15 @@ export const setStaffRole = onCall({ region: 'us-east1', maxInstances: 2, invoke
   const role = req.data?.role;
   const name = typeof req.data?.name === 'string' ? req.data.name.trim().slice(0, 60) : '';
   if (!email || !(role === 'none' || (ASSIGNABLE as readonly string[]).includes(role))) {
-    throw new HttpsError('invalid-argument', 'Give an email and a role (admin, estimator, crew or none).');
+    throw new HttpsError('invalid-argument', 'Give an email and a role (owner, crew or none).');
   }
   let target;
   try { target = await getAuth().getUserByEmail(email); } catch { throw new HttpsError('not-found', 'No account with that email. Create it in Firebase Authentication first.'); }
   if (target.uid === uid) throw new HttpsError('failed-precondition', 'You cannot change your own role.');
+  if (role === 'owner') {
+    const owners = await db.collection('users').where('role', '==', 'owner').get();
+    if (owners.docs.filter((d) => d.id !== target.uid).length >= MAX_OWNERS) throw new HttpsError('failed-precondition', `There are already ${MAX_OWNERS} owners.`);
+  }
 
   await getAuth().setCustomUserClaims(target.uid, role === 'none' ? {} : { role });
   if (role === 'none') await getAuth().revokeRefreshTokens(target.uid); // signs them out everywhere

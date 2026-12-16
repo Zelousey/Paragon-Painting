@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { signOut } from 'firebase/auth';
 import { httpsCallable } from 'firebase/functions';
 import { AppIcon } from '@/components/Brand';
@@ -9,10 +9,20 @@ import { IconCalendar, IconCamera, IconClipboard, IconMenu, IconToday } from '@/
 import { useScrollLock } from '@/lib/useScrollLock';
 import { RollerLoader } from '@/components/RollerLoader';
 import { firebase, firebaseConfigured } from '@/lib/firebase';
-import { friendlyAuthError, useStaff, STAFF_ROLES, isOfficeRole } from '@/lib/staff';
+import { friendlyAuthError, useStaff, STAFF_ROLES, isOwnerRole, roleLabel } from '@/lib/staff';
 import styles from './admin.module.css';
 
-export type StaffUser = { uid: string; email: string; role: string };
+/** `role` is what the screens show (an owner can switch to "view as staff" for testing); `realRole` is the account's. */
+export type StaffUser = { uid: string; email: string; role: string; realRole: string };
+
+// Owner testing: see the dashboard the way staff see it. Only changes what's shown; the account keeps
+// its real permissions.
+const VIEW_AS = 'paragon.viewAs';
+const readViewAs = () => { try { return localStorage.getItem(VIEW_AS); } catch { return null; } };
+export function setViewAs(v: 'crew' | null) {
+  try { if (v) localStorage.setItem(VIEW_AS, v); else localStorage.removeItem(VIEW_AS); } catch { /* ignore */ }
+  window.location.reload();
+}
 
 /** Owner and admin can change the website; estimators can view. */
 export const canEdit = (role: string) => role === 'owner' || role === 'admin';
@@ -24,7 +34,13 @@ export function StaffGate({ children }: { children: (s: StaffUser) => React.Reac
   if (staff.status === 'loading') return <RollerLoader label="Checking your sign-in" />;
   if (staff.status === 'signed-out') return <Gate title="Staff dashboard"><Link className="btn btn-primary" href="/staff/sign-in">Sign in</Link></Gate>;
   if (!staff.role || !STAFF_ROLES.includes(staff.role)) return <NoRole email={staff.email} />;
-  return <>{children({ uid: staff.user.uid, email: staff.email, role: staff.role })}</>;
+  return <ViewAs uid={staff.user.uid} email={staff.email} role={staff.role}>{children}</ViewAs>;
+}
+
+function ViewAs({ uid, email, role, children }: { uid: string; email: string; role: string; children: (s: StaffUser) => React.ReactNode }) {
+  const [asStaff, setAsStaff] = useState(false);
+  useEffect(() => { setAsStaff(isOwnerRole(role) && readViewAs() === 'crew'); }, [role]);
+  return <>{children({ uid, email, role: asStaff ? 'crew' : role, realRole: role })}</>;
 }
 
 export function Gate({ title, children }: { title: string; children: React.ReactNode }) {
@@ -60,15 +76,16 @@ function NoRole({ email }: { email: string }) {
   );
 }
 
-// Who sees what: crew only get Jobs and Checklists; the portfolio editor is owner/admin.
+// Who sees what. Owner = running the business; Staff = doing the jobs (Today, Jobs, Before & After,
+// Calendar). Leads, estimates, pricing, templates and settings are owner-only.
 const NAV: { href: string; label: string; show: (role: string) => boolean }[] = [
   { href: '/admin', label: 'Today', show: () => true },
-  { href: '/admin/leads', label: 'Leads', show: isOfficeRole },
-  { href: '/admin/estimates', label: 'Estimates', show: isOfficeRole },
+  { href: '/admin/leads', label: 'Leads', show: isOwnerRole },
+  { href: '/admin/estimates', label: 'Estimates', show: isOwnerRole },
   { href: '/admin/jobs', label: 'Jobs', show: () => true },
-  { href: '/admin/photos', label: 'Photos', show: () => true },
+  { href: '/admin/photos', label: 'Before & After', show: () => true },
   { href: '/admin/calendar', label: 'Calendar', show: () => true },
-  { href: '/admin/checklists', label: 'Checklists', show: () => true },
+  { href: '/admin/checklists', label: 'Checklist templates', show: isOwnerRole },
   { href: '/admin/projects', label: 'Projects & map', show: (r) => r === 'owner' || r === 'admin' },
   { href: '/admin/settings', label: 'Settings', show: (r) => r === 'owner' || r === 'admin' },
 ];
@@ -76,7 +93,7 @@ const NAV: { href: string; label: string; show: (role: string) => boolean }[] = 
 const TABS = [
   { href: '/admin', label: 'Today', icon: <IconToday /> },
   { href: '/admin/jobs', label: 'Jobs', icon: <IconClipboard /> },
-  { href: '/admin/photos', label: 'Photos', icon: <IconCamera /> },
+  { href: '/admin/photos', label: 'Pictures', icon: <IconCamera /> },
   { href: '/admin/calendar', label: 'Calendar', icon: <IconCalendar /> },
 ];
 
@@ -90,13 +107,19 @@ export function AdminShell({ active, staff, children }: { active: string; staff:
   return (
     <div className={styles.shell}>
       <aside className={styles.side} aria-label="Dashboard sections">
-        <p className={styles.sideHead}><AppIcon size={30} tone="dark" /> Paragon · Staff</p>
+        <p className={styles.sideHead}><AppIcon size={30} tone="dark" /> Paragon · {roleLabel(staff.role)}</p>
         <ul>
           {items.map((n) => <li key={n.href} aria-current={active === n.href ? 'page' : undefined}><Link href={n.href} className={styles.navLink}>{n.label}</Link></li>)}
         </ul>
-        <p className={styles.sideFoot}>{staff.email}<br />{staff.role}<br /><button className={styles.linkBtn} onClick={signOutNow}>Sign out</button></p>
+        {isOwnerRole(staff.realRole) && <ViewAsSwitch staff={staff} />}
+        <p className={styles.sideFoot}>{staff.email}<br />{roleLabel(staff.realRole)}<br /><button className={styles.linkBtn} onClick={signOutNow}>Sign out</button></p>
       </aside>
-      <div className={styles.main}>{children}</div>
+      <div className={styles.main}>
+        {staff.role !== staff.realRole && (
+          <p className={styles.viewAsBar}>You’re seeing the <strong>staff</strong> dashboard (testing). <button onClick={() => setViewAs(null)}>Back to the owner view</button></p>
+        )}
+        {children}
+      </div>
 
       {/* Phones: app-style tab bar at the bottom. */}
       <nav className={styles.tabbar} aria-label="Dashboard sections">
@@ -115,7 +138,8 @@ export function AdminShell({ active, staff, children }: { active: string; staff:
             <ul>
               {items.map((n) => <li key={n.href}><Link href={n.href} onClick={() => setMore(false)} aria-current={active === n.href ? 'page' : undefined}>{n.label}</Link></li>)}
             </ul>
-            <p className="muted" style={{ fontSize: '0.88rem' }}>Signed in as {staff.email} ({staff.role}). You stay signed in on this phone until you sign out.</p>
+            {isOwnerRole(staff.realRole) && <ViewAsSwitch staff={staff} />}
+            <p className="muted" style={{ fontSize: '0.88rem' }}>Signed in as {staff.email} ({roleLabel(staff.realRole)}). You stay signed in on this phone until you sign out.</p>
             <div style={{ display: 'flex', gap: 10 }}>
               <button className="btn" onClick={signOutNow}>Sign out</button>
               <button className="btn btn-primary" onClick={() => setMore(false)}>Close</button>
@@ -123,6 +147,21 @@ export function AdminShell({ active, staff, children }: { active: string; staff:
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+/** Owner testing: switch between the owner and staff dashboards, or see a job as the customer does. */
+function ViewAsSwitch({ staff }: { staff: StaffUser }) {
+  const asStaff = staff.role !== staff.realRole;
+  return (
+    <div className={styles.viewAs}>
+      <p>View as</p>
+      <div role="group" aria-label="View the dashboard as">
+        <button aria-pressed={!asStaff} onClick={() => asStaff && setViewAs(null)}>Owner</button>
+        <button aria-pressed={asStaff} onClick={() => !asStaff && setViewAs('crew')}>Staff</button>
+        <Link href="/admin/jobs?customer=1">Customer</Link>
+      </div>
     </div>
   );
 }

@@ -115,8 +115,10 @@ service cloud.firestore {
     function customerOf(jobId) {
       return isPortal() && get(/databases/$(database)/documents/jobs/$(jobId)).data.customerEmail == request.auth.token.email;
     }
+    // Staff see every job (and its checklists, photos and updates) so they know where everyone is working
+    // (owner, 2026-12-16). Money and internal notes stay in private/office, which staff can't read.
     function canSeeJob(jobId) {
-      return isOffice() || (isCrew() && request.auth.uid in get(/databases/$(database)/documents/jobs/$(jobId)).data.assigned);
+      return isOffice() || isCrew();
     }
     function str(d, k, max) { return !(k in d) || (d[k] is string && d[k].size() <= max); }
     function dateOk(d, k) { return !(k in d) || (d[k] is string && d[k].matches('^([0-9]{4}-[0-9]{2}-[0-9]{2})?$')); }
@@ -133,9 +135,8 @@ service cloud.firestore {
         && d.updatedAt == request.time && d.updatedBy == request.auth.uid;
     }
     match /jobs/{jobId} {
-      // Crew list their jobs with a where('assigned', 'array-contains', uid) query.
       // Customers list theirs with where('customerEmail', '==', their sign-in email).
-      allow read: if isOffice() || (isCrew() && request.auth.uid in resource.data.assigned)
+      allow read: if isOffice() || isCrew()
         || (isPortal() && resource.data.customerEmail == request.auth.token.email);
       allow create: if isOffice() && validJob(request.resource.data) && request.resource.data.createdBy == request.auth.uid;
       allow update: if isOffice() && validJob(request.resource.data) && request.resource.data.number == resource.data.number;
