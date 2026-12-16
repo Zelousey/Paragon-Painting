@@ -99,7 +99,7 @@ export default async function Home() {
           <div className={styles.workText}>
             <p className={styles.kicker}>Color Tool</p>
             <h2 id="color-h">See your house in a new color</h2>
-            <p>Take a photo of your house, a room or your deck, tap the surface and try real Sherwin-Williams colors on it. Your photo stays on your phone.</p>
+            <p>Send a photo of your house, deck or room, pick Sherwin-Williams colors, and see it freshly painted in seconds.</p>
             <Link href="/colors" className={`${styles.pill} ${styles.pillBlue} ${styles.pillSm}`}>Try the Color Tool <IconArrow /></Link>
           </div>
           <Link href="/colors" className={styles.colorDemo} aria-label="Open the color tool">

@@ -148,9 +148,6 @@ html.reveal-ready [data-reveal] { transition: opacity 600ms var(--ease-out), tra
   html.reveal-ready [data-reveal] { opacity: 1 !important; transform: none !important; transition: none; }
 }
 
-/* About page facts (no photos, owner 2026-12-15) */
-.about-facts { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
-.about-facts li { display: grid; gap: 6px; padding: 22px; border-radius: 14px; background: var(--card); border: 1px solid var(--line); }
-.about-facts strong { font: 800 clamp(2.4rem, 6vw, 3.2rem)/1 var(--display); color: var(--brand-blue); letter-spacing: -0.03em; }
-.about-facts span { color: var(--ink-2); }
+/* About page */
+.about-line { font-weight: 700; color: var(--brand-blue); letter-spacing: 0.01em; }
 .about-list { margin: 0; padding-left: 20px; display: grid; gap: 6px; }

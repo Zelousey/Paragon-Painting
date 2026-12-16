@@ -50,6 +50,8 @@
 | 2026-12-15 | **About page: no photos** (crew photos removed at the owner's request); facts instead: 20+ years, three-person crew, Central Mass | Owner |
 | 2026-12-15 | Visible **Home** link in the header (desktop nav and a Home button on phones) | Owner: new visitors can't tell the logo goes home |
 | 2026-12-15 | Colour tool finds the parts automatically (siding, trim, shutters, door / walls, ceiling) and offers one-tap "looks" for a full transformation; decks are tapped by the customer | Owner: "send a photo… click deck, or house and trim… then it auto changes the color" |
+| 2026-12-16 | **Colour tool → AI makeover**: the customer picks parts and colours, and Google's image model (Vertex AI, Gemini image) repaints the photo. The photo goes to Google and Paragon doesn't keep it. About 4–5¢ each, limited to 8 per visitor and 250 per day. Replaces the on-device tap tool | Owner's choice: the tap tool "just doesn't look good" and loaded slowly |
+| 2026-12-16 | About page: no big number boxes at the top; one line of facts under "Who we are" | Owner |
 
 ## Still open
 - Domain name (check availability; short and spellable matters more than including "network")
