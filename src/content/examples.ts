@@ -17,3 +17,8 @@ export const serviceExamples: Record<string, ExamplePair> = {
 };
 
 export const EXAMPLE_NOTE = 'Example photos showing the kind of result to expect. Not a Paragon project: photos of our own work are being added.';
+
+/** A single example "in action" photo used as a service page's main picture (owner, 2026-12-16). */
+export const serviceHeroExamples: Record<string, { src: string; srcSm: string; caption: string }> = {
+  'power-washing': { src: '/examples/power-washing/action.webp', srcSm: '/examples/power-washing/action-sm.webp', caption: 'Power washing vinyl siding' },
+};

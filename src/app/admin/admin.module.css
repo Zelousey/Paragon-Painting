@@ -215,3 +215,7 @@
 .linkBtnDark { background: none; border: 0; padding: 4px 0; color: var(--danger); font: 600 0.85rem var(--sans); cursor: pointer; text-align: left; }
 .specialBadge { margin-left: 8px; padding: 1px 8px; border-radius: 999px; background: #e0a100; color: #fff; font: 700 0.75rem var(--sans); }
 .plain { font-size: 1.05rem; line-height: 1.5; padding: 14px 16px; border-radius: 12px; background: #fff; border: 1px solid var(--line); }
+
+/* How busy are we? reminder */
+.alertBar { margin: -4px 0 14px; padding: 12px 14px; border-radius: 10px; background: #fdecea; border: 1px solid #f2b8b5; color: #7a1c15; }
+.panel[data-alert] { border: 2px solid #e57368; }

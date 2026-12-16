@@ -48,6 +48,8 @@ export function friendlyAuthError(e: unknown): string {
     'auth/requires-recent-login': 'For safety, sign out and sign back in, then try again.',
     'auth/operation-not-allowed': 'This sign-in method is not switched on in Firebase.',
     'auth/network-request-failed': 'No connection. Check your internet and try again.',
+    'auth/unauthorized-continue-uri': 'This website’s address isn’t on Firebase’s list of allowed sites yet (Firebase → Authentication → Settings → Authorized domains).',
+    'auth/unauthorized-domain': 'This website’s address isn’t on Firebase’s list of allowed sites yet (Firebase → Authentication → Settings → Authorized domains).',
   };
   if (map[code]) return map[code];
   const msg = e instanceof Error ? e.message : '';

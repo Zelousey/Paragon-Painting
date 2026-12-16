@@ -3,7 +3,12 @@
 
 export const AVAILABILITY_STATUSES = ['open', 'moderate', 'busy', 'full'] as const;
 export type AvailabilityStatus = (typeof AVAILABILITY_STATUSES)[number];
-export type Availability = { status: AvailabilityStatus; weeksMin: number; weeksMax: number; note?: string };
+export type Availability = { status: AvailabilityStatus; weeksMin: number; weeksMax: number; note?: string; updatedMs?: number };
+
+// Owner, 2026-12-16: remind the owner when it hasn't been updated, and stop showing an old wait time.
+export const REMIND_AFTER_DAYS = 14; // Today shows a reminder
+export const HIDE_AFTER_DAYS = 30; // customers stop seeing it
+export const daysSince = (ms: number | undefined, now = Date.now()) => (ms ? Math.floor((now - ms) / 86400000) : Infinity);
 
 export const STATUS_LABEL: Record<AvailabilityStatus, string> = {
   open: 'Available / open schedule',

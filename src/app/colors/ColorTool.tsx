@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { doc, getDoc, onSnapshot } from 'firebase/firestore';
 import { httpsCallable } from 'firebase/functions';
 import { firebase, firebaseConfigured } from '@/lib/firebase';
-import { sendPortalLink, usePortal } from '@/lib/portal';
+import { usePortal } from '@/lib/portal';
 import { mainPhone } from '@/content/site';
 import { BeforeAfter } from '@/components/BeforeAfter';
 import { SW_FAMILIES, colorLabel, swColors, type SwColor, type SwFamily } from '@/content/swColors';
@@ -77,6 +77,7 @@ async function preparePhoto(source: Blob | string): Promise<Photo> {
 
 // Signing in opens an emailed link, often in a new tab: keep the photo and colours so nothing is lost.
 const DRAFT = 'paragon.makeoverDraft';
+const SESSION = 'paragon.colorSession';
 type Draft = { photo: Photo; scene: MakeoverScene; picks: Record<string, string | null> };
 const saveDraft = (d: Draft) => { try { localStorage.setItem(DRAFT, JSON.stringify(d)); } catch { /* full or private mode */ } };
 const loadDraft = (): Draft | null => { try { const v = localStorage.getItem(DRAFT); return v ? (JSON.parse(v) as Draft) : null; } catch { return null; } };
@@ -96,11 +97,18 @@ export function ColorTool() {
   const [result, setResult] = useState<string | null>(null);
   const [error, setError] = useState('');
   const resultRef = useRef<HTMLDivElement>(null);
-  const [portal, finishSignIn] = usePortal();
-  const signedIn = portal.status === 'ready' || portal.status === 'staff';
+  const [portal] = usePortal();
+  // Colour-tool sign-in by emailed code (2026-12-16): a session token kept in this browser.
+  const [session, setSession] = useState<{ token: string; email: string } | null>(null);
+  useEffect(() => { try { const v = localStorage.getItem(SESSION); if (v) setSession(JSON.parse(v)); } catch { /* ignore */ } }, []);
+  const staffUser = portal.status === 'staff';
+  const signedIn = staffUser || portal.status === 'ready' || !!session;
+  const [codeSent, setCodeSent] = useState(false);
+  const [code, setCode] = useState('');
+  const [left, setLeft] = useState<number | null>(null);
+  const [showCta, setShowCta] = useState(false);
   const [askSignIn, setAskSignIn] = useState(false);
   const [email, setEmail] = useState('');
-  const [sent, setSent] = useState('');
   const [settings, setSettings] = useState<MakeoverSettings | null>(null);
   const [used, setUsed] = useState(0);
   const restoring = useRef(false);
@@ -158,38 +166,65 @@ export function ColorTool() {
   async function makeover() {
     if (!photo || !chosen.length) return;
     if (!signedIn) {
-      // Email sign-in first (it limits free looks per person and stops automated use).
+      // Email code first (it limits free looks per person and stops automated use).
       saveDraft({ photo, scene, picks: Object.fromEntries(Object.entries(picks).map(([k, v]) => [k, v?.code ?? null])) });
       setAskSignIn(true);
       return;
     }
+    await paint(session?.token);
+  }
+
+  async function paint(token?: string) {
+    if (!photo || !chosen.length) return;
     setError(''); setWorking(true); setResult(null);
     try {
       const { functions } = firebase();
-      const call = httpsCallable<unknown, { image: string; mime: string }>(functions, 'makeoverPhoto', { timeout: 120000 });
+      const call = httpsCallable<unknown, { image: string; mime: string; left: number | null }>(functions, 'makeoverPhoto', { timeout: 120000 });
       const res = await call({
-        scene, image: photo.base64, mime: photo.mime,
+        scene, image: photo.base64, mime: photo.mime, ...(token && !staffUser ? { session: token } : {}),
         choices: chosen.map((p) => ({ part: p.id, code: picks[p.id]!.code, name: picks[p.id]!.name, hex: picks[p.id]!.hex })),
       });
       setResult(`data:${res.data.mime};base64,${res.data.image}`);
+      setLeft(res.data.left ?? null);
       clearDraft();
+      setTimeout(() => setShowCta(true), 1800); // then invite them to get the real price
       setTimeout(() => resultRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
     } catch (e) {
       const msg = (e as { message?: string }).message ?? '';
+      if ((e as { code?: string }).code === 'functions/unauthenticated') { // session expired: ask again
+        try { localStorage.removeItem(SESSION); } catch { /* ignore */ }
+        setSession(null); setAskSignIn(true);
+      }
       setError(msg && !/internal/i.test(msg) ? msg : `Something went wrong making your new look. Please try again, or call us at ${mainPhone.display}.`);
     } finally { setWorking(false); }
   }
 
-  async function sendLink(e: React.FormEvent) {
+  async function sendCode(e: React.FormEvent) {
     e.preventDefault();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) { setError('Please enter your email address.'); return; }
-    setError('');
+    setError(''); setBusy(true);
     try {
-      await sendPortalLink(email, '/colors');
-      setSent(email.trim().toLowerCase());
-    } catch {
-      setError(`We couldn’t send the link just now. Please try again, or call us at ${mainPhone.display}.`);
-    }
+      await httpsCallable(firebase().functions, 'sendSignInCode')({ email: email.trim().toLowerCase() });
+      setCodeSent(true); setCode('');
+    } catch (er) {
+      const m = (er as { message?: string }).message ?? '';
+      setError(m && !/internal/i.test(m) ? m : `We couldn’t send the code just now. Please try again, or call us at ${mainPhone.display}.`);
+    } finally { setBusy(false); }
+  }
+
+  async function checkCode(e: React.FormEvent) {
+    e.preventDefault();
+    setError(''); setBusy(true);
+    try {
+      const r = await httpsCallable<unknown, { token: string; email: string }>(firebase().functions, 'verifySignInCode')({ email: email.trim().toLowerCase(), code });
+      const s2 = { token: r.data.token, email: r.data.email };
+      try { localStorage.setItem(SESSION, JSON.stringify(s2)); } catch { /* private mode: works for this visit */ }
+      setSession(s2); setAskSignIn(false); setCodeSent(false);
+      await paint(s2.token); // straight on to their new look
+    } catch (er) {
+      const m = (er as { message?: string }).message ?? '';
+      setError(m && !/internal/i.test(m) ? m : 'That didn’t work. Please try again.');
+    } finally { setBusy(false); }
   }
 
   function download() {
@@ -205,6 +240,7 @@ export function ColorTool() {
   }, [search, family]);
   const labels = chosen.map((p) => `${p.label}: ${colorLabel(picks[p.id]!)}`);
   const estimateHref = `/estimate?color=${encodeURIComponent(chosen.map((p) => colorLabel(picks[p.id]!)).join('; '))}`;
+  const fullEstimateHref = `/estimate?${new URLSearchParams({ type: scene === 'room' ? 'interior' : 'exterior', color: chosen.map((p) => `${p.label}: ${colorLabel(picks[p.id]!)}`).join('; '), src: 'color-tool' })}`;
 
   if (!photo) {
     return (
@@ -332,36 +368,30 @@ export function ColorTool() {
 
         {askSignIn && !signedIn && (
           <section className={styles.signin} aria-labelledby="signin-h">
-            {portal.status === 'need-email' ? (
+            {!codeSent ? (
               <>
-                <p id="signin-h" className={styles.quickH}>Confirm your email</p>
-                <p>You opened the sign-in link on a different device or browser. Enter the email it was sent to.</p>
-                <form onSubmit={(e) => { e.preventDefault(); finishSignIn(email).catch(() => setError('That didn’t work. Send yourself a new link.')); }} className={styles.signinRow}>
-                  <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" aria-label="Your email" />
-                  <button className="btn btn-primary">Continue</button>
+                <p id="signin-h" className={styles.quickH}>Enter your email to see your new look</p>
+                <p className="muted">We’ll email you a 6-digit code. No password. {settings ? `Each person gets ${settings.freePerAccount} free new looks.` : ''}</p>
+                <form onSubmit={sendCode} className={styles.signinRow}>
+                  <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" aria-label="Your email" autoComplete="email" />
+                  <button className="btn btn-primary" disabled={busy}>{busy ? 'Sending…' : 'Email me a code'}</button>
                 </form>
-              </>
-            ) : sent ? (
-              <>
-                <p id="signin-h" className={styles.quickH}>Check your email</p>
-                <p>We sent a sign-in link to <strong>{sent}</strong>. Open it on this phone or computer and your photo and colors will be right here. No password needed.</p>
-                <button className={styles.linkBtn2} onClick={() => setSent('')}>Use a different email</button>
               </>
             ) : (
               <>
-                <p id="signin-h" className={styles.quickH}>Sign in with your email to see your new look</p>
-                <p className="muted">We’ll email you a sign-in link. No password. {settings ? `Each person gets ${settings.freePerAccount} free new looks.` : ''}</p>
-                <form onSubmit={sendLink} className={styles.signinRow}>
-                  <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" aria-label="Your email" autoComplete="email" />
-                  <button className="btn btn-primary">Email me a link</button>
+                <p id="signin-h" className={styles.quickH}>Type the code we emailed you</p>
+                <p className="muted">Sent to <strong>{email.trim().toLowerCase()}</strong>. Check your spam folder if it isn’t there in a minute.</p>
+                <form onSubmit={checkCode} className={styles.signinRow}>
+                  <input value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))} inputMode="numeric" autoComplete="one-time-code" placeholder="6-digit code" aria-label="6-digit code" className={styles.codeInput} />
+                  <button className="btn btn-primary" disabled={busy || code.length !== 6}>{busy ? 'Checking…' : 'Check code'}</button>
                 </form>
+                <button className={styles.linkBtn2} onClick={() => { setCodeSent(false); setError(''); }}>Use a different email, or send a new code</button>
               </>
             )}
           </section>
         )}
-        {signedIn && settings && portal.status === 'ready' && (
-          <p className="muted" style={{ fontSize: '0.9rem' }}>{Math.max(0, settings.freePerAccount - used)} of {settings.freePerAccount} free new looks left.</p>
-        )}
+        {staffUser && <p className="muted" style={{ fontSize: '0.9rem' }}>Signed in to the dashboard: no email code and no limits for you.</p>}
+        {!staffUser && session && <p className="muted" style={{ fontSize: '0.9rem' }}>Signed in as {session.email}{left !== null ? ` · ${left} free new look${left === 1 ? '' : 's'} left` : ''}.</p>}
         {settings && !settings.enabled && <p className={styles.notice}>The new-look preview is switched off right now. Call us at {mainPhone.display} and we’ll happily talk colors.</p>}
 
         <button className={`btn btn-primary ${styles.go}`} onClick={makeover} disabled={working || !chosen.length || (settings ? !settings.enabled : false)}>
@@ -375,6 +405,18 @@ export function ColorTool() {
           </>
         )}
         {!result && <Link className="btn" href={estimateHref}>Skip to a full estimate</Link>}
+
+        {showCta && result && (
+          <div className={styles.ctaBack} role="presentation" onClick={() => setShowCta(false)}>
+            <div className={styles.cta} role="dialog" aria-modal="true" aria-labelledby="cta-h" onClick={(e) => e.stopPropagation()}>
+              <p className={styles.ctaKicker}>Love your new look?</p>
+              <h2 id="cta-h">Let’s make it real</h2>
+              <p>Get your estimate in a couple of minutes: a few photos and details, and we’ll come back to you with a price. Your colors come with it.</p>
+              <Link className="btn btn-primary" href={fullEstimateHref}>Get my estimate</Link>
+              <button className="btn" onClick={() => setShowCta(false)}>Keep looking at colors</button>
+            </div>
+          </div>
+        )}
 
         <p className={styles.fine}>
           Your new look is an AI-made preview to help you choose: the real result will look different in places. To make it,

@@ -160,7 +160,7 @@ function ViewAsSwitch({ staff }: { staff: StaffUser }) {
       <div role="group" aria-label="View the dashboard as">
         <button aria-pressed={!asStaff} onClick={() => asStaff && setViewAs(null)}>Owner</button>
         <button aria-pressed={asStaff} onClick={() => !asStaff && setViewAs('crew')}>Staff</button>
-        <Link href="/admin/jobs?customer=1">Customer</Link>
+        <Link href="/portal">Customer</Link>
       </div>
     </div>
   );

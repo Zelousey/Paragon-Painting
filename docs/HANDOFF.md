@@ -92,7 +92,7 @@ firestore.rules, storage.rules, firestore.indexes.json, firebase.json, apphostin
 | `/areas`, `/areas/[slug]` | | Map plus one page per town from `shared/towns.ts`. |
 | `/estimate` | `EstimateForm.tsx`, `EstimateResult.tsx` | See §6. `?type=`, `?src=`, `?test=1` (staff test mode), `?color=` (from the colour tool). |
 | `/colors` | `ColorTool.tsx`, `colors.module.css` | See §5. |
-| `/portal`, `/portal/job` | `src/lib/portal.ts` | Customer portal: sign-in by emailed link, their jobs, the shared quote, updates and messages. **The owner has not yet enabled "Email link (passwordless sign-in)" in Firebase Auth, so customer sign-in shows an error until they do.** |
+| `/portal`, `/portal/job` | `src/lib/portal.ts` | Customer portal: sign-in by emailed link (owners: View as → Customer opens a preview of every job), their jobs, the shared quote, updates and messages. **The owner has not yet enabled "Email link (passwordless sign-in)" in Firebase Auth, so customer sign-in shows an error until they do.** |
 | `/about`, `/careers`, `/contact`, `/brand` | | `/brand` shows the logo options. |
 | `/staff/sign-in` | | Email and password sign-in. Skips straight to the dashboard when already signed in. |
 
@@ -170,9 +170,14 @@ owner's request: selection kept missing pieces and looked blotchy, and the model
 - Cost: about 4–5 cents per picture, billed to the Google Cloud project behind Firebase.
 - Auth: the function's default service account. The deploy workflow enables `aiplatform.googleapis.com`. If
   calls fail with a permission error, grant the functions' service account the "Vertex AI User" role.
-- **Email sign-in required** (2026-12-16): the same emailed-link sign-in as the customer portal
-  (`sendPortalLink(email, '/colors')`, `usePortal`). Only sessions with the `portal` mark, or staff accounts,
-  can call the function. The photo and colours are saved in localStorage while the customer opens the link.
+- **Email code sign-in** (2026-12-16, replaced the emailed link): `functions/src/signInCode.ts` callables
+  `sendSignInCode` (6-digit code, kept hashed in `signInCodes/{sha(email)}` for 15 min; 6 per email and 25 per IP
+  a day; emailed from the owner's mailbox via `sendTo` in `mail.ts`, so **Settings → Email must be set up**) and
+  `verifySignInCode` (5 tries; returns a 60-day session token stored hashed in `colorSessions`). The browser keeps
+  the token in localStorage (`paragon.colorSession`) and sends it as `session` to `makeoverPhoto`; limits count
+  per email (`emailKey`). Staff/owner accounts signed into the dashboard, and portal sessions, need no code and
+  owners/staff have no per-person limits. In the emulators codes land in `testOutbox` (`tests/signInCode.test.ts`).
+  After a picture, a pop-up ("Let's make it real") links to `/estimate` with the colours filled in.
 - **Limits and owner controls**: `settings/makeover` (`shared/makeover.ts` `DEFAULT_MAKEOVER`: on/off, free
   pictures per person, per person per day and per month, whole site per day and per month, cost in cents).
   Edited on Dashboard → Settings → "Color tool (AI pictures)", which also shows this month's pictures,
@@ -341,6 +346,9 @@ Original notes:
   (rules + tests). Logic/wording in `shared/availability.ts`; dashboard control `src/app/admin/ScheduleControl.tsx`
   on Today ("How busy are we?"); customers see `src/components/WaitTime.tsx` under the price on the full result
   and the colour tool's quick estimate. Not set → nothing shown (never a hardcoded number).
+- Reminders (2026-12-16): Today shows a red "Update How busy are we?" banner when it was never set or is older
+  than 14 days (`REMIND_AFTER_DAYS`); after 30 days (`HIDE_AFTER_DAYS`) customers stop seeing the wait time
+  until someone saves it again.
 
 Original notes:
 - A new doc such as `settings/availability`: `{ status: 'open'|'moderate'|'busy'|'full', weeksMin,
