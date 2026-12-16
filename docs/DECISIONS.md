@@ -56,6 +56,9 @@
 | 2026-12-16 | **Three experiences**: Owner (business), Staff (jobs), Customer (portal). Leads, estimates, pricing, templates and settings owner-only. Staff see every job on the calendar and jobs list (no money). Two owners plus one staff account; owners test with "View as" instead of extra accounts | Owner's list |
 | 2026-12-16 | Photos renamed **Before & After pictures** and simplified; owners can add **special requests** to a job's checklist | Owner's list |
 
+| 2026-12-16 | **Colour tool sign-in by 6-digit emailed code** instead of a link (owner's choice: easier on phones, no Firebase link setup). Sign-in still comes before the first picture; a pop-up after the picture leads to the estimate. Owner/dad signed into the dashboard skip it | Codes use the owner's mailbox (Settings → Email) |
+| 2026-12-16 | "How busy are we?" reminder after 14 days; wait time hidden from customers after 30 days without an update | — |
+
 ## Still open
 - Domain name (check availability; short and spellable matters more than including "network")
 - The three crew members' employment status (W-2?)

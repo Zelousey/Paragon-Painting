@@ -15,7 +15,8 @@ export default function PortalPage() {
   const [state, finish] = usePortal();
   if (!firebaseConfigured) return <Shell><p>The customer portal isn’t available in draft mode.</p></Shell>;
   if (state.status === 'loading') return <Shell><RollerLoader label="Loading" /></Shell>;
-  if (state.status === 'staff') return <Shell><h1 className={styles.h}>You’re signed in as staff</h1><p>Staff use the <Link href="/admin">dashboard</Link>. To see the portal as a customer, sign out there first.</p></Shell>;
+  // Owners testing "View as: Customer": every job's customer page, in preview.
+  if (state.status === 'staff') return <MyProjects email="" preview />;
   if (state.status === 'need-email') return <Shell><ConfirmEmail finish={finish} /></Shell>;
   if (state.status === 'signed-out') return <Shell><SignIn /></Shell>;
   return <MyProjects email={state.email} />;
@@ -82,24 +83,27 @@ function ConfirmEmail({ finish }: { finish: (email: string) => Promise<void> }) 
   );
 }
 
-function MyProjects({ email }: { email: string }) {
+function MyProjects({ email, preview = false }: { email: string; preview?: boolean }) {
   const [jobs, setJobs] = useState<Job[] | null>(null);
   const [error, setError] = useState('');
   useEffect(() => onSnapshot(
-    query(collection(firebase().db, 'jobs'), where('customerEmail', '==', email)),
+    preview ? collection(firebase().db, 'jobs') : query(collection(firebase().db, 'jobs'), where('customerEmail', '==', email)),
     (s) => setJobs(s.docs.map((d) => ({ ...(d.data() as Omit<Job, 'id'>), id: d.id })).filter((j) => j.status !== 'cancelled').sort((a, b) => b.number - a.number)),
     (e) => setError(friendlyAuthError(e)),
-  ), [email]);
+  ), [email, preview]);
   return (
     <section className="section">
       <div className="wrap stack" style={{ '--gap': '20px', maxWidth: 820 } as React.CSSProperties}>
+        {preview && <p className={styles.previewBar}>Customer view (preview). Customers sign in with their email and see only their own jobs; here you see every job. Open one to see exactly what its customer sees. <Link href="/admin">Back to the dashboard</Link></p>}
         <div className={styles.bar}>
           <div><p className="eyebrow">Customer portal</p><h1 className={styles.h}>Your projects</h1></div>
-          <button className="btn" onClick={() => portalSignOut()}>Sign out</button>
+          {!preview && <button className="btn" onClick={() => portalSignOut()}>Sign out</button>}
         </div>
-        <p className="muted">Signed in as {email}</p>
+        {!preview && <p className="muted">Signed in as {email}</p>}
         {error && <p className={styles.err} role="alert">{error}</p>}
-        {!jobs ? <RollerLoader label="Loading your projects" /> : jobs.length === 0 ? (
+        {!jobs ? <RollerLoader label="Loading your projects" /> : jobs.length === 0 && preview ? (
+          <div className={styles.panel}><p>No jobs yet. Once you create a job with the customer’s email on it, its customer page shows here.</p></div>
+        ) : jobs.length === 0 ? (
           <div className={styles.panel}>
             <p>We don’t have a project under <strong>{email}</strong> yet.</p>
             <p className="muted">If you’ve talked to us about a job, call <a href={`tel:${mainPhone.tel}`}>{mainPhone.display}</a> and we’ll add this email to it. Or <Link href="/estimate">request an estimate</Link>.</p>

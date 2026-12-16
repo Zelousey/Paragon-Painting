@@ -11,7 +11,7 @@ import { townName } from './format';
 import { jobLabel, statusText, type Job } from '../../../shared/jobs';
 import { addDays, onDay } from '../../../shared/calendar';
 import { openSpecials, progress, starterTemplates, type JobChecklist } from '../../../shared/checklists';
-import { ScheduleControl } from './ScheduleControl';
+import { BusyReminder, ScheduleControl } from './ScheduleControl';
 import styles from './admin.module.css';
 
 /** Saves the built-in templates as editable templates the first time an office user opens the dashboard. */
@@ -105,6 +105,7 @@ export function Today({ staff }: { staff: StaffUser }) {
         )}
       </nav>
 
+      {office && <BusyReminder />}
       {error && <p className={styles.preview} role="alert">{error}</p>}
 
       <section className={styles.panel}>

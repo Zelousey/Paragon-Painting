@@ -49,6 +49,21 @@ export async function notify(subject: string, text: string): Promise<'sent' | 'n
   }
 }
 
+/** Sends one email to one person (sign-in codes). Returns false when email isn't set up or sending failed. */
+export async function sendTo(to: string, subject: string, text: string): Promise<boolean> {
+  try {
+    const tr = await transport();
+    // Local emulators only: no real mailbox, so the email is kept in testOutbox for the tests to read.
+    if (!tr && process.env.FUNCTIONS_EMULATOR === 'true') { await db.collection('testOutbox').add({ to, subject, text, at: FieldValue.serverTimestamp() }); return true; }
+    if (!tr) { logger.warn('email to customer not sent: mailbox not set up', { subject }); return false; }
+    await tr.t.sendMail({ from: tr.from.replace('Paragon Painting website', 'Paragon Painting'), to, subject, text });
+    return true;
+  } catch (e) {
+    logger.error('email to customer failed', { subject, error: String(e) });
+    return false;
+  }
+}
+
 export const dashboardLink = (path: string) => `${SITE_URL.value().replace(/\/$/, '')}${path}`;
 
 function requireRole(req: CallableRequest, roles: string[]) {

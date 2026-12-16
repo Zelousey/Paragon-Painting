@@ -78,6 +78,10 @@ service cloud.firestore {
         && request.resource.data.costCents is int && request.resource.data.costCents >= 0 && request.resource.data.costCents <= 100
         && request.resource.data.updatedAt == request.time && request.resource.data.updatedBy == request.auth.uid;
     }
+    // Colour-tool sign-in codes and sessions: server only.
+    match /signInCodes/{id} { allow read, write: if false; }
+    match /testOutbox/{id} { allow read, write: if false; } // emulators only
+    match /colorSessions/{id} { allow read, write: if false; }
     match /makeoverUsage/{uid} { allow read: if (signedIn() && request.auth.uid == uid) || isOffice(); allow write: if false; }
     match /makeoverStats/{month} { allow read: if role() in ['owner', 'admin'] && staffSignIn(); allow write: if false; }
     // How soon we can start new work (Today → Schedule). Shown to customers next to estimates.
