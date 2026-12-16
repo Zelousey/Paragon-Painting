@@ -207,7 +207,7 @@ owner's request: selection kept missing pieces and looked blotchy, and the model
   `functions/src/photoRequests.ts`: every request gets a private photo link (key hash on the request, key in
   server-only `photoKeys/{id}`); the confirmation email asks for photos; `runPhotoReminders` (called when an office user opens
   Today, runs at most every 20 h; lock in server-only `system/photoReminders`) emails reminders per `settings/photoReminders`; `/estimate/photos?id&k` adds photos (`addEstimatePhotos`)
-  or stops reminders (`&stop=1`). Leads show "Awaiting photos". **No SMS provider**: text requests get email.
+  or stops reminders (`&stop=1`). Leads show "Awaiting photos". **Email only** (owner: no paid texting); the form no longer offers texts.
 - **Test mode** for signed-in staff: a switch on the page (localStorage `paragon.estimateTest`, or `?test=1`).
   Test contact details, "Skip to the estimate", optional photos; the server returns `preview` (the emails it
   would send) and writes only to `testEstimates`.

@@ -87,12 +87,29 @@ function Dashboard({ role }: { role: string }) {
   );
 }
 
+/** The ready-to-send invitation message (owner, 2026-12-16: "a copy and pastable message"). */
+export function inviteMessage(name: string, role: 'owner' | 'crew', link: string) {
+  const first = name.trim().split(' ')[0];
+  return [
+    `Hi${first ? ` ${first}` : ''}! I set you up on the Paragon Painting website${role === 'owner' ? ' as an owner (you can see everything)' : ' (your jobs, checklists, schedule and before & after pictures)'}.`,
+    '',
+    `1. Open this link: ${link}`,
+    '2. Check your name, choose a password (at least 8 characters), type it again, and tap "Create my account".',
+    '3. Keep it on your phone like an app:',
+    '   iPhone: in Safari, tap the Share button (square with an arrow), then "Add to Home Screen".',
+    '   Android: in Chrome, tap the ⋮ menu, then "Add to Home screen".',
+    '',
+    'Next time, just open "Paragon Staff" from your home screen. You stay signed in.',
+    'The link works once, for 7 days. Forgot your password later? Tap "Forgot your password?" on the sign-in page.',
+  ].join('\n');
+}
+
 /** Owner: invite someone (an emailed or texted link; functions/src/invites.ts). */
 export function InviteStaff() {
   const [email, setEmail] = useState('');
   const [name, setName] = useState('');
   const [role, setRole] = useState<'owner' | 'crew'>('crew');
-  const [made, setMade] = useState<{ link: string; emailed: boolean; email: string } | null>(null);
+  const [made, setMade] = useState<{ link: string; emailed: boolean; email: string; name: string; role: 'owner' | 'crew' } | null>(null);
   const [pending, setPending] = useState<{ id: string; email: string; role: string; name: string; expires: number }[]>([]);
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
@@ -103,10 +120,10 @@ export function InviteStaff() {
     e.preventDefault(); setBusy(true); setMsg(''); setMade(null);
     try {
       const r = await call({ action: 'create', email, name, role });
-      setMade({ link: r.data.link as string, emailed: !!r.data.emailed, email }); setEmail(''); setName(''); load();
+      setMade({ link: r.data.link as string, emailed: !!r.data.emailed, email, name, role }); setEmail(''); setName(''); load();
     } catch (err) { setMsg(friendlyAuthError(err)); } finally { setBusy(false); }
   }
-  const text = made ? `You're invited to the Paragon Painting dashboard. Open this link and choose a password: ${made.link}` : '';
+  const text = made ? inviteMessage(made.name, made.role, made.link) : '';
   return (
     <section className={styles.panel}>
       <div className={styles.panelHead}><h2>Invite someone</h2><span className="muted">They open a link and choose a password</span></div>
@@ -121,8 +138,11 @@ export function InviteStaff() {
         <div className={styles.inviteMade} role="status">
           <p><strong>Invitation ready for {made.email}.</strong> {made.emailed ? 'We emailed it to them. You can also text them the link:' : 'Email isn’t set up, so send them this link yourself (text or email):'}</p>
           <input readOnly value={made.link} onFocus={(e) => e.target.select()} aria-label="Invitation link" />
+          <label htmlFor="inv-msg" style={{ fontWeight: 600 }}>Message to send them (copy and paste)</label>
+          <textarea id="inv-msg" readOnly value={text} onFocus={(e) => e.target.select()} style={{ minHeight: 190, fontSize: '0.92rem' }} />
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-            <button className="btn" onClick={() => navigator.clipboard?.writeText(made.link).then(() => setMsg('Link copied.'))}>Copy link</button>
+            <button className="btn btn-primary" onClick={() => navigator.clipboard?.writeText(text).then(() => setMsg('Message copied. Paste it into a text or email.'))}>Copy message</button>
+            <button className="btn" onClick={() => navigator.clipboard?.writeText(made.link).then(() => setMsg('Link copied.'))}>Copy link only</button>
             <a className="btn" href={`sms:?&body=${encodeURIComponent(text)}`}>Text it</a>
             <a className="btn" href={`mailto:${made.email}?subject=${encodeURIComponent('Paragon Painting dashboard')}&body=${encodeURIComponent(text)}`}>Email it</a>
           </div>

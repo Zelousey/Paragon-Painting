@@ -65,6 +65,8 @@
 | 2026-12-16 | **Texts not built yet**: an SMS provider (e.g. Twilio plus US carrier registration) costs money, so the owner decides first. Text-reminder consent is recorded; reminders go by email | See docs/WEBSITE-FEATURES.md "Costs" |
 | 2026-12-16 | **Invitations** for staff and owners: an emailed/texted link, 7 days, works once; owners only; at most 2 owners, checked again when the link is used | Dad = owner, brother = staff |
 
+| 2026-12-16 | **Email only, no texting** (owner doesn't want to pay for SMS). Photo reminders by email. AI-made placeholder pictures for every estimate choice, to be replaced with real photos (docs/IMAGE-CHECKLIST.md). Central Mass starting prices for fences and commercial | Customer emails reply to paragonpainting@yahoo.com |
+
 ## Still open
 - Domain name (check availability; short and spellable matters more than including "network")
 - The three crew members' employment status (W-2?)

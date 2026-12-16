@@ -9,7 +9,7 @@ import { firebaseConfigured } from '@/lib/firebase';
 import { sendEstimate, photoContentType, type SendResult } from '@/lib/submitEstimate';
 import { useStaff } from '@/lib/staff';
 import { EstimateResult } from './EstimateResult';
-import { MAX_PHOTOS, MAX_PHOTO_MB as MAX_MB, PHOTO_TYPES, CONTACT_PREFS, PHOTO_REMINDER_SMS_TEXT_V1 } from '../../../shared/estimateValidation';
+import { MAX_PHOTOS, MAX_PHOTO_MB as MAX_MB, PHOTO_TYPES, CONTACT_PREFS } from '../../../shared/estimateValidation';
 import { branches, branchTitles, legacyOptions, projectTypes, timelines, type ProjectType, type Question } from '../../../shared/estimateQuestions';
 import styles from './estimate.module.css';
 
@@ -123,6 +123,12 @@ export function EstimateForm() {
   useEffect(() => () => photos.forEach((p) => URL.revokeObjectURL(p.url)), []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { headingRef.current?.focus({ preventScroll: true }); }, [stage, qi, state]);
   useEffect(() => { window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior }); }, [stage, state]);
+  // Each new question starts in view (after a long one, the page could be scrolled down to the footer).
+  const flowRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const top = (flowRef.current?.getBoundingClientRect().top ?? 0) + window.scrollY - 70;
+    if (window.scrollY > top) window.scrollTo({ top: Math.max(0, top), behavior: 'instant' as ScrollBehavior });
+  }, [qi]);
   useEffect(() => () => { if (advance.current) clearTimeout(advance.current); }, []);
 
   const queue: Q[] = useMemo(() => [...types.flatMap((t) => branches[t].map((q) => ({ ...q, branch: t }))), ...COMMON], [types]);
@@ -156,7 +162,6 @@ export function EstimateForm() {
   function nextFromPhotos() {
     const onlyCommercial = types.every((t) => t === 'commercial');
     if (!photos.length && !later && !testMode && !onlyCommercial) return setError('Add a photo or two, or choose “Remind me later”.');
-    if (later?.channel === 'sms' && !later.smsConsent) return setError('Tick the box to agree to text reminders, or choose email.');
     go(2, 0);
   }
   function nextQuestion() {
@@ -242,7 +247,7 @@ export function EstimateForm() {
   }
 
   return (
-    <div className={styles.flow}>
+    <div className={styles.flow} ref={flowRef}>
       {isStaff && (
         <div className={styles.testSwitch} data-on={testMode || undefined}>
           <label><input type="checkbox" checked={testMode} onChange={(e) => toggleTest(e.target.checked)} /> <strong>Test mode</strong></label>
@@ -302,29 +307,16 @@ export function EstimateForm() {
               {!photos.length && (
                 <div className={styles.later} data-open={laterOpen || undefined}>
                   {!laterOpen ? (
-                    <button type="button" className={styles.laterBtn} onClick={() => { setLaterOpen(true); setLater(later ?? { channel: 'sms', smsConsent: false }); }}>
+                    <button type="button" className={styles.laterBtn} onClick={() => { setLaterOpen(true); setLater({ channel: 'email', smsConsent: false }); }}>
                       <strong>No photos handy? Remind me later</strong>
                       <span>Get your estimate now and send photos when you can.</span>
                     </button>
                   ) : (
-                    <fieldset className="stack" style={{ '--gap': '12px' } as React.CSSProperties}>
-                      <legend><strong>How should we remind you?</strong></legend>
-                      <div className={styles.pills}>
-                        {([['sms', 'Text message (best)'], ['email', 'Email']] as const).map(([v, l]) => (
-                          <label key={v} className={styles.pill} data-on={later?.channel === v || undefined}>
-                            <input type="radio" name="remind" checked={later?.channel === v} onChange={() => setLater({ channel: v, smsConsent: false })} />{l}
-                          </label>
-                        ))}
-                      </div>
-                      {later?.channel === 'sms' && (
-                        <label className={styles.check}>
-                          <input type="checkbox" checked={!!later.smsConsent} onChange={(e) => setLater({ channel: 'sms', smsConsent: e.target.checked })} />
-                          <span>{PHOTO_REMINDER_SMS_TEXT_V1}</span>
-                        </label>
-                      )}
-                      <p className="muted" style={{ fontSize: '0.9rem' }}>We’ll use the {later?.channel === 'sms' ? 'mobile number' : 'email'} you give us at the end. A few reminders at most, and you can stop them any time.</p>
+                    <div className="stack" style={{ '--gap': '10px' } as React.CSSProperties}>
+                      <p><strong>No problem: we’ll email you a link.</strong></p>
+                      <p className="muted" style={{ fontSize: '0.92rem' }}>We’ll send it to the email you give us at the end, with a reminder every few days until you add photos (a few at most, and you can stop them any time).</p>
                       <button type="button" className={styles.linkBtn} onClick={() => { setLaterOpen(false); setLater(null); }}>Never mind, I’ll add photos now</button>
-                    </fieldset>
+                    </div>
                   )}
                 </div>
               )}
@@ -478,7 +470,8 @@ function QuestionCard({ q, value, onPick, onSet, onEnter }: { q: Q; value: strin
       {q.options.map((o, i) => {
         const on = multi ? arr.includes(o) : value === o;
         const img = q.images?.[o];
-        const [main, sub] = [short(o), o.match(/\((.*)\)$/)?.[1] ?? o.split(' – ')[1] ?? ''];
+        const shownText = (q.kind === 'choice' && q.labels?.[o]) || o;
+        const [main, sub] = [short(shownText), shownText.match(/\((.*)\)$/)?.[1] ?? shownText.split(' – ')[1] ?? ''];
         return (
           <button key={o} type="button" role={multi ? 'checkbox' : 'radio'} aria-checked={on} className={styles.opt} data-on={on || undefined}
             data-img={withImages || undefined} style={{ animationDelay: `${i * 35}ms` }} onClick={() => onPick(o)}>
@@ -503,7 +496,7 @@ function ProjectNotes({ types, queue, answers, photos, later, onEdit }: {
       <p className={styles.notesHead}>Your project</p>
       <p className={styles.notesTitle}>{types.map((t) => branchTitles[t]).join(' + ')}{types.length === 1 && types[0] !== 'other' && types[0] !== 'commercial' ? ' painting' : ''}</p>
       <ul>
-        <li className={styles.noteLine}><span className={styles.noteTick} aria-hidden="true">✓</span>Photos: {photos ? `${photos} added` : later ? `later, by ${later.channel === 'sms' ? 'text' : 'email'}` : 'none yet'}</li>
+        <li className={styles.noteLine}><span className={styles.noteTick} aria-hidden="true">✓</span>Photos: {photos ? `${photos} added` : later ? 'later (email reminder)' : 'none yet'}</li>
         {queue.map((q, i) => answered(q, answers[q.id]) && q.id !== '_notes' && (
           <li key={q.id} className={styles.noteLine}>
             <button type="button" onClick={() => onEdit(i)} title="Change this answer">

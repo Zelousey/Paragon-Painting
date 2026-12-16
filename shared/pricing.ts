@@ -108,9 +108,11 @@ export const DEFAULT_PRICING: PricingConfig = {
     wornPct: 0,
   },
   trim: { door: 90, roomOfTrim: 250, stainedPct: 25, wornPct: 10, crownPerRoom: 0, wainscotingPerRoom: 0 },
-  commercial: { interiorPerSqFt: 0, exteriorPerSqFt: 0, repairsPct: 0 },
-  // bothSidesPct 100 = the second side is the same work again.
-  fence: { paintPerFoot: 0, solidStainPerFoot: 0, semiStainPerFoot: 0, sealerPerFoot: 0, bothSidesPct: 100, tallPct: 0, weatheredPct: 0, peelingPct: 0 },
+  // Starting rates for Central Massachusetts (owner, 2026-12-16: "autofill the fence and commercial prices
+  // with general prices"). Commercial is per square foot of floor space; fences per foot of fence, one
+  // side, up to 6 ft tall. bothSidesPct 100 = the second side is the same work again.
+  commercial: { interiorPerSqFt: 2.5, exteriorPerSqFt: 2, repairsPct: 15 },
+  fence: { paintPerFoot: 10, solidStainPerFoot: 8, semiStainPerFoot: 7, sealerPerFoot: 5, bothSidesPct: 100, tallPct: 25, weatheredPct: 15, peelingPct: 30 },
 };
 
 /** Saved overrides (from Firestore) on top of the defaults, so a missing field never breaks pricing. */
@@ -123,7 +125,14 @@ export function mergePricing(saved: unknown): PricingConfig {
     }
     return base;
   };
-  return merge(DEFAULT_PRICING, saved) as PricingConfig;
+  // Fence and commercial rates were briefly 0 ("not set") on 2026-12-16; a config saved then holds those
+  // zeros. A section that is all zeros means "never set", so it takes the starting rates.
+  const o = (saved && typeof saved === 'object' ? { ...(saved as Record<string, unknown>) } : {}) as Record<string, unknown>;
+  for (const k of ['commercial', 'fence'] as const) {
+    const sec = o[k];
+    if (sec && typeof sec === 'object' && Object.entries(sec).every(([f, v]) => f === 'bothSidesPct' || v === 0)) delete o[k];
+  }
+  return merge(DEFAULT_PRICING, o) as PricingConfig;
 }
 
 export type EstimateLine = { label: string; amount: number };

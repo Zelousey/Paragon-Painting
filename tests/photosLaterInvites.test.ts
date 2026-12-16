@@ -68,8 +68,7 @@ describe('remind me later', () => {
     const r = await call<{ id: string; photoUrl: string; estimate: { priced: boolean; needsVisit: string[] } }>('submitEstimate', b);
     id = r.id; link = r.photoUrl;
     key = new URL(link).searchParams.get('k')!;
-    expect(r.estimate.priced).toBe(false); // fence rates aren't set: never invented
-    expect(r.estimate.needsVisit.join(' ')).toMatch(/Fences/);
+    expect(r.estimate.priced).toBe(true); // Central Mass starting rates for fences
     const d = await request(id);
     expect(d.photoStatus).toBe('awaiting');
     expect(d.photoRequest.channel).toBe('sms');
