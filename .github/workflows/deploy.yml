@@ -66,7 +66,7 @@ jobs:
       - name: Allow the website to call the functions
         run: |
           gcloud auth activate-service-account --key-file="$GOOGLE_APPLICATION_CREDENTIALS" --quiet
-          for s in submitestimate claimowner setstaffrole markportalsession estimatefollowup savemailsettings mailstatus makeoverphoto sendsignincode verifysignincode; do
+          for s in submitestimate claimowner setstaffrole markportalsession estimatefollowup savemailsettings mailstatus makeoverphoto sendsignincode verifysignincode photorequestaction addestimatephotos staffinvites acceptinvite; do
             gcloud run services add-iam-policy-binding "$s" --region us-east1 --project paragon-611c8 \
               --member=allUsers --role=roles/run.invoker --quiet >/dev/null
             echo "public invoker set on $s"

@@ -4,3 +4,5 @@ export { claimOwner, setStaffRole } from './roles';
 export { markPortalSession } from './authBlocking';
 export { makeoverPhoto } from './makeover';
 export { sendSignInCode, verifySignInCode } from './signInCode';
+export { photoReminders, photoRequestAction, addEstimatePhotos } from './photoRequests';
+export { staffInvites, acceptInvite } from './invites';

@@ -1,12 +1,14 @@
 // Validation of an estimate request. Used by the website (to show errors early) and by the
 // submitEstimate Cloud Function (the copy that counts: the browser can be bypassed).
-import { branches, projectTypes, timelines, type ProjectType, type Question } from './estimateQuestions';
+import { branches, legacyOptions, projectTypes, timelines, type ProjectType, type Question } from './estimateQuestions';
 import { towns } from './towns';
 
 export const CONTACT_PREFS = ['Phone call', 'Text message', 'Email'] as const;
 export const BUILT = ['before-1978', '1978-or-later', 'unsure'] as const;
 export const SMS_CONSENT_TEXT_V1 =
   'Paragon Painting may text me about this estimate. Message and data rates may apply; reply STOP to opt out.';
+export const PHOTO_REMINDER_SMS_TEXT_V1 =
+  'Paragon Painting may text me reminders to send photos of this project. Message and data rates may apply; reply STOP to opt out.';
 export const MAX_PHOTOS = 30;
 export const MAX_PHOTO_MB = 25;
 export const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif'];
@@ -30,6 +32,8 @@ export type EstimateSubmission = {
   smsConsent: boolean;
   source: string | null;
   priority: boolean; // customer wants it done sooner (adds a modest % to the estimate)
+  // "Remind me later" on the photos step: no photos now, remind them by text (with consent) or email.
+  photosLater: { channel: 'sms' | 'email'; smsConsent: boolean } | null;
   test: boolean; // staff sandbox submission: never a real lead (the server checks the caller is staff)
 };
 
@@ -47,10 +51,10 @@ function cleanAnswer(q: Question, raw: unknown): string | string[] | undefined {
   if (raw === undefined || raw === null || raw === '') return undefined;
   switch (q.kind) {
     case 'choice':
-      return typeof raw === 'string' && q.options.includes(raw) ? raw : undefined;
+      return typeof raw === 'string' && (q.options.includes(raw) || legacyOptions[q.id]?.includes(raw)) ? raw : undefined;
     case 'multi': {
       if (!Array.isArray(raw)) return undefined;
-      const picked = [...new Set(raw.filter((x): x is string => typeof x === 'string' && q.options.includes(x)))];
+      const picked = [...new Set(raw.filter((x): x is string => typeof x === 'string' && (q.options.includes(x) || !!legacyOptions[q.id]?.includes(x))))];
       return picked.length ? picked : undefined;
     }
     case 'number': {
@@ -108,11 +112,17 @@ export function validateEstimate(input: unknown): Result {
   if (contact.town !== 'other' && !towns.some((t) => t.slug === contact.town)) errors.push('Please choose the town.');
   if (!contact.timeline) errors.push('When would you like the work done?');
 
+  const pl = isObj(input.photosLater) ? input.photosLater : null;
+  const photosLater = pl && (pl.channel === 'sms' || pl.channel === 'email')
+    ? { channel: pl.channel as 'sms' | 'email', smsConsent: pl.channel === 'sms' && pl.smsConsent === true }
+    : null;
+  if (photosLater?.channel === 'sms' && !photosLater.smsConsent) errors.push('Tick the box to agree to text reminders, or choose email.');
+
   const source = typeof input.source === 'string' && /^[A-Za-z0-9_-]{1,32}$/.test(input.source) ? input.source : null;
 
   if (errors.length) return { ok: false, errors };
   return {
     ok: true,
-    value: { draftId, projectTypes: types, built: built!, answers, notes: str(input.notes, 2000), contact, smsConsent: input.smsConsent === true, source, priority: input.priority === true, test: input.test === true },
+    value: { draftId, projectTypes: types, built: built!, answers, notes: str(input.notes, 2000), contact, smsConsent: input.smsConsent === true, source, priority: input.priority === true, photosLater, test: input.test === true },
   };
 }

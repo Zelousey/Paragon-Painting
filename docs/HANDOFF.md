@@ -135,7 +135,8 @@ change the order with the dashboard's Projects editor or a Firestore edit, not t
   - `checklists/`: 10 built-in templates that can be edited.
   - `photos/`: before, after and in-progress job photos, with "create portfolio draft".
   - `projects/`: the portfolio and map editor (owner/admin).
-  - `settings/`: **Email notifications** (mailbox and app password through the `saveMailSettings`
+  - `settings/`: **Invite someone** and **Change someone's access** (owners; `functions/src/invites.ts`,
+    `/join?t=…`, guide in `docs/GUIDE-DAD-AND-BROTHER.md`), **Photo reminders**, **Email notifications** (mailbox and app password through the `saveMailSettings`
     function; recipients) and **Pricing for automatic estimates** (edits `settings/pricing`).
 - `CapacitySample.tsx` is an old sample "capacity" widget with placeholder data. It is not connected
   to anything. It could be reused or deleted for the availability feature (§9, Priority 3).
@@ -193,13 +194,24 @@ owner's request: selection kept missing pieces and looked blotchy, and the model
 
 ## 6. Estimate system
 
-**Form** (`src/app/estimate/EstimateForm.tsx`): 5 steps, **Project → Photos → Details → Contact →
-Review**.
-- Project types: interior, exterior, cabinets, trim, commercial, other. The questions for each type
-  are in `shared/estimateQuestions.ts`, with answers stored by id (`int_rooms`, `ext_stories`,
-  `ext_include`, …).
-- The customer can tick priority scheduling. `?test=1` puts staff in test mode.
-- Validation lives in `shared/estimateValidation.ts`, shared with the server.
+**Form v2** (`src/app/estimate/EstimateForm.tsx`, rebuilt 2026-12-16 from the owner's brief): **Project type
+→ Photos → Project details → Contact → Your estimate!**, with a sticky progress bar and %.
+- Project types are picture cards (`projectTypes[].image`, `public/estimate/types/`); more than one can be picked.
+- Questions come **one at a time** from `shared/estimateQuestions.ts` (each branch, then `COMMON` in the
+  form: built year, timing, priority, notes). Choice answers advance by themselves; multi, number and text
+  questions have Continue (or Skip when `optional`). Picture options come from `images` (interior pictures
+  are cut from the owner's reference sheet, `public/estimate/interior/`; see `docs/IMAGE-CHECKLIST.md`).
+- A **"Your project" notepad** (`ProjectNotes`) beside the questions (a fold-out on phones) lists answers; tapping
+  one goes back to it. The draft is saved in localStorage `paragon.estimateDraft` for 3 days (photos can't be).
+- **Remind me later** on the photos step: `photosLater {channel: sms|email, smsConsent}`. See
+  `functions/src/photoRequests.ts`: every request gets a private photo link (key hash on the request, key in
+  server-only `photoKeys/{id}`); the confirmation email asks for photos; `photoReminders` (daily 10:00 ET)
+  emails reminders per `settings/photoReminders`; `/estimate/photos?id&k` adds photos (`addEstimatePhotos`)
+  or stops reminders (`&stop=1`). Leads show "Awaiting photos". **No SMS provider**: text requests get email.
+- **Test mode** for signed-in staff: a switch on the page (localStorage `paragon.estimateTest`, or `?test=1`).
+  Test contact details, "Skip to the estimate", optional photos; the server returns `preview` (the emails it
+  would send) and writes only to `testEstimates`.
+- Old option texts still accepted: `legacyOptions` (validation and `?q=` links).
 
 **Submission** (`src/lib/submitEstimate.ts` → `functions/src/submitEstimate.ts`):
 1. The visitor is signed in anonymously and photos upload to
@@ -210,7 +222,8 @@ Review**.
    `estimate` object, status history), plus an audit log entry.
 4. It emails the recipients in `settings/notifications` if a mailbox is set up. **The owner hasn't
    entered the app password yet, so no emails go out.** Requests still appear on the dashboard.
-5. It returns `{ ref, id, estimate }`.
+5. It emails the customer a confirmation (range, next steps, photo link) through `sendTo`.
+6. It returns `{ ref, id, estimate, photoUrl }`.
 
 In test mode, the request is written to `testEstimates` and no email is sent.
 
@@ -220,7 +233,9 @@ In test mode, the request is written to `testEstimates` and no email is sent.
   as doors, shutters, garage door, deck or porch.
 - It then adds +10% for priority and enforces a **$500 minimum**. The range is **±15%**, rounded to
   $50.
-- Commercial and "other" return `needsVisit` (priced after a visit).
+- Commercial (per sq ft) and fences (per foot by finish) are priced only once the owner sets their rates
+  (default 0 = `needsVisit`, "priced after a visit"). The same goes for windows, railings, crown molding and
+  wainscoting. Never invent prices (owner's brief 2026-12-16).
 - `DEFAULT_PRICING` can be overridden by `settings/pricing.config` (edited in the dashboard's
   Settings; `mergePricing` fills any gaps).
 - `accuracyPct()` feeds the accuracy table.
@@ -230,7 +245,8 @@ In test mode, the request is written to `testEstimates` and no email is sent.
 - Then the range, an open line-by-line breakdown, and any needs-visit notes.
 - Then "What would you like to do next?": **more accurate estimate** or **in-person inspection**
   (the `estimateFollowUp` callable, which only the original submitter can call).
-- **There is no animation and no wait time yet.**
+- Heading "Your project estimate is ready!", a count-up range, the wait time, a "Your project" summary,
+  "Add photos to this estimate" (photo link) and, in test mode, the email previews.
 
 ---
 

@@ -7,6 +7,7 @@ import { firebase } from '@/lib/firebase';
 import { friendlyAuthError } from '@/lib/staff';
 import { StaffGate, AdminShell, type StaffUser } from '../StaffGate';
 import { MakeoverSettings } from '../MakeoverSettings';
+import { InviteStaff, StaffRoles } from '../AdminApp';
 import { DEFAULT_PRICING, estimatePrice, mergePricing, type PricingConfig } from '../../../../shared/pricing';
 import styles from '../admin.module.css';
 
@@ -18,14 +19,52 @@ export default function SettingsPage() {
           {['owner', 'admin'].includes(staff.role) ? (
             <div className="stack" style={{ '--gap': '22px' } as React.CSSProperties}>
               <h1 className={styles.h1}>Settings</h1>
+              {staff.role === 'owner' && <InviteStaff />}
+              {staff.role === 'owner' && <StaffRoles />}
               <EmailSettings />
               <PricingSettings staff={staff} />
+              <PhotoReminderSettings uid={staff.uid} />
               <MakeoverSettings uid={staff.uid} />
             </div>
           ) : <p>Settings are for the owner and admins.</p>}
         </AdminShell>
       )}
     </StaffGate>
+  );
+}
+
+// ---------- "Remind me later" photo reminders ----------
+function PhotoReminderSettings({ uid }: { uid: string }) {
+  const [v, setV] = useState({ enabled: true, everyDays: 2, maxReminders: 3 });
+  const [msg, setMsg] = useState('');
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    getDoc(doc(firebase().db, 'settings', 'photoReminders')).then((s) => s.exists() && setV((c) => ({ ...c, ...s.data() }))).catch(() => undefined);
+  }, []);
+  async function save() {
+    setBusy(true); setMsg('');
+    try {
+      await setDoc(doc(firebase().db, 'settings', 'photoReminders'), { enabled: v.enabled, everyDays: v.everyDays, maxReminders: v.maxReminders, updatedAt: serverTimestamp(), updatedBy: uid });
+      setMsg('Saved.');
+    } catch (e) { setMsg(friendlyAuthError(e)); } finally { setBusy(false); }
+  }
+  return (
+    <section className={styles.panel}>
+      <div className={styles.panelHead}><h2>Photo reminders</h2><span className="muted">For customers who chose “Remind me later”</span></div>
+      <p className="muted" style={{ marginBottom: 12 }}>
+        Their confirmation email asks for photos with a private upload link. Then they get a reminder every few days until they send photos or tap “stop”.
+        Reminders go by email (texting needs an SMS service, which isn’t set up). Each lead shows “Photos requested — awaiting customer” until photos arrive.
+      </p>
+      <div className={styles.formGrid}>
+        <label className="field" style={{ display: 'flex', gap: 10, alignItems: 'center' }}><input type="checkbox" checked={v.enabled} onChange={(e) => setV({ ...v, enabled: e.target.checked })} /> Send reminders</label>
+        <div className="field"><label htmlFor="pr-every">Every (days)</label><input id="pr-every" type="number" min={1} max={14} value={v.everyDays} onChange={(e) => setV({ ...v, everyDays: Math.min(14, Math.max(1, Math.round(Number(e.target.value) || 1))) })} /></div>
+        <div className="field"><label htmlFor="pr-max">At most (reminders)</label><input id="pr-max" type="number" min={0} max={5} value={v.maxReminders} onChange={(e) => setV({ ...v, maxReminders: Math.min(5, Math.max(0, Math.round(Number(e.target.value) || 0))) })} /></div>
+      </div>
+      <div className={styles.row} style={{ marginTop: 12 }}>
+        <button className="btn btn-primary" disabled={busy} onClick={save}>Save</button>
+        {msg && <span role="status">{msg}</span>}
+      </div>
+    </section>
   );
 }
 
@@ -97,13 +136,18 @@ const LABELS: Record<string, string> = {
   moveFurniturePerRoom: 'We move furniture, per room ($)', heightPct: 'Ceiling height (+ %)', nine: '9 ft', ten: '10 ft+', vaulted: 'Vaulted', veryTall: 'Very tall (12 ft+)',
   conditionPct: 'Wall condition (+ %)', sanding: 'Needs sanding', minor: 'Minor repairs', patching: 'Patching', significant: 'Significant repairs',
   darkToLightPct: 'Dark to light (+ %)', lightToDarkPct: 'Light to dark (+ %)',
-  base: 'Base price ($)', one: '1 storey', cape: 'Cape (1.5)', two: '2 storeys', three: '3+ storeys',
+  base: 'Base price ($)', one: '1 story', cape: 'Cape (1.5)', two: '2 stories', three: '3+ stories',
   sizePct: 'House size vs average (%)', veryLarge: 'Very large',
-  shinglePct: 'Wood shingle (+ %)', vinylPct: 'Vinyl/aluminium (%)', stuccoPct: 'Stucco/masonry (+ %)', peelingPct: 'Peeling paint (+ %)', bareWoodPct: 'Bare wood (+ %)',
+  shinglePct: 'Wood shingle (+ %)', vinylPct: 'Vinyl/aluminum (%)', stuccoPct: 'Stucco/masonry (+ %)', peelingPct: 'Peeling paint (+ %)', bareWoodPct: 'Bare wood (+ %)',
   mildewWash: 'Mildew wash ($)', trimOnlyPct: 'Trim only (% of base)', sidingOnlyPct: 'Siding only (% of base)', doors: 'Doors ($)', shutters: 'Shutters ($)',
   garageDoor: 'Garage door ($)', deckOrPorch: 'Deck or porch ($)', accessPct: 'Hard access (+ %)',
   stainedPct: 'Stained wood (+ %)', laminatePct: 'Laminate (+ %)', island: 'Island ($)', glassDoors: 'Glass-front doors ($)', hardware: 'New hardware ($)', insideBoxesPct: 'Inside of boxes (+ %)',
-  door: 'Per door ($)', roomOfTrim: 'Per room of trim ($)', wornPct: 'Worn trim (+ %)',
+  door: 'Per door ($)', roomOfTrim: 'Per room of trim ($)', wornPct: 'Worn or chipped (+ %)',
+  windows: 'Windows ($, 0 = price after a visit)', railings: 'Railings ($, 0 = price after a visit)',
+  crownPerRoom: 'Crown molding, per room ($, 0 = after a visit)', wainscotingPerRoom: 'Wainscoting, per room ($, 0 = after a visit)',
+  commercial: 'Commercial (0 = priced after a visit)', interiorPerSqFt: 'Interior, per sq ft ($)', exteriorPerSqFt: 'Exterior, per sq ft ($)', repairsPct: 'Needs repairs (+ %)',
+  fence: 'Fences (0 = priced after a visit)', paintPerFoot: 'Paint, per foot ($)', solidStainPerFoot: 'Solid stain, per foot ($)', semiStainPerFoot: 'Semi-transparent stain, per foot ($)',
+  sealerPerFoot: 'Clear sealer, per foot ($)', bothSidesPct: 'Both sides (+ %)', tallPct: 'Over 6 ft tall (+ %)', weatheredPct: 'Weathered wood (+ %)',
 };
 type Tree = { [k: string]: number | Tree };
 

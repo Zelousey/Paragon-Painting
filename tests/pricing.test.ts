@@ -47,4 +47,31 @@ describe('preliminary estimate', () => {
     expect(accuracyPct({ low: 900, high: 1100 }, 900)).toBe(-10);
     expect(accuracyPct(null, 1000)).toBeNull();
   });
+  it('v2 options: stairway ceilings price as very tall; aluminum spelling still prices as vinyl', () => {
+    const stair = estimatePrice(['interior'], { int_rooms: '1', int_height: 'Stairway or very tall' }, false).total;
+    const old = estimatePrice(['interior'], { int_rooms: '1', int_height: 'Very tall (12 ft+ or two-storey)' }, false).total;
+    expect(stair).toBe(old);
+    const a = estimatePrice(['exterior'], { ext_stories: '2', ext_siding: 'Vinyl or aluminum' }, false).total;
+    const b = estimatePrice(['exterior'], { ext_stories: '2', ext_siding: 'Vinyl or aluminium' }, false).total;
+    expect(a).toBe(b);
+  });
+  it('rates the owner has not set (0) are never invented: they say "after a visit"', () => {
+    const f = estimatePrice(['other'], { fence_material: 'Wood', fence_length: '100–200 ft', fence_finish: 'Solid stain' }, false);
+    expect(f.priced).toBe(false);
+    expect(f.needsVisit.join(' ')).toMatch(/Fences are priced after we see them/);
+    const w = estimatePrice(['exterior'], { ext_stories: '2', ext_include: ['Siding', 'Windows'] }, false);
+    expect(w.priced).toBe(true);
+    expect(w.needsVisit.join(' ')).toMatch(/Windows/);
+    const c = estimatePrice(['commercial'], { com_where: 'Interior', com_sqft: '2,000–5,000 sq ft' }, false);
+    expect(c.priced).toBe(false);
+  });
+  it('once the owner sets fence and commercial rates, they are priced from the answers', () => {
+    const cfg = mergePricing({ fence: { solidStainPerFoot: 6 }, commercial: { interiorPerSqFt: 2 } });
+    const f = estimatePrice(['other'], { fence_material: 'Wood', fence_length: '100–200 ft', fence_finish: 'Solid stain', fence_sides: 'Both sides' }, false, cfg);
+    expect(f.total).toBe(150 * 6 * 2); // 150 ft × $6, both sides = double
+    const c = estimatePrice(['commercial'], { com_where: 'Interior', com_sqft: '2,000–5,000 sq ft' }, false, cfg);
+    expect(c.total).toBe(3500 * 2);
+    expect(estimatePrice(['commercial'], { com_where: 'Both', com_sqft: '2,000–5,000 sq ft' }, false, cfg).priced).toBe(false); // exterior rate not set
+    expect(estimatePrice(['other'], { fence_material: 'Something else' }, false, cfg).priced).toBe(false);
+  });
 });

@@ -7,7 +7,8 @@ import { firebase } from './firebase';
 import type { EstimateSubmission } from '../../shared/estimateValidation';
 import type { PreliminaryEstimate } from '../../shared/pricing';
 
-export type SendResult = { ref: string; id: string; estimate: PreliminaryEstimate | null; test?: boolean };
+export type MailPreview = { to: string; subject: string; text: string };
+export type SendResult = { ref: string; id: string; estimate: PreliminaryEstimate | null; test?: boolean; photoUrl?: string; preview?: MailPreview[] };
 
 const EXT_TYPES: Record<string, string> = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', heic: 'image/heic', heif: 'image/heif' };
 

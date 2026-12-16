@@ -40,6 +40,8 @@ export type PricingConfig = {
     shutters: number;
     garageDoor: number;
     deckOrPorch: number;
+    windows: number; // 0 = priced after a visit (not set by the owner yet)
+    railings: number; // 0 = priced after a visit
     accessPct: number; // each access difficulty
   };
   cabinets: {
@@ -50,8 +52,13 @@ export type PricingConfig = {
     glassDoors: number;
     hardware: number;
     insideBoxesPct: number;
+    wornPct: number; // worn or chipped, needs sanding
   };
-  trim: { door: number; roomOfTrim: number; stainedPct: number; wornPct: number };
+  trim: { door: number; roomOfTrim: number; stainedPct: number; wornPct: number; crownPerRoom: number; wainscotingPerRoom: number };
+  // Rates the owner hasn't set yet stay 0, and those jobs say "priced after a visit" (brief 2026-12-16:
+  // never invent prices).
+  commercial: { interiorPerSqFt: number; exteriorPerSqFt: number; repairsPct: number };
+  fence: { paintPerFoot: number; solidStainPerFoot: number; semiStainPerFoot: number; sealerPerFoot: number; bothSidesPct: number; tallPct: number; weatheredPct: number; peelingPct: number };
 };
 
 export const DEFAULT_PRICING: PricingConfig = {
@@ -86,6 +93,8 @@ export const DEFAULT_PRICING: PricingConfig = {
     shutters: 400,
     garageDoor: 250,
     deckOrPorch: 1200,
+    windows: 0,
+    railings: 0,
     accessPct: 5,
   },
   cabinets: {
@@ -96,8 +105,12 @@ export const DEFAULT_PRICING: PricingConfig = {
     glassDoors: 300,
     hardware: 150,
     insideBoxesPct: 25,
+    wornPct: 0,
   },
-  trim: { door: 90, roomOfTrim: 250, stainedPct: 25, wornPct: 10 },
+  trim: { door: 90, roomOfTrim: 250, stainedPct: 25, wornPct: 10, crownPerRoom: 0, wainscotingPerRoom: 0 },
+  commercial: { interiorPerSqFt: 0, exteriorPerSqFt: 0, repairsPct: 0 },
+  // bothSidesPct 100 = the second side is the same work again.
+  fence: { paintPerFoot: 0, solidStainPerFoot: 0, semiStainPerFoot: 0, sealerPerFoot: 0, bothSidesPct: 100, tallPct: 0, weatheredPct: 0, peelingPct: 0 },
 };
 
 /** Saved overrides (from Firestore) on top of the defaults, so a missing field never breaks pricing. */
@@ -145,7 +158,7 @@ function interior(a: Answers, c: PricingConfig['interior'], lines: EstimateLine[
   lines.push({ label: `Interior: ${rooms} room${rooms > 1 ? 's' : ''} (${all.join(', ').toLowerCase()})`, amount: sub });
 
   const h = one(a, 'int_height');
-  const hp = h.startsWith('9') ? c.heightPct.nine : h.startsWith('10') ? c.heightPct.ten : h.startsWith('Vaulted') ? c.heightPct.vaulted : h.startsWith('Very tall') ? c.heightPct.veryTall : 0;
+  const hp = h.startsWith('9') ? c.heightPct.nine : h.startsWith('10') ? c.heightPct.ten : h.startsWith('Vaulted') ? c.heightPct.vaulted : h.startsWith('Very tall') || h.startsWith('Stairway') ? c.heightPct.veryTall : 0;
   if (hp) lines.push({ label: `Ceiling height (${h})`, amount: pct(sub, hp) });
 
   const cond = one(a, 'int_condition');
@@ -174,7 +187,7 @@ function exterior(a: Answers, c: PricingConfig['exterior'], lines: EstimateLine[
   if (body) lines.push({ label: `Exterior: ${st || '2'}-storey house${size ? `, ${size.split(' (')[0].toLowerCase()}` : ''} (${[siding && 'siding', trim && 'trim'].filter(Boolean).join(' and ')})`, amount: body });
 
   const sd = one(a, 'ext_siding');
-  const sdp = sd === 'Wood shingle' ? c.shinglePct : sd === 'Vinyl or aluminium' ? c.vinylPct : sd === 'Stucco or masonry' ? c.stuccoPct : 0;
+  const sdp = sd === 'Wood shingle' ? c.shinglePct : sd.startsWith('Vinyl') ? c.vinylPct : sd === 'Stucco or masonry' ? c.stuccoPct : 0;
   if (sdp && body) lines.push({ label: `Siding type (${sd.toLowerCase()})`, amount: pct(body, sdp) });
   const cond = many(a, 'ext_condition');
   if (cond.includes('Peeling or flaking') && body) lines.push({ label: 'Scraping peeling paint', amount: pct(body, c.peelingPct) });
@@ -185,11 +198,13 @@ function exterior(a: Answers, c: PricingConfig['exterior'], lines: EstimateLine[
   if (inc.includes('Shutters')) lines.push({ label: 'Shutters', amount: c.shutters });
   if (inc.includes('Garage door')) lines.push({ label: 'Garage door', amount: c.garageDoor });
   if (inc.includes('Deck or porch')) lines.push({ label: 'Deck or porch', amount: c.deckOrPorch });
+  if (inc.includes('Windows')) { if (c.windows) lines.push({ label: 'Windows', amount: c.windows }); else visit.push('Windows are priced after we see them.'); }
+  if (inc.includes('Railings')) { if (c.railings) lines.push({ label: 'Railings', amount: c.railings }); else visit.push('Railings are priced after we see them.'); }
   const access = one(a, 'ext_access');
   if (access && access !== 'No' && access !== 'Not sure' && body) lines.push({ label: `Access (${access.toLowerCase()})`, amount: pct(body, c.accessPct * (access === 'Very tall sections' ? 2 : 1)) });
 }
 
-function cabinets(a: Answers, c: PricingConfig['cabinets'], lines: EstimateLine[]) {
+function cabinets(a: Answers, c: PricingConfig['cabinets'], lines: EstimateLine[], visit: string[]) {
   const s = one(a, 'cab_size');
   const base = s.startsWith('Small') ? c.base.small : s.startsWith('Large') ? c.base.large : s.startsWith('Bathroom') ? c.base.vanity : c.base.medium;
   lines.push({ label: `Cabinets (${(s || 'medium kitchen').split(' (')[0].toLowerCase()})`, amount: base });
@@ -201,10 +216,19 @@ function cabinets(a: Answers, c: PricingConfig['cabinets'], lines: EstimateLine[
   if (x.includes('Glass-front doors')) lines.push({ label: 'Glass-front doors', amount: c.glassDoors });
   if (x.includes('New hardware')) lines.push({ label: 'Installing new hardware', amount: c.hardware });
   if (x.includes('Inside of boxes')) lines.push({ label: 'Inside of cabinet boxes', amount: pct(base, c.insideBoxesPct) });
+  const cond = one(a, 'cab_condition');
+  if (cond.startsWith('Worn') && c.wornPct) lines.push({ label: 'Worn cabinets (extra sanding)', amount: pct(base, c.wornPct) });
+  if (cond.startsWith('Damaged')) visit.push('Cabinet repairs are priced after we see them.');
 }
 
-function trimWork(a: Answers, c: PricingConfig['trim'], lines: EstimateLine[]) {
+function trimWork(a: Answers, c: PricingConfig['trim'], lines: EstimateLine[], visit: string[]) {
   const doors = num(a, 'trim_doors'), rooms = num(a, 'trim_rooms');
+  const types = many(a, 'trim_types');
+  for (const [t, rate, label] of [['Crown molding', c.crownPerRoom, 'Crown molding'], ['Wainscoting', c.wainscotingPerRoom, 'Wainscoting']] as const) {
+    if (!types.includes(t)) continue;
+    if (rate && rooms) lines.push({ label: `${label}: ${rooms} room${rooms === 1 ? '' : 's'}`, amount: rooms * rate });
+    else visit.push(`${label} is priced after we see it.`);
+  }
   const base = doors * c.door + rooms * c.roomOfTrim;
   if (!base) return;
   lines.push({ label: `Trim & doors: ${doors} door${doors === 1 ? '' : 's'}, ${rooms} room${rooms === 1 ? '' : 's'} of trim`, amount: base });
@@ -213,19 +237,51 @@ function trimWork(a: Answers, c: PricingConfig['trim'], lines: EstimateLine[]) {
   if (cur === 'Painted, yellowed or chipped') lines.push({ label: 'Worn trim (extra prep)', amount: pct(base, c.wornPct) });
 }
 
+const SQFT: Record<string, number> = { 'Under 2,000 sq ft': 1500, '2,000–5,000 sq ft': 3500, '5,000–10,000 sq ft': 7500, '10,000–25,000 sq ft': 17500 };
+
+function commercial(a: Answers, c: PricingConfig['commercial'], lines: EstimateLine[], visit: string[]) {
+  const sq = SQFT[one(a, 'com_sqft')];
+  const where = one(a, 'com_where');
+  const rates = [(where !== 'Exterior') && ['Interior', c.interiorPerSqFt], (where === 'Exterior' || where === 'Both') && ['Exterior', c.exteriorPerSqFt]].filter(Boolean) as [string, number][];
+  if (!sq || !rates.length || rates.some(([, r]) => !r)) { visit.push('Commercial work is priced after a visit.'); return; }
+  let sub = 0;
+  for (const [w, r] of rates) { lines.push({ label: `Commercial ${w.toLowerCase()}: about ${sq.toLocaleString('en-US')} sq ft`, amount: sq * r }); sub += sq * r; }
+  const cond = one(a, 'com_condition');
+  if (cond === 'Needs repairs') { if (c.repairsPct) lines.push({ label: 'Surface repairs', amount: pct(sub, c.repairsPct) }); else visit.push('Repairs are priced after a visit.'); }
+}
+
+const FEET: Record<string, number> = { 'Under 50 ft': 40, '50–100 ft': 75, '100–200 ft': 150, '200–300 ft': 250 };
+
+function fence(a: Answers, c: PricingConfig['fence'], lines: EstimateLine[], visit: string[]) {
+  const material = one(a, 'fence_material');
+  if (!material || material === 'Something else') { visit.push('“Something else” is priced after we talk it through.'); return; }
+  const feet = FEET[one(a, 'fence_length')];
+  const finish = one(a, 'fence_finish');
+  const rate = finish === 'Paint' ? c.paintPerFoot : finish === 'Solid stain' ? c.solidStainPerFoot : finish === 'Semi-transparent stain' ? c.semiStainPerFoot : finish === 'Clear sealer' ? c.sealerPerFoot : 0;
+  if (!feet || !rate) { visit.push('Fences are priced after we see them.'); return; }
+  let sub = feet * rate;
+  lines.push({ label: `Fence: about ${feet} ft, ${finish.toLowerCase()}`, amount: sub });
+  if (one(a, 'fence_sides') === 'Both sides') { const x = pct(sub, c.bothSidesPct); lines.push({ label: 'Both sides', amount: x }); sub += x; }
+  if (one(a, 'fence_height') === 'Over 6 ft' && c.tallPct) lines.push({ label: 'Tall fence', amount: pct(sub, c.tallPct) });
+  const cond = one(a, 'fence_condition');
+  if (cond.startsWith('Weathered') && c.weatheredPct) lines.push({ label: 'Weathered wood (cleaning and prep)', amount: pct(sub, c.weatheredPct) });
+  if (cond.startsWith('Peeling') && c.peelingPct) lines.push({ label: 'Scraping old paint or stain', amount: pct(sub, c.peelingPct) });
+  if (cond.startsWith('Damaged')) visit.push('Board repairs are priced after we see them.');
+}
+
 const roundDown = (n: number) => Math.floor(n / 50) * 50;
 const roundUp = (n: number) => Math.ceil(n / 50) * 50;
 
-/** The preliminary estimate for a request. Commercial and "something else" are priced after a visit. */
+/** The preliminary estimate for a request. Anything whose rate the owner hasn't set is priced after a visit. */
 export function estimatePrice(types: ProjectType[], answers: Answers, priority: boolean, c: PricingConfig = DEFAULT_PRICING): PreliminaryEstimate {
   const lines: EstimateLine[] = [];
   const visit: string[] = [];
   if (types.includes('interior')) interior(answers, c.interior, lines, visit);
   if (types.includes('exterior')) exterior(answers, c.exterior, lines, visit);
-  if (types.includes('cabinets')) cabinets(answers, c.cabinets, lines);
-  if (types.includes('trim')) trimWork(answers, c.trim, lines);
-  if (types.includes('commercial')) visit.push('Commercial work is priced after a visit.');
-  if (types.includes('other')) visit.push('“Something else” is priced after we talk it through.');
+  if (types.includes('cabinets')) cabinets(answers, c.cabinets, lines, visit);
+  if (types.includes('trim')) trimWork(answers, c.trim, lines, visit);
+  if (types.includes('commercial')) commercial(answers, c.commercial, lines, visit);
+  if (types.includes('other')) fence(answers, c.fence, lines, visit);
 
   let total = lines.reduce((s, l) => s + l.amount, 0);
   const priced = total > 0;

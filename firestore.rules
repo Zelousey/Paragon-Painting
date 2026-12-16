@@ -64,6 +64,19 @@ service cloud.firestore {
         && request.resource.data.updatedAt == request.time && request.resource.data.updatedBy == request.auth.uid;
     }
     match /settings/notifications { allow read: if isOffice(); allow write: if false; }
+    // "Remind me later" photo reminders (functions/src/photoRequests.ts reads it).
+    match /settings/photoReminders {
+      allow read: if isOffice();
+      allow write: if role() in ['owner', 'admin'] && staffSignIn()
+        && request.resource.data.keys().hasOnly(['enabled', 'everyDays', 'maxReminders', 'updatedAt', 'updatedBy'])
+        && request.resource.data.enabled is bool
+        && request.resource.data.everyDays is int && request.resource.data.everyDays >= 1 && request.resource.data.everyDays <= 14
+        && request.resource.data.maxReminders is int && request.resource.data.maxReminders >= 0 && request.resource.data.maxReminders <= 5
+        && request.resource.data.updatedAt == request.time && request.resource.data.updatedBy == request.auth.uid;
+    }
+    // Server only: the customers' private photo-link keys, and staff invitations.
+    match /photoKeys/{id} { allow read, write: if false; }
+    match /invites/{id} { allow read, write: if false; }
     // Colour tool AI makeover: owner controls (public read, so the page can say how many free looks you
     // get), each account's usage (its own, or the office), and monthly totals (owners).
     match /settings/makeover {

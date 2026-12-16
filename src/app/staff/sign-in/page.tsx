@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { signInWithEmailAndPassword, getMultiFactorResolver, TotpMultiFactorGenerator, type MultiFactorResolver, type MultiFactorError } from 'firebase/auth';
+import { sendPasswordResetEmail, signInWithEmailAndPassword, getMultiFactorResolver, TotpMultiFactorGenerator, type MultiFactorResolver, type MultiFactorError } from 'firebase/auth';
 import { firebase, firebaseConfigured } from '@/lib/firebase';
 import { friendlyAuthError, useStaff } from '@/lib/staff';
 import styles from '../staff.module.css';
@@ -19,6 +19,21 @@ export default function StaffSignIn() {
   const [resolver, setResolver] = useState<MultiFactorResolver | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [resetSent, setResetSent] = useState('');
+
+  // Forgot password: Firebase emails a reset link (from Firebase, so it works without the mailbox
+  // set up). For privacy it says the same thing whether or not the email has an account.
+  async function forgot() {
+    const e = email.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)) { setError('Type your email above first, then tap “Forgot your password?”.'); return; }
+    setError(''); setBusy(true);
+    try {
+      await sendPasswordResetEmail(firebase().auth, e);
+      setResetSent(e);
+    } catch (err) {
+      if ((err as { code?: string }).code === 'auth/user-not-found') setResetSent(e); else setError(friendlyAuthError(err));
+    } finally { setBusy(false); }
+  }
 
   async function signIn(e: React.FormEvent) {
     e.preventDefault();
@@ -57,6 +72,9 @@ export default function StaffSignIn() {
             <div className="field"><label htmlFor="pw">Password</label><input id="pw" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} /></div>
             {error && <p className={styles.err} role="alert">{error}</p>}
             <button className="btn btn-primary" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
+            {resetSent
+              ? <p className={styles.ok} role="status">If <strong>{resetSent}</strong> has a staff account, we’ve emailed it a link to set a new password (from Firebase; check spam). Then sign in here with the new password.</p>
+              : <button type="button" className={styles.linkBtn} onClick={forgot} disabled={busy}>Forgot your password?</button>}
             <p className="muted" style={{ fontSize: '0.9rem' }}>You’ll stay signed in on this device until you choose Sign out. On a shared computer, sign out when you’re done.</p>
             <p className="muted" style={{ fontSize: '0.9rem' }}>Staff accounts are created by the owner. Customers: use the <Link href="/portal">customer portal</Link> (no password needed) or <Link href="/estimate">get an estimate</Link>.</p>
           </form>

@@ -4,11 +4,12 @@ import * as logger from 'firebase-functions/logger';
 import { db, bucket, FieldValue } from './admin';
 import { addAudit } from './audit';
 import { takeDailyQuota } from './rateLimit';
-import { validateEstimate, MAX_PHOTOS, MAX_PHOTO_MB, PHOTO_TYPES, SMS_CONSENT_TEXT_V1 } from '../../shared/estimateValidation';
+import { validateEstimate, MAX_PHOTOS, MAX_PHOTO_MB, PHOTO_TYPES, SMS_CONSENT_TEXT_V1, PHOTO_REMINDER_SMS_TEXT_V1, type EstimateSubmission } from '../../shared/estimateValidation';
 import { estimatePrice, mergePricing, type PreliminaryEstimate } from '../../shared/pricing';
 import { branchTitles } from '../../shared/estimateQuestions';
 import { townBySlug } from '../../shared/towns';
-import { dashboardLink, notify } from './mail';
+import { dashboardLink, notify, sendTo } from './mail';
+import { newPhotoKey, photoLink, reminderSettings, reminderText, storeReminderKey } from './photoRequests';
 
 const STAFF = ['owner', 'admin', 'estimator', 'crew'];
 const money = (n: number) => `$${n.toLocaleString('en-US')}`;
@@ -17,6 +18,60 @@ export const rangeText = (e: PreliminaryEstimate) => (e.priced ? `${money(e.low)
 /** The owner's saved pricing (dashboard → Pricing) on top of the defaults. */
 export async function pricing() {
   return mergePricing((await db.doc('settings/pricing').get()).get('config'));
+}
+
+type Mail = { subject: string; text: string };
+
+/** The email to the office about a new request. */
+function ownerMail(s: EstimateSubmission, ref: string, estimate: PreliminaryEstimate, photoCount: number, link: string): Mail {
+  const types = s.projectTypes.map((t) => branchTitles[t]).join(', ');
+  const town = townBySlug(s.contact.town)?.name ?? 'other town';
+  const phone = s.contact.phone.replace(/(\d{3})(\d{3})(\d{4})/, '($1) $2-$3');
+  const later = s.photosLater ? ` (customer will send them later: reminders by ${s.photosLater.channel === 'sms' ? 'text (texting isn’t set up yet, so by email meanwhile)' : 'email'})` : '';
+  return {
+    subject: `New estimate request ${ref}: ${types}, ${town}`,
+    text: [
+      `New estimate request ${ref}`,
+      '',
+      `Customer: ${s.contact.name}`,
+      `Phone: ${phone}`,
+      `Email: ${s.contact.email}`,
+      `Prefers: ${s.contact.contactPref}`,
+      `Address: ${s.contact.address}, ${town}`,
+      `Project: ${types}`,
+      `When: ${s.contact.timeline}${s.priority ? ' (priority requested)' : ''}`,
+      `Photos: ${photoCount}${later}`,
+      `Preliminary estimate shown to the customer: ${rangeText(estimate)}`,
+      ...(estimate.needsVisit.length ? [`Needs a visit: ${estimate.needsVisit.join(' ')}`] : []),
+      ...(s.notes ? ['', `Notes: ${s.notes}`] : []),
+      '',
+      `Open it on the dashboard: ${link}`,
+    ].join('\n'),
+  };
+}
+
+/** The customer's confirmation. When they chose "Remind me later" it also asks for the photos. */
+function customerMail(s: EstimateSubmission, ref: string, estimate: PreliminaryEstimate, upload: string, stop: string): Mail {
+  const first = s.contact.name.split(' ')[0];
+  return {
+    subject: `Your Paragon Painting estimate request (${ref})`,
+    text: [
+      `Hi ${first},`,
+      '',
+      `Thanks for your estimate request. Your reference number is ${ref}.`,
+      '',
+      estimate.priced ? `Your preliminary estimate: ${rangeText(estimate)}. This is an initial estimate, not a final price: it can change after we review your photos, the condition of the surfaces and the full scope of work.` : 'We’ll price this after reviewing your project.',
+      ...(estimate.needsVisit.length ? ['', estimate.needsVisit.join(' ')] : []),
+      '',
+      `Next: someone from our team will review your project and get back to you by ${s.contact.contactPref.toLowerCase()}, usually within two business days.`,
+      '',
+      s.photosLater
+        ? `When you have a minute, please send a few photos of the project. They help us give you an accurate price: ${upload}\n(Don’t want reminders? ${stop})`
+        : `Want to add more photos? ${upload}`,
+      '',
+      'Paragon Painting · (774) 452-5245 · paragonpainting@yahoo.com',
+    ].join('\n'),
+  };
 }
 
 // Turn on once App Check (reCAPTCHA) is set up for the real site (docs/FIREBASE_SETUP.md).
@@ -52,11 +107,21 @@ export const submitEstimate = onCall(
       await doc.set({
         ref: testRef, test: true, projectTypes: s.projectTypes, built: s.built, answers: s.answers, notes: s.notes,
         priority: s.priority, timeline: s.contact.timeline, townSlug: s.contact.town, contactName: s.contact.name, photoCount: drafts.length,
-        estimate, createdBy: uid, createdAt: FieldValue.serverTimestamp(),
+        photosLater: s.photosLater, estimate, createdBy: uid, createdAt: FieldValue.serverTimestamp(),
       });
       // The test's photos aren't kept.
       await Promise.all(drafts.map((f) => f.delete({ ignoreNotFound: true }).catch(() => undefined)));
-      return { ref: testRef, id: doc.id, estimate, test: true };
+      // Nothing is sent in test mode: the emails are shown on the result screen instead.
+      const demo = '(the customer’s private link)';
+      const rs = await reminderSettings();
+      const preview = [
+        { to: 'Office (notification list)', ...ownerMail(s, testRef, estimate, drafts.length, dashboardLink('/admin/estimates')) },
+        { to: `Customer (${s.contact.email})`, ...customerMail(s, testRef, estimate, demo, demo) },
+        ...(s.photosLater && rs.enabled && rs.maxReminders > 0
+          ? [{ to: `Customer, photo reminder (every ${rs.everyDays} day${rs.everyDays === 1 ? '' : 's'}, up to ${rs.maxReminders})${s.photosLater.channel === 'sms' ? ' – by email until texting is set up' : ''}`, subject: `Photos for your Paragon Painting estimate (${testRef})`, text: reminderText(s.contact.name.split(' ')[0], testRef, 'ID', 'KEY', 1).replace(/https?:\S+/g, demo) }]
+          : []),
+      ];
+      return { ref: testRef, id: doc.id, estimate, test: true, preview };
     }
 
     await takeDailyQuota('estimate', [`uid:${uid}`, `phone:${s.contact.phone}`, `email:${s.contact.email}`], 3);
@@ -69,7 +134,7 @@ export const submitEstimate = onCall(
       .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }))
       .slice(0, MAX_PHOTOS);
     const onlyCommercial = s.projectTypes.every((t) => t === 'commercial');
-    if (!photos.length && !onlyCommercial) throw new HttpsError('failed-precondition', 'Your photos did not arrive. Please add them again.');
+    if (!photos.length && !onlyCommercial && !s.photosLater) throw new HttpsError('failed-precondition', 'Your photos did not arrive. Please add them again.');
 
     // Reference number EST-<year>-<0001>, counted per year.
     const year = new Date().toLocaleDateString('en-CA', { timeZone: 'America/New_York' }).slice(0, 4);
@@ -98,6 +163,8 @@ export const submitEstimate = onCall(
     const customerRef = existing?.ref ?? db.collection('customers').doc();
     const propertyRef = db.collection('properties').doc();
     const now = FieldValue.serverTimestamp();
+    const photoKey = newPhotoKey();
+    const rs = await reminderSettings();
 
     const batch = db.batch();
     batch.set(
@@ -141,6 +208,16 @@ export const submitEstimate = onCall(
       heard: s.contact.heard || null,
       priority: s.priority,
       estimate, // the automatic preliminary range shown to the customer (accuracy tracking compares it with staffQuote / acceptedPrice)
+      photoKeyHash: photoKey.hash, // the customer's private "add photos" link (functions/src/photoRequests.ts)
+      photoStatus: stored.length ? 'received' : s.photosLater ? 'awaiting' : 'none',
+      photoRequest: s.photosLater
+        ? {
+            channel: s.photosLater.channel,
+            ...(s.photosLater.channel === 'sms' ? { smsConsent: { granted: true, at: new Date().toISOString(), text: PHOTO_REMINDER_SMS_TEXT_V1 } } : {}),
+            sent: 0, stopped: !rs.enabled || rs.maxReminders === 0, stoppedBy: null, lastAt: null, lastError: null,
+            nextAt: new Date(Date.now() + rs.everyDays * 86400000),
+          }
+        : null,
       submittedBy: uid,
       createdAt: now,
       statusHistory: [{ to: 'new', at: new Date().toISOString(), by: 'customer' }],
@@ -157,30 +234,15 @@ export const submitEstimate = onCall(
     await Promise.all(files.map((f) => f.delete({ ignoreNotFound: true }).catch((e) => logger.warn('upload cleanup failed', { name: f.name, e: String(e) }))));
     logger.info('estimate submitted', { ref, id: requestRef.id, photos: stored.length });
 
-    const types = s.projectTypes.map((t) => branchTitles[t]).join(', ');
-    const town = townBySlug(s.contact.town)?.name ?? 'other town';
-    const phone = s.contact.phone.replace(/(\d{3})(\d{3})(\d{4})/, '($1) $2-$3');
-    await notify(
-      `New estimate request ${ref}: ${types}, ${town}`,
-      [
-        `New estimate request ${ref}`,
-        '',
-        `Customer: ${s.contact.name}`,
-        `Phone: ${phone}`,
-        `Email: ${s.contact.email}`,
-        `Prefers: ${s.contact.contactPref}`,
-        `Address: ${s.contact.address}, ${town}`,
-        `Project: ${types}`,
-        `When: ${s.contact.timeline}${s.priority ? ' (priority requested)' : ''}`,
-        `Photos: ${stored.length}`,
-        `Preliminary estimate shown to the customer: ${rangeText(estimate)}`,
-        ...(estimate.needsVisit.length ? [`Needs a visit: ${estimate.needsVisit.join(' ')}`] : []),
-        ...(s.notes ? ['', `Notes: ${s.notes}`] : []),
-        '',
-        `Open it on the dashboard: ${dashboardLink(`/admin/lead?id=${requestRef.id}`)}`,
-      ].join('\n'),
-    );
-    return { ref, id: requestRef.id, estimate };
+    await storeReminderKey(requestRef.id, photoKey.key);
+    const upload = photoLink(requestRef.id, photoKey.key), stop = photoLink(requestRef.id, photoKey.key, true);
+    const om = ownerMail(s, ref, estimate, stored.length, dashboardLink(`/admin/lead?id=${requestRef.id}`));
+    await notify(om.subject, om.text);
+    // The customer's confirmation (also the first photo reminder when they chose "Remind me later").
+    const cm = customerMail(s, ref, estimate, upload, stop);
+    const sent = await sendTo(s.contact.email, cm.subject, cm.text).catch(() => false);
+    if (s.photosLater) await requestRef.update({ 'photoRequest.sent': sent ? 1 : 0, 'photoRequest.lastAt': sent ? FieldValue.serverTimestamp() : null, 'photoRequest.lastError': sent ? null : 'Email not sent (mailbox not set up)' });
+    return { ref, id: requestRef.id, estimate, photoUrl: upload };
   },
 );
 
