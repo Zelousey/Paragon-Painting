@@ -175,3 +175,43 @@
 .weeks input { width: 72px; min-height: 44px; text-align: center; }
 .schedNote { flex: 1 1 240px; }
 .schedNote input { width: 100%; min-height: 44px; }
+
+/* Settings → Color tool */
+.mkStats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-bottom: 14px; }
+.mkStats div { display: grid; gap: 2px; padding: 12px; border-radius: 10px; background: var(--paper); }
+.mkStats strong { font: 800 1.5rem/1.1 var(--display); color: var(--navy); }
+.mkStats span { font-size: 0.85rem; color: var(--muted); }
+.mkToggle { display: flex; gap: 12px; align-items: flex-start; margin: 10px 0 14px; cursor: pointer; }
+.mkToggle input { width: 22px; height: 22px; margin-top: 2px; accent-color: var(--brand-blue); }
+.mkGrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 10px; }
+.mkField { display: grid; gap: 4px; font-weight: 600; font-size: 0.92rem; }
+.mkField input { min-height: 44px; max-width: 140px; }
+.mkField small { font-weight: 400; }
+
+/* Owner testing: view as owner / staff / customer */
+.viewAs { margin: 14px 0 6px; font-size: 0.82rem; }
+.viewAs p { opacity: 0.75; margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.06em; }
+.viewAs div { display: flex; gap: 4px; flex-wrap: wrap; }
+.viewAs button, .viewAs a { min-height: 34px; padding: 0 10px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.35); background: transparent; color: inherit; font: 600 0.85rem var(--sans); cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; }
+.viewAs button[aria-pressed='true'] { background: #fff; color: var(--navy); }
+.sheet .viewAs button, .sheet .viewAs a { border-color: var(--line); color: var(--navy); }
+.sheet .viewAs button[aria-pressed='true'] { background: var(--navy); color: #fff; }
+.viewAsBar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 14px; margin-bottom: 16px; border-radius: 10px; background: #fff6e5; border: 1px solid #f3d9a6; color: #6b4000; }
+.viewAsBar button { border: 0; background: var(--navy); color: #fff; border-radius: 999px; min-height: 34px; padding: 0 14px; font: 600 0.88rem var(--sans); cursor: pointer; }
+
+/* Before & After pictures */
+.bigPhotoBtns { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.bigPhotoBtn { display: grid; gap: 4px; place-content: center; text-align: center; min-height: 110px; padding: 16px; border-radius: 14px; background: var(--navy); color: #fff; cursor: pointer; box-shadow: 0 6px 18px rgba(10, 33, 72, 0.2); }
+.bigPhotoBtn[data-after] { background: var(--brand-blue); }
+.bigPhotoBtn strong { font: 800 1.15rem/1.1 var(--display); }
+.bigPhotoBtn span { font-size: 0.88rem; opacity: 0.85; }
+.bigPhotoBtn[aria-disabled='true'] { opacity: 0.6; pointer-events: none; }
+@media (max-width: 420px) { .bigPhotoBtns { grid-template-columns: 1fr; } .bigPhotoBtn { min-height: 84px; } }
+
+/* Special requests on a job checklist (owner's extra instructions) */
+.item[data-special] { border-left: 4px solid #e0a100; background: #fffaf0; }
+.specialTag { display: block; width: fit-content; margin-bottom: 4px; padding: 2px 10px; border-radius: 999px; background: #e0a100; color: #fff; font: 700 0.78rem var(--sans); letter-spacing: 0.02em; }
+.specialForm { display: grid; gap: 12px; border-left: 4px solid #e0a100; }
+.linkBtnDark { background: none; border: 0; padding: 4px 0; color: var(--danger); font: 600 0.85rem var(--sans); cursor: pointer; text-align: left; }
+.specialBadge { margin-left: 8px; padding: 1px 8px; border-radius: 999px; background: #e0a100; color: #fff; font: 700 0.75rem var(--sans); }
+.plain { font-size: 1.05rem; line-height: 1.5; padding: 14px 16px; border-radius: 12px; background: #fff; border: 1px solid var(--line); }

@@ -142,69 +142,49 @@ change the order with the dashboard's Projects editor or a Firestore edit, not t
 
 ---
 
-## 5. The colour tool (rebuilt 2026-12-15, Priority 1)
+## 4b. Owner / Staff / Customer (2026-12-16)
+- **Owner** (`owner`, and legacy `admin`; `isOwnerRole`): everything. Today shows owner shortcuts (+ New job, Leads, Calendar, Jobs) and "How busy are we?". Leads, Estimates, Checklist templates, Projects & map and Settings are owner-only in the menu.
+- **Staff** (`crew`): Today (their jobs today), Jobs, Before & After, Calendar. They see **every** job and its checklists, photos and updates (rules `canSeeJob` = office or crew), never `private/office` (money and internal notes), leads, estimates or settings.
+- **Customer**: the portal (emailed link).
+- Accounts: two owners plus one staff member. `setStaffRole` lets an owner make one more owner (max 2) or staff; the dashboard box is "Owner & staff access".
+- **Testing without extra accounts**: owners get a "View as: Owner / Staff / Customer" switch (sidebar and the phone's More sheet). Staff mode is display only, kept in localStorage `paragon.viewAs`, with a banner and "Back to the owner view". Customer: on any job, "See what the customer sees" opens `/portal/job?id=…` in preview mode (office read access; no message box).
+- **Before & After pictures** (`/admin/photos`, formerly Photos): pick the job (current jobs first, yours first); big "Add BEFORE pictures" / "Add AFTER pictures" buttons (several at once) and "Other job-site pictures". Each of today's jobs has a "Before & After pictures" button.
+- **Special requests**: on a job's checklist, an owner adds a one-off item (`specialItem`, `special: true`). It shows first with a "★ Special request from …" tag. Today shows "★ n special" on that checklist. Staff tick it like any item.
+- **Estimates → Accuracy**: plain-language sentence plus "Website estimates run… x% low/high", "How far off, usually ±y%", "Price landed in the range".
 
-Files: `src/app/colors/ColorTool.tsx` (screen), `paint.ts` (image maths, unit-tested in
-`tests/paint.test.ts`), `scene.ts` (labels → blocked/kinds/scene/category names),
-`segment.worker.ts` (recognition in a Web Worker). **Everything runs in the visitor's browser;
-photos are never uploaded.**
+## 5. The colour tool: AI makeover (rebuilt 2026-12-16)
 
-1. **Load**: upload or sample (House, Deck, Living room) → canvas, max 1400 px; `softCopy` (5×5 blur)
-   for picking; a quarter-size copy for the hover preview.
-2. **Recognition** (`segment.worker.ts`): transformers.js `@huggingface/transformers` 4.3.2,
-   model **`Xenova/segformer-b0-finetuned-ade-512-512`** (q8, 4.4 MB, ADE20K 150 classes) on a ≤512 px
-   copy, about 5 s on a laptop, longer on phones. Model files come from huggingface.co and the ONNX
-   runtime `.wasm` from cdn.jsdelivr.net (both cached by the browser). The tool works while it runs,
-   and falls back to "connected piece only" taps if it fails.
-   - **Blocked** (refused with a friendly message): sky, trees, plants, grass, ground/paths/roads, rocks,
-     people, vehicles, furniture…, plus water labels **only where the pixel is blue** (this model calls
-     some deck boards "sea"). **Roofs**: the model has no roof class, so `looksLikeRoof()` refuses a
-     grey/brown piece with sky or trees right above most of its top edge.
-   - **Kinds** (`kindOf`): a tap only spreads within its kind. Outdoors: building (house, wall, door,
-     window…) vs. deck+railings. Indoors: walls, ceiling, floor, cabinets, doors/windows, railings.
-   - **Scene** (`detectScene`): house / deck / room / unknown → the hint text and the category chips
-     (House: Siding, Trim, Shutters, Windows, Doors, Other; Deck: Deck floor, Railings, Posts, Trim,
-     Other; Room: Walls, Ceiling, Trim, Doors, Cabinets, Other). Each area gets a guessed category
-     (`guessCategory`) the visitor can change; the quick estimate (Priority 2) will use these.
-3. **Tap** (`seedAt` → `matchAll` or `matchConnected` → `cleanSelection`): "Every matching part" (default)
-   or "Only the piece I tap". `cleanSelection` decides which matching pieces join by the tapped piece's
-   type: a big surface keeps other big pieces (not small look-alikes like glass); a solid object
-   (shutter, door, post) keeps pieces of similar size and shape (one shutter → all shutters, not the
-   door or dark glass); thin networks (trim) keep everything but specks. Small holes relative to the
-   surrounding piece are filled (peeling patches), big ones (windows) are not. Desktop hover shows a
-   preview. Undo (15 steps), clear, slider for tolerance (6–45, default 18).
-4. **Render** (`render`): new colour × broad light (a blur of brightness that ignores outliers such as
-   peeling patches, `shadingFor`) × a little clamped fine detail, so it reads as fresh paint.
-5. Known limits: strong sun vs. shade on the same surface needs a second tap; the b0 model is coarse on
-   decks; colours are approximate (fine print says so).
-6. "Use this color in my estimate" → `/estimate?color=…` (validated in `EstimateForm.tsx`).
+The on-device tap-to-select tool (SegFormer + SlimSAM in the browser, Dec 14–15) was replaced at the
+owner's request: selection kept missing pieces and looked blotchy, and the models made the first load slow.
 
-### Update 2026-12-15 (owner: "click what you want to change, it highlights it, choose a color, super simple")
-- A second model, **SlimSAM** (`Xenova/slimsam-77-uniform`, q8, ~14 MB), runs in the same worker after
-  SegFormer: it encodes the photo once (≤1024 px), then each tap returns three exact outlines (`outlinesAt`).
-- Tap logic (`ColorTool.tsx` `tap`): colour matching first; if the tapped piece is a big surface (≥3% of the
-  photo: siding, wall, deck floor) use the colour selection plus the largest model outline that is mostly
-  that surface (`surfaceOutline`, fills sun/shade patches). Otherwise use the exact outline
-  (`chooseOutline`) and, in "every matching part", trace each matching piece with the model too (all
-  shutters exactly, not the door). Taps wait until both models are ready.
-- UI: no more "areas"/"add area". Each tap makes a new part (or replaces a part that has no colour yet);
-  tapping a painted part selects it to recolour. Steps 1-2-3 (tap, pick a color, see your price), Popular
-  colours first, "Your colors" list, Undo / Start over / Hold to compare; tolerance and "only the piece I
-  tap" are tucked under "Picked too much or too little?". Selection shows as a light wash with an outline.
-- First load downloads ~19 MB of models + the ONNX runtime (cached afterwards); ready in ~15 s on a laptop.
-
-### Update 2026-12-15 (2): automatic parts + one-tap looks (owner: "a full transformation")
-- After both models are ready, `findParts` (paint.ts) finds seed points automatically. House: siding (the
-  building's most common colour), trim (largest light piece), door (tall piece at the bottom middle) and
-  shutters (2+ similar tall dark pieces). Room: walls, ceiling. Decks: none (sun/shade and railings in
-  front of the camera made it unreliable), so the customer taps the boards and railings.
-- Each seed runs the same `selectAt` as a tap. Trim is traced board by board with SlimSAM, so worn and
-  scraped wood is covered.
-- Panel: "Pick a look" (`LOOKS` in ColorTool.tsx, e.g. Navy colonial, Classic white, Modern gray, Coastal blue,
-  Bold charcoal) colours every part at once. "What gets painted" lists the parts with a checkbox and a
-  colour button each. Tapping the photo still adds a missed part.
-- Fresh-paint render: detail clamped to 0.88–1.08 with exponent 0.22, so peeling and scraping don't show
-  through.
+- `src/app/colors/ColorTool.tsx`: photo (theirs or a sample, resized to ≤1280 px JPEG in the browser) →
+  "What's in the photo?" (House outside / Deck or porch / Room inside) → pick a look (`LOOKS`) or a colour per
+  part (`MAKEOVER_PARTS` in `shared/makeover.ts`, each with a checkbox and a Sherwin-Williams palette) →
+  "Show my new look" → before/after slider (`BeforeAfter`), Save picture, then the quick estimate.
+- `functions/src/makeover.ts` callable **`makeoverPhoto`** (us-east1, anonymous sign-in): `checkMakeover`
+  validates; rate limits: 8 per visitor per day (uid + IP) and 250 per day for the whole site; then Vertex AI
+  `generateContent` with the photo plus `makeoverPrompt` (only the listed parts, exact SW colours, fresh paint
+  with no peeling showing, everything else unchanged). The image comes back as base64 and is not stored.
+- Model: param `MAKEOVER_MODEL` (default `gemini-2.5-flash-image`), `MAKEOVER_LOCATION` (default `global`) in
+  `functions/.env.paragon-611c8`; `fake` in the emulators returns the photo unchanged.
+- Cost: about 4–5 cents per picture, billed to the Google Cloud project behind Firebase.
+- Auth: the function's default service account. The deploy workflow enables `aiplatform.googleapis.com`. If
+  calls fail with a permission error, grant the functions' service account the "Vertex AI User" role.
+- **Email sign-in required** (2026-12-16): the same emailed-link sign-in as the customer portal
+  (`sendPortalLink(email, '/colors')`, `usePortal`). Only sessions with the `portal` mark, or staff accounts,
+  can call the function. The photo and colours are saved in localStorage while the customer opens the link.
+- **Limits and owner controls**: `settings/makeover` (`shared/makeover.ts` `DEFAULT_MAKEOVER`: on/off, free
+  pictures per person, per person per day and per month, whole site per day and per month, cost in cents).
+  Edited on Dashboard → Settings → "Color tool (AI pictures)", which also shows this month's pictures,
+  estimated cost, today and how many people have used it. The function takes one picture in a Firestore
+  transaction (`makeoverUsage/{uid}`, `makeoverStats/{YYYY-MM}`) before calling the model and gives it back
+  if the model fails. Staff and owner accounts skip the per-person limits.
+- **Rewarded ads: researched, not built.** Web rewarded ads (Google Ad Manager / AdSense Offerwall) have no
+  server-side proof that an ad was watched (only a browser event, which can be faked). They need AdSense or
+  Ad Manager approval and enough demand. They earn about $0.005–0.007 per view against about $0.039 per
+  picture. Instead: free pictures per person, email sign-in and caps.
+- Tests: `tests/makeover.test.ts` (unit), `tests/makeoverPhoto.test.ts` (emulators). The real model can only
+  be tried on the live project.
 
 ## 6. Estimate system
 

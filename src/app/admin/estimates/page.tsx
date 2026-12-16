@@ -63,11 +63,21 @@ function Estimates({ staff }: { staff: StaffUser }) {
 
       {tab === 'accuracy' && (
         <>
+          {/* Owner, 2026-12-16: plain words, not "average difference" / "typical miss". */}
+          <p className={styles.plain}>
+            {!compared.length
+              ? 'Once you enter your quote (or the price the customer accepted) on a few requests, this shows how close the website’s automatic estimates are.'
+              : <>
+                  Across <strong>{compared.length}</strong> job{compared.length === 1 ? '' : 's'} so far, your real price was{' '}
+                  <strong>{avg === 0 ? 'right on' : `${Math.abs(avg!)}% ${avg! > 0 ? 'higher' : 'lower'}`}</strong> than the website’s estimate on average.{' '}
+                  {avg! > 5 ? 'The website is pricing too low: consider raising its rates in Settings.' : avg! < -5 ? 'The website is pricing too high: consider lowering its rates in Settings.' : 'That’s close: no change needed.'}
+                </>}
+          </p>
           <div className={styles.stats}>
-            <div className={styles.stat}><span className={styles.statN}>{compared.length}</span><span className={styles.statL}>Compared</span><span className="muted" style={{ fontSize: '0.85rem' }}>requests with our quote or accepted price</span></div>
-            <div className={styles.stat}><span className={styles.statN}>{avg === null ? '–' : `${avg > 0 ? '+' : ''}${avg}%`}</span><span className={styles.statL}>Average difference</span><span className="muted" style={{ fontSize: '0.85rem' }}>{avg === null ? 'no data yet' : avg > 0 ? 'estimates run low: raise prices' : avg < 0 ? 'estimates run high: lower prices' : 'on target'}</span></div>
-            <div className={styles.stat}><span className={styles.statN}>{avgAbs === null ? '–' : `${avgAbs}%`}</span><span className={styles.statL}>Typical miss</span><span className="muted" style={{ fontSize: '0.85rem' }}>either direction</span></div>
-            <div className={styles.stat}><span className={styles.statN}>{compared.length ? `${within}/${compared.length}` : '–'}</span><span className={styles.statL}>Inside the range</span><span className="muted" style={{ fontSize: '0.85rem' }}>real price fell in the range shown</span></div>
+            <div className={styles.stat}><span className={styles.statN}>{compared.length}</span><span className={styles.statL}>Jobs checked</span><span className="muted" style={{ fontSize: '0.85rem' }}>requests where you entered your quote or the accepted price</span></div>
+            <div className={styles.stat}><span className={styles.statN}>{avg === null ? '–' : avg === 0 ? 'On target' : `${Math.abs(avg)}% ${avg > 0 ? 'low' : 'high'}`}</span><span className={styles.statL}>Website estimates run…</span><span className="muted" style={{ fontSize: '0.85rem' }}>{avg === null ? 'no data yet' : avg > 0 ? 'your real prices are higher than the website guesses' : avg < 0 ? 'your real prices are lower than the website guesses' : 'the website matches your prices'}</span></div>
+            <div className={styles.stat}><span className={styles.statN}>{avgAbs === null ? '–' : `±${avgAbs}%`}</span><span className={styles.statL}>How far off, usually</span><span className="muted" style={{ fontSize: '0.85rem' }}>a typical estimate was this far from your real price, up or down</span></div>
+            <div className={styles.stat}><span className={styles.statN}>{compared.length ? `${within} of ${compared.length}` : '–'}</span><span className={styles.statL}>Price landed in the range</span><span className="muted" style={{ fontSize: '0.85rem' }}>your real price fell inside the range the customer saw</span></div>
           </div>
           <section className={styles.panel}>
             <div className={styles.panelHead}><h2>Requests with an automatic estimate</h2><span className="muted">Add our quote or the accepted price on each request to compare</span></div>
@@ -93,7 +103,7 @@ function Estimates({ staff }: { staff: StaffUser }) {
               </div>
             )}
           </section>
-          <p className="muted" style={{ fontSize: '0.9rem' }}>Difference = real price compared with the middle of the range. +10% means the estimate was 10% too low. When a pattern shows up, adjust the rates under Pricing &amp; email.</p>
+          <p className="muted" style={{ fontSize: '0.9rem' }}>In the table, “+10%” means your real price was 10% higher than the middle of the website’s estimate (the website guessed too low). If you see the same direction again and again, adjust the rates under Pricing &amp; email.</p>
         </>
       )}
 

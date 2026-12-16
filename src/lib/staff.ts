@@ -12,6 +12,10 @@ export type StaffState =
 export const STAFF_ROLES = ['owner', 'admin', 'estimator', 'crew'];
 export const OFFICE_ROLES = ['owner', 'admin', 'estimator'];
 export const isOfficeRole = (r: string | null) => !!r && OFFICE_ROLES.includes(r);
+// Owner = running the business (leads, estimates, pricing, staff). "admin" accounts count as owners.
+export const isOwnerRole = (r: string | null) => r === 'owner' || r === 'admin';
+/** What people see for a role: Owner or Staff. */
+export const roleLabel = (r: string | null) => (isOwnerRole(r) ? 'Owner' : r === 'crew' ? 'Staff' : r === 'estimator' ? 'Estimator' : 'No access');
 
 /** The signed-in staff member and their role. */
 export function useStaff(): StaffState {

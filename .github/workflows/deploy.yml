@@ -40,6 +40,11 @@ jobs:
           if [ -z "$SA" ]; then echo "::error::Repository secret FIREBASE_SERVICE_ACCOUNT is not set"; exit 1; fi
           printf '%s' "$SA" > "$RUNNER_TEMP/sa.json"
           echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/sa.json" >> "$GITHUB_ENV"
+      # The colour tool's AI makeover uses Vertex AI (Google's image model) from the makeoverPhoto function.
+      - name: Turn on Vertex AI
+        run: |
+          gcloud auth activate-service-account --key-file="$GOOGLE_APPLICATION_CREDENTIALS" --quiet
+          gcloud services enable aiplatform.googleapis.com --project paragon-611c8 --quiet
       - name: Deploy
         # --force: lets the CLI set the build-image cleanup policy (keeps storage costs down) and
         # removes functions that no longer exist in the code.
@@ -51,7 +56,7 @@ jobs:
       - name: Allow the website to call the functions
         run: |
           gcloud auth activate-service-account --key-file="$GOOGLE_APPLICATION_CREDENTIALS" --quiet
-          for s in submitestimate claimowner setstaffrole markportalsession estimatefollowup savemailsettings mailstatus; do
+          for s in submitestimate claimowner setstaffrole markportalsession estimatefollowup savemailsettings mailstatus makeoverphoto; do
             gcloud run services add-iam-policy-binding "$s" --region us-east1 --project paragon-611c8 \
               --member=allUsers --role=roles/run.invoker --quiet >/dev/null
             echo "public invoker set on $s"

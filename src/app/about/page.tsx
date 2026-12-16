@@ -5,30 +5,17 @@ import { PageHead } from '@/components/PageHead';
 
 export const metadata: Metadata = { title: 'About' };
 
-// Owner, 2026-12-15: no photos on this page; just who we are and the facts.
-const FACTS = [
-  { big: '20+', label: 'years painting homes and businesses' },
-  { big: '3', label: 'person crew: the people who quote your job paint it' },
-  { big: '40 min', label: 'from our base in Holland, MA: Central Mass and nearby towns' },
-];
+// Owner: no photos on this page (2026-12-15), and no big number boxes at the top (2026-12-16).
 
 export default function AboutPage() {
   return (
     <>
-      <PageHead title="About Paragon Painting" lede="A local painting and power washing crew from Holland, Massachusetts, in business for more than 20 years." />
-      <section className="section" data-reveal>
-        <div className="wrap">
-          <ul className="about-facts">
-            {FACTS.map((f) => (
-              <li key={f.big}><strong>{f.big}</strong><span>{f.label}</span></li>
-            ))}
-          </ul>
-        </div>
-      </section>
+      <PageHead title="About Paragon Painting" lede="A small, local painting and power washing crew serving Central Massachusetts." />
       <section className="section" data-reveal>
         <div className="wrap grid grid-2" style={{ alignItems: 'start' }}>
           <div className="stack">
             <h2>Who we are</h2>
+            <p className="about-line">Over 20 years · Three-person crew · Based in Holland, MA</p>
             <p>Paragon is a three-person crew that has been painting houses across Central Massachusetts for more than 20 years. We’re small on purpose: the same people who look at your project are the ones on the ladders, so nothing gets lost between the estimate and the work.</p>
             <p>We’d rather give you an honest start date than rush a job. Every project gets proper prep, two finish coats as standard and a clean site at the end of every day.</p>
           </div>

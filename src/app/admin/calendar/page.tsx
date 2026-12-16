@@ -31,9 +31,9 @@ function Calendar({ staff }: { staff: StaffUser }) {
 
   useEffect(() => {
     const base = collection(firebase().db, 'jobs');
-    const q = office ? base : query(base, where('assigned', 'array-contains', staff.uid));
-    return onSnapshot(q, (s) => setJobs(s.docs.map((d) => ({ ...(d.data() as Omit<Job, 'id'>), id: d.id }))), (e) => setError(friendlyAuthError(e)));
-  }, [office, staff.uid]);
+    // Owners and staff both see every job (staff: "where everyone is working", owner 2026-12-16).
+    return onSnapshot(base, (s) => setJobs(s.docs.map((d) => ({ ...(d.data() as Omit<Job, 'id'>), id: d.id }))), (e) => setError(friendlyAuthError(e)));
+  }, []);
 
   const visible = useMemo(
     () => (jobs ?? []).filter((j) => j.status !== 'cancelled' && (!who || j.assigned.includes(who))).sort((a, b) => a.startDate.localeCompare(b.startDate) || a.number - b.number),

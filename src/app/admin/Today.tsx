@@ -10,7 +10,7 @@ import type { StaffUser } from './StaffGate';
 import { townName } from './format';
 import { jobLabel, statusText, type Job } from '../../../shared/jobs';
 import { addDays, onDay } from '../../../shared/calendar';
-import { progress, starterTemplates, type JobChecklist } from '../../../shared/checklists';
+import { openSpecials, progress, starterTemplates, type JobChecklist } from '../../../shared/checklists';
 import { ScheduleControl } from './ScheduleControl';
 import styles from './admin.module.css';
 
@@ -87,11 +87,22 @@ export function Today({ staff }: { staff: StaffUser }) {
       </div>
 
       <nav className={styles.quick} aria-label="Shortcuts">
-        <Link href="/admin/photos" className={styles.quickTile}><strong>Photos</strong><span>Before &amp; after, from your phone</span></Link>
-        <Link href="/admin/checklists" className={styles.quickTile}><strong>Checklists</strong><span>Templates to use on any job</span></Link>
-        <Link href="/admin/jobs" className={styles.quickTile}><strong>{office ? 'Jobs' : 'My jobs'}</strong><span>Current, upcoming and past</span></Link>
-        <Link href="/admin/calendar" className={styles.quickTile}><strong>Calendar</strong><span>Who’s where this month</span></Link>
-        {office && <Link href="/admin/leads" className={styles.quickTile}><strong>Leads</strong><span>New estimate requests</span></Link>}
+        {office ? (
+          <>
+            {/* Owner: running the business. */}
+            <Link href="/admin/jobs/edit?id=new" className={styles.quickTile}><strong>+ New job</strong><span>Schedule it and enter the quote</span></Link>
+            <Link href="/admin/leads" className={styles.quickTile}><strong>Leads</strong><span>New estimate requests</span></Link>
+            <Link href="/admin/calendar" className={styles.quickTile}><strong>Calendar</strong><span>Who’s where; change the schedule</span></Link>
+            <Link href="/admin/jobs" className={styles.quickTile}><strong>Jobs</strong><span>Current and upcoming</span></Link>
+          </>
+        ) : (
+          <>
+            {/* Staff: doing the jobs. */}
+            <Link href="/admin/photos" className={styles.quickTile}><strong>Before &amp; After</strong><span>Add pictures from your phone</span></Link>
+            <Link href="/admin/jobs" className={styles.quickTile}><strong>Jobs</strong><span>Current and upcoming</span></Link>
+            <Link href="/admin/calendar" className={styles.quickTile}><strong>Calendar</strong><span>Where everyone is working</span></Link>
+          </>
+        )}
       </nav>
 
       {error && <p className={styles.preview} role="alert">{error}</p>}
@@ -111,6 +122,7 @@ export function Today({ staff }: { staff: StaffUser }) {
                     <span className={styles.status} data-s={statusText(j.status)}>{statusText(j.status)}</span>
                   </Link>
                   {j.assigned.length > 0 && <p className="muted" style={{ fontSize: '0.9rem' }}>Crew: {j.assigned.map((u) => displayName(people.find((p) => p.uid === u))).join(', ')}</p>}
+                  <Link className="btn" href={`/admin/photos?job=${j.id}`} style={{ justifySelf: 'start' }}>Before &amp; After pictures</Link>
                   {!ls ? null : ls.length === 0 ? (
                     <p className="muted" style={{ fontSize: '0.92rem' }}>No checklists on this job yet.{office ? <> <Link href={`/admin/job?id=${j.id}`}>Add one</Link>.</> : ''}</p>
                   ) : (
@@ -120,7 +132,7 @@ export function Today({ staff }: { staff: StaffUser }) {
                         return (
                           <li key={l.id}>
                             <Link href={`/admin/job/checklist?job=${j.id}&id=${l.id}`} className={styles.checkRow}>
-                              <span><strong>{l.name}</strong>{pr.complete && <span className="muted"> · done</span>}</span>
+                              <span><strong>{l.name}</strong>{openSpecials(l.items) > 0 && <span className={styles.specialBadge}>★ {openSpecials(l.items)} special</span>}{pr.complete && <span className="muted"> · done</span>}</span>
                               <span className={styles.progressWrap} aria-label={`${pr.percent}% complete`}>
                                 <span className={styles.progressBar}><span style={{ width: `${pr.percent}%` }} /></span>
                                 <span className={styles.mono}>{pr.done}/{pr.total}</span>

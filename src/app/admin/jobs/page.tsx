@@ -27,13 +27,14 @@ function JobsList({ staff }: { staff: StaffUser }) {
   const [error, setError] = useState('');
   const [tab, setTab] = useState<JobBucket>('current');
   const people = useStaffDirectory();
+  const [customerTip, setCustomerTip] = useState(false);
+  useEffect(() => { setCustomerTip(new URLSearchParams(window.location.search).get('customer') === '1'); }, []);
 
   useEffect(() => {
     const base = collection(firebase().db, 'jobs');
-    // Crew can only read jobs they're assigned to, so they must ask for exactly those.
-    const q = office ? base : query(base, where('assigned', 'array-contains', staff.uid));
-    return onSnapshot(q, (s) => setJobs(s.docs.map((d) => ({ ...(d.data() as Omit<Job, 'id'>), id: d.id }))), (e) => setError(friendlyAuthError(e)));
-  }, [office, staff.uid]);
+    // Owners and staff both see every job (staff: "where everyone is working", owner 2026-12-16).
+    return onSnapshot(base, (s) => setJobs(s.docs.map((d) => ({ ...(d.data() as Omit<Job, 'id'>), id: d.id }))), (e) => setError(friendlyAuthError(e)));
+  }, []);
 
   const groups = useMemo(() => {
     const g: Record<JobBucket, Job[]> = { current: [], future: [], past: [] };
@@ -48,7 +49,8 @@ function JobsList({ staff }: { staff: StaffUser }) {
   return (
     <>
       <div className={styles.panelHead} style={{ marginBottom: 0 }}>
-        <h1 className={styles.h1}>{office ? 'Jobs' : 'My jobs'}</h1>
+        <h1 className={styles.h1}>Jobs</h1>
+        {customerTip && <p className={styles.viewAsBar}>To see a job the way its customer does, open the job and tap <strong>See what the customer sees</strong>.</p>}
         {office && <Link className="btn btn-primary" href="/admin/jobs/edit?id=new">New job</Link>}
       </div>
       {error && <p className={styles.preview} role="alert">{error}</p>}

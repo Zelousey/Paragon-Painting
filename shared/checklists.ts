@@ -61,6 +61,9 @@ export type ChecklistItem = TemplateItem & {
   value: string; // measurement / quantity / recorded information
   photos: ItemPhoto[];
   supply?: SupplyInfo;
+  // Owner's extra instruction for this one job (2026-12-16): shown first, marked "Special request".
+  special?: boolean;
+  addedByName?: string;
 };
 
 export type JobChecklist = {
@@ -212,3 +215,15 @@ export const starterTemplates: Omit<ChecklistTemplate, 'id'>[] = [
     ]),
   },
 ];
+
+/** A one-off instruction the owner adds to a job's checklist ("Special request"). */
+export function specialItem(title: string, description: string, required: boolean, byName: string): ChecklistItem {
+  return {
+    ...blankItem('task'), id: `s${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, title: title.trim().slice(0, 200),
+    description: description.trim().slice(0, 500), required, done: false, doneBy: null, doneByName: null, doneAt: null,
+    assignee: null, note: '', value: '', photos: [], special: true, addedByName: byName.slice(0, 60),
+  };
+}
+
+/** Special requests not done yet (for the little badge on Today and the job page). */
+export const openSpecials = (items: ChecklistItem[]) => items.filter((i) => i.special && !i.done).length;

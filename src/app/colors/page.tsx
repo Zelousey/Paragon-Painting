@@ -4,13 +4,13 @@ import { ColorTool } from './ColorTool';
 
 export const metadata: Metadata = {
   title: 'See it in a new color',
-  description: 'Take a photo of your house, room or deck and try Sherwin-Williams colors on it before you paint.',
+  description: 'Send a photo of your house, deck or room, pick Sherwin-Williams colors and see it freshly painted before you decide.',
 };
 
 export default function ColorsPage() {
   return (
     <>
-      <PageHead title="See it in a new color" lede={<>Take a photo of your house, a room or your deck, tap the surface, and try Sherwin-Williams colors on it. When you find one you like, carry it straight into your estimate.</>} />
+      <PageHead title="See it in a new color" lede={<>Send a photo of your house, deck or room, pick Sherwin-Williams colors for each part, and see it freshly painted. Then see your price.</>} />
       <section className="section">
         <div className="wrap">
           <ColorTool />

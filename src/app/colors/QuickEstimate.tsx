@@ -53,6 +53,7 @@ export function toEstimate(scene: Scene, cats: string[], extra: { storeys: strin
       has('Trim', 'Windows') && scene !== 'deck' && 'Trim',
       has('Doors') && 'Doors',
       has('Shutters') && 'Shutters',
+      has('Garage door') && 'Garage door',
       (scene === 'deck' || has('Deck floor', 'Railings', 'Posts', 'Deck')) && 'Deck or porch',
     ].filter(Boolean) as string[];
     if (include.length) {

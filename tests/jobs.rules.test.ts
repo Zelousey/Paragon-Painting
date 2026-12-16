@@ -59,11 +59,12 @@ describe('Firestore: jobs', () => {
     await assertFails(setDoc(doc(office().firestore(), 'jobs/j2'), job('est1', { status: 'done' })));
     await assertFails(setDoc(doc(office().firestore(), 'jobs/j2'), job('someoneElse')));
   });
-  it('crew read only the jobs they are assigned to', async () => {
+  it('staff see every job (where everyone is working), assigned or not; anonymous sessions see none', async () => {
     await assertSucceeds(getDoc(doc(crewOn().firestore(), 'jobs/j1')));
-    await assertFails(getDoc(doc(crewOff().firestore(), 'jobs/j1')));
+    await assertSucceeds(getDoc(doc(crewOff().firestore(), 'jobs/j1')));
     await assertSucceeds(getDocs(query(collection(crewOn().firestore(), 'jobs'), where('assigned', 'array-contains', 'crewA'))));
-    await assertFails(getDocs(collection(crewOn().firestore(), 'jobs')));
+    await assertSucceeds(getDocs(collection(crewOn().firestore(), 'jobs')));
+    await assertFails(getDocs(collection(env.authenticatedContext('v', tok('', 'anonymous')).firestore(), 'jobs')));
   });
   it('crew cannot edit the job or change its number; office can edit', async () => {
     await assertFails(updateDoc(doc(crewOn().firestore(), 'jobs/j1'), { status: 'completed', updatedAt: serverTimestamp(), updatedBy: 'crewA' }));
@@ -88,11 +89,11 @@ describe('Firestore: jobs', () => {
 
 describe('Firestore: job checklists and activity', () => {
   const ticked = (uid: string) => [{ ...item, done: true, doneBy: uid, doneByName: 'A', doneAt: '2026-12-02T10:00:00Z' }];
-  it('assigned crew can read and tick items; unassigned crew cannot', async () => {
+  it('staff can read and tick items on any job (owner, 2026-12-16: staff see every job)', async () => {
     await assertSucceeds(getDoc(doc(crewOn().firestore(), 'jobs/j1/checklists/c1')));
-    await assertFails(getDoc(doc(crewOff().firestore(), 'jobs/j1/checklists/c1')));
+    await assertSucceeds(getDoc(doc(crewOff().firestore(), 'jobs/j1/checklists/c1')));
     await assertSucceeds(updateDoc(doc(crewOn().firestore(), 'jobs/j1/checklists/c1'), { items: ticked('crewA'), updatedAt: serverTimestamp(), updatedBy: 'crewA' }));
-    await assertFails(updateDoc(doc(crewOff().firestore(), 'jobs/j1/checklists/c1'), { items: ticked('crewB'), updatedAt: serverTimestamp(), updatedBy: 'crewB' }));
+    await assertSucceeds(updateDoc(doc(crewOff().firestore(), 'jobs/j1/checklists/c1'), { items: ticked('crewB'), updatedAt: serverTimestamp(), updatedBy: 'crewB' }));
   });
   it('crew cannot rename, unblock, add or remove items, create or delete checklists', async () => {
     const c = doc(crewOn().firestore(), 'jobs/j1/checklists/c1');
@@ -112,7 +113,8 @@ describe('Firestore: job checklists and activity', () => {
       addDoc(collection(ctx.firestore(), 'jobs/j1/activity'), { type: 'note', text: 'Primer done', internal: true, by, byName: 'X', at: serverTimestamp() });
     await assertSucceeds(add(crewOn(), 'crewA'));
     await assertFails(add(crewOn(), 'est1'));
-    await assertFails(add(crewOff(), 'crewB'));
+    await assertSucceeds(add(crewOff(), 'crewB'));
+    await assertFails(add(env.authenticatedContext('v', tok('', 'anonymous')), 'v'));
     await assertFails(updateDoc(doc(office().firestore(), 'jobs/j1/activity/a1'), { text: 'changed' }));
     await assertFails(deleteDoc(doc(owner().firestore(), 'jobs/j1/activity/a1')));
   });
@@ -145,9 +147,10 @@ describe('Firestore: job photos', () => {
     kind: 'before', caption: '', path: 'jobs/j1/photos/1-a.jpg', pathSm: 'jobs/j1/photos/1-a-sm.jpg', url: 'u', urlSm: 'u',
     by: uid, byName: 'A', at: serverTimestamp(), ...extra,
   });
-  it('assigned crew add photos to their job; others cannot', async () => {
+  it('staff add photos to any job, signed as themselves; visitors cannot', async () => {
     await assertSucceeds(setDoc(doc(crewOn().firestore(), 'jobs/j1/photos/p1'), photo('crewA')));
-    await assertFails(setDoc(doc(crewOff().firestore(), 'jobs/j1/photos/p2'), photo('crewB')));
+    await assertSucceeds(setDoc(doc(crewOff().firestore(), 'jobs/j1/photos/p2'), photo('crewB')));
+    await assertFails(setDoc(doc(env.authenticatedContext('v', tok('', 'anonymous')).firestore(), 'jobs/j1/photos/p6'), photo('v')));
     await assertFails(setDoc(doc(crewOn().firestore(), 'jobs/j1/photos/p3'), photo('someoneElse')));
     await assertFails(setDoc(doc(crewOn().firestore(), 'jobs/j1/photos/p4'), photo('crewA', { kind: 'selfie' })));
     await assertFails(setDoc(doc(crewOn().firestore(), 'jobs/j1/photos/p5'), photo('crewA', { path: 'jobs/OTHER/photos/x.jpg' })));
@@ -161,7 +164,8 @@ describe('Firestore: job photos', () => {
     await assertFails(updateDoc(doc(crewOn().firestore(), 'jobs/j1/photos/q2'), { kind: 'after' }));
     await assertFails(updateDoc(doc(office().firestore(), 'jobs/j1/photos/q1'), { path: 'jobs/j1/photos/evil.jpg' }));
     await assertSucceeds(updateDoc(doc(office().firestore(), 'jobs/j1/photos/q1'), { caption: 'North side' }));
-    await assertFails(getDoc(doc(crewOff().firestore(), 'jobs/j1/photos/q1')));
+    await assertSucceeds(getDoc(doc(crewOff().firestore(), 'jobs/j1/photos/q1')));
+    await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(), 'jobs/j1/photos/q1')));
     await assertFails(deleteDoc(doc(crewOn().firestore(), 'jobs/j1/photos/q2')));
     await assertSucceeds(deleteDoc(doc(crewOn().firestore(), 'jobs/j1/photos/q1')));
     await assertSucceeds(deleteDoc(doc(office().firestore(), 'jobs/j1/photos/q2')));

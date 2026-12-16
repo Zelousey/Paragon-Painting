@@ -46,10 +46,12 @@ describe('Customer portal', () => {
     await assertFails(getDocs(collection(db, 'jobs')));
     await assertFails(getDocs(query(collection(db, 'jobs'), where('customerEmail', '==', 'sam@example.com'))));
   });
-  it('the same email signed in with a password, unverified, or as staff/anonymous gets nothing', async () => {
+  it('the same email signed in with a password, unverified, or anonymous gets nothing', async () => {
     await assertFails(getDoc(doc(env.authenticatedContext('x', passwordSession).firestore(), 'jobs/j1')));
     await assertFails(getDoc(doc(env.authenticatedContext('x', portal(PAT, { email_verified: false })).firestore(), 'jobs/j1')));
-    await assertFails(getDoc(doc(env.authenticatedContext('x', portal(PAT, { role: 'crew' })).firestore(), 'jobs/j1')));
+    // A staff session (role crew) does see every job since 2026-12-16 (staff see where everyone is
+    // working), but never the office quote or notes:
+    await assertFails(getDoc(doc(env.authenticatedContext('x', portal(PAT, { role: 'crew' })).firestore(), 'jobs/j1/private/office')));
     await assertFails(getDoc(doc(env.authenticatedContext('x', { firebase: { sign_in_provider: 'anonymous' } } as unknown as TokenOptions).firestore(), 'jobs/j1')));
     await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(), 'jobs/j1')));
   });
