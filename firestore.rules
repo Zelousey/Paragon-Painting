@@ -77,6 +77,7 @@ service cloud.firestore {
     // Server only: the customers' private photo-link keys, and staff invitations.
     match /photoKeys/{id} { allow read, write: if false; }
     match /invites/{id} { allow read, write: if false; }
+    match /system/{id} { allow read, write: if false; }
     // Colour tool AI makeover: owner controls (public read, so the page can say how many free looks you
     // get), each account's usage (its own, or the office), and monthly totals (owners).
     match /settings/makeover {

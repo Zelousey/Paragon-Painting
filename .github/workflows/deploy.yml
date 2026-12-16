@@ -64,13 +64,16 @@ jobs:
       # created, and ours were created during failed deploys, so apply it explicitly every time.
       # markportalsession is called by Firebase sign-in itself; it checks the signed request.
       - name: Allow the website to call the functions
+        # Also after a partly failed deploy: the functions that did deploy must still be callable.
+        if: ${{ !cancelled() }}
         run: |
           gcloud auth activate-service-account --key-file="$GOOGLE_APPLICATION_CREDENTIALS" --quiet
-          for s in submitestimate claimowner setstaffrole markportalsession estimatefollowup savemailsettings mailstatus makeoverphoto sendsignincode verifysignincode photorequestaction addestimatephotos staffinvites acceptinvite; do
-            gcloud run services add-iam-policy-binding "$s" --region us-east1 --project paragon-611c8 \
-              --member=allUsers --role=roles/run.invoker --quiet >/dev/null
-            echo "public invoker set on $s"
+          for s in submitestimate claimowner setstaffrole markportalsession estimatefollowup savemailsettings mailstatus makeoverphoto sendsignincode verifysignincode photorequestaction addestimatephotos staffinvites acceptinvite runphotoreminders; do
+            if gcloud run services add-iam-policy-binding "$s" --region us-east1 --project paragon-611c8 \
+              --member=allUsers --role=roles/run.invoker --quiet >/dev/null; then echo "public invoker set on $s"
+            else echo "::error::Could not make $s callable from the website"; failed=1; fi
           done
+          [ -z "$failed" ]
       - name: Remove credentials
         if: always()
         run: rm -f "$RUNNER_TEMP/sa.json"

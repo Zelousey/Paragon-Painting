@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { collection, doc, getDocs, limit, onSnapshot, orderBy, query, serverTimestamp, where, writeBatch, type Timestamp } from 'firebase/firestore';
+import { httpsCallable } from 'firebase/functions';
 import { firebase } from '@/lib/firebase';
 import { friendlyAuthError, isOfficeRole } from '@/lib/staff';
 import { displayName, today, useStaffDirectory } from '@/lib/jobs';
@@ -39,6 +40,8 @@ export function Today({ staff }: { staff: StaffUser }) {
   const [error, setError] = useState('');
 
   useEffect(() => { if (office) ensureStarterTemplates(staff.uid).catch(() => {}); }, [office, staff.uid]);
+  // Sends any "Remind me later" photo reminders that are due (the server runs it at most every 20 hours).
+  useEffect(() => { if (office && staff.role === staff.realRole) httpsCallable(firebase().functions, 'runPhotoReminders')({}).catch(() => {}); }, [office, staff.role, staff.realRole]);
 
   useEffect(() => {
     const base = collection(firebase().db, 'jobs');
