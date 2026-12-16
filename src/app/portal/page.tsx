@@ -5,19 +5,18 @@ import { useEffect, useState } from 'react';
 import { collection, onSnapshot, query, where } from 'firebase/firestore';
 import { firebase, firebaseConfigured } from '@/lib/firebase';
 import { friendlyAuthError } from '@/lib/staff';
-import { fmt, portalSignOut, sendPortalLink, usePortal } from '@/lib/portal';
+import { codeError, fmt, portalSignIn, portalSignOut, sendCode, usePortal } from '@/lib/portal';
 import { RollerLoader } from '@/components/RollerLoader';
 import { mainPhone } from '@/content/site';
 import { jobLabel, statusText, type Job } from '../../../shared/jobs';
 import styles from './portal.module.css';
 
 export default function PortalPage() {
-  const [state, finish] = usePortal();
+  const [state] = usePortal();
   if (!firebaseConfigured) return <Shell><p>The customer portal isn’t available in draft mode.</p></Shell>;
   if (state.status === 'loading') return <Shell><RollerLoader label="Loading" /></Shell>;
   // Owners testing "View as: Customer": every job's customer page, in preview.
   if (state.status === 'staff') return <MyProjects email="" preview />;
-  if (state.status === 'need-email') return <Shell><ConfirmEmail finish={finish} /></Shell>;
   if (state.status === 'signed-out') return <Shell><SignIn /></Shell>;
   return <MyProjects email={state.email} />;
 }
@@ -29,56 +28,44 @@ function Shell({ children }: { children: React.ReactNode }) {
 function SignIn() {
   const [email, setEmail] = useState('');
   const [sent, setSent] = useState(false);
+  const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  async function submit(e: React.FormEvent) {
+  const call = `Please try again, or call us at ${mainPhone.display}.`;
+  async function send(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true); setError('');
-    try { await sendPortalLink(email); setSent(true); } catch (err) { setError(friendlyAuthError(err)); } finally { setBusy(false); }
+    try { await sendCode(email); setSent(true); setCode(''); } catch (err) { setError(codeError(err, `We couldn’t send the code. ${call}`)); } finally { setBusy(false); }
+  }
+  async function check(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true); setError('');
+    try { await portalSignIn(email, code); } catch (err) { setError(codeError(err, `That didn’t work. ${call}`)); setBusy(false); }
   }
   if (sent) return (
-    <div className="stack" style={{ '--gap': '14px' } as React.CSSProperties}>
-      <h1 className={styles.h}>Check your email</h1>
-      <p className={styles.ok}>We sent a sign-in link to <strong>{email.trim().toLowerCase()}</strong>. Open it on this phone or computer to see your projects. It can take a minute; check your spam folder too.</p>
-      <button className="btn" onClick={() => setSent(false)}>Use a different email</button>
-    </div>
+    <form onSubmit={check} className="stack" style={{ '--gap': '16px' } as React.CSSProperties}>
+      <h1 className={styles.h}>Type your code</h1>
+      <p>We emailed a 6-digit code to <strong>{email.trim().toLowerCase()}</strong>. It shows in your email notification; your phone may offer it above the keyboard. Check spam if it isn’t there in a minute.</p>
+      <div className="field">
+        <label htmlFor="code">6-digit code</label>
+        <input id="code" className={styles.code} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))} inputMode="numeric" autoComplete="one-time-code" autoFocus placeholder="123456" />
+      </div>
+      {error && <p className={styles.err} role="alert">{error}</p>}
+      <button className="btn btn-primary" disabled={busy || code.length !== 6}>{busy ? 'Checking…' : 'See my project'}</button>
+      <button type="button" className={styles.link} onClick={() => { setSent(false); setError(''); }}>Use a different email, or send a new code</button>
+    </form>
   );
   return (
-    <form onSubmit={submit} className="stack" style={{ '--gap': '16px' } as React.CSSProperties}>
+    <form onSubmit={send} className="stack" style={{ '--gap': '16px' } as React.CSSProperties}>
       <h1 className={styles.h}>See your project</h1>
-      <p>Check your project’s status and schedule, see updates from the crew, view your quote and message us. No password needed: we’ll email you a sign-in link.</p>
+      <p>Check your project’s status and schedule, see updates from the crew, view your quote and message us. No password needed: we’ll email you a 6-digit code to type in here.</p>
       <div className="field">
         <label htmlFor="email">The email you gave us</label>
         <input id="email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
       </div>
       {error && <p className={styles.err} role="alert">{error}</p>}
-      <button className="btn btn-primary" disabled={busy}>{busy ? 'Sending…' : 'Email me a sign-in link'}</button>
+      <button className="btn btn-primary" disabled={busy}>{busy ? 'Sending…' : 'Email me a code'}</button>
       <p className="muted" style={{ fontSize: '0.92rem' }}>No project with us yet? <Link href="/estimate">Get a free estimate</Link>.</p>
-    </form>
-  );
-}
-
-function ConfirmEmail({ finish }: { finish: (email: string) => Promise<void> }) {
-  const [email, setEmail] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
-    setBusy(true); setError('');
-    try { await finish(email); } catch (err) {
-      const code = (err as { code?: string }).code ?? '';
-      setError(code === 'auth/invalid-email' ? 'That isn’t the email the link was sent to.' : code === 'auth/invalid-action-code' || code === 'auth/expired-action-code' ? 'This link has expired or was already used. Ask for a new one below.' : friendlyAuthError(err));
-      setBusy(false);
-    }
-  }
-  return (
-    <form onSubmit={submit} className="stack" style={{ '--gap': '16px' } as React.CSSProperties}>
-      <h1 className={styles.h}>Confirm your email</h1>
-      <p>For your security, type the email address this sign-in link was sent to.</p>
-      <div className="field"><label htmlFor="cemail">Email</label><input id="cemail" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></div>
-      {error && <p className={styles.err} role="alert">{error}</p>}
-      <button className="btn btn-primary" disabled={busy}>{busy ? 'Signing in…' : 'Continue'}</button>
-      <p className="muted" style={{ fontSize: '0.92rem' }}><a href="/portal">Send a new link instead</a></p>
     </form>
   );
 }

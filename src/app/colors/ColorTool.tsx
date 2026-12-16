@@ -190,7 +190,7 @@ export function ColorTool() {
       setTimeout(() => setShowCta(true), 1800); // then invite them to get the real price
       setTimeout(() => resultRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
     } catch (e) {
-      const msg = (e as { message?: string }).message ?? '';
+      const msg = ((e as { message?: string }).message ?? '').replace(/\s*\[\d{3}\]$/, '');
       if ((e as { code?: string }).code === 'functions/unauthenticated') { // session expired: ask again
         try { localStorage.removeItem(SESSION); } catch { /* ignore */ }
         setSession(null); setAskSignIn(true);
@@ -207,7 +207,7 @@ export function ColorTool() {
       await httpsCallable(firebase().functions, 'sendSignInCode')({ email: email.trim().toLowerCase() });
       setCodeSent(true); setCode('');
     } catch (er) {
-      const m = (er as { message?: string }).message ?? '';
+      const m = ((er as { message?: string }).message ?? '').replace(/\s*\[\d{3}\]$/, '');
       setError(m && !/internal/i.test(m) ? m : `We couldn’t send the code just now. Please try again, or call us at ${mainPhone.display}.`);
     } finally { setBusy(false); }
   }
@@ -222,7 +222,7 @@ export function ColorTool() {
       setSession(s2); setAskSignIn(false); setCodeSent(false);
       await paint(s2.token); // straight on to their new look
     } catch (er) {
-      const m = (er as { message?: string }).message ?? '';
+      const m = ((er as { message?: string }).message ?? '').replace(/\s*\[\d{3}\]$/, '');
       setError(m && !/internal/i.test(m) ? m : 'That didn’t work. Please try again.');
     } finally { setBusy(false); }
   }

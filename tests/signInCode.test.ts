@@ -16,6 +16,11 @@ beforeAll(async () => {
 });
 afterAll(async () => { await env?.cleanup(); });
 
+const AUTH = 'http://127.0.0.1:9099';
+const authPost = async (path: string, body: unknown, admin = false) =>
+  (await fetch(`${AUTH}/identitytoolkit.googleapis.com/v1/${path}${admin ? '' : '?key=demo-key'}`, { method: 'POST', headers: { 'content-type': 'application/json', ...(admin ? { authorization: 'Bearer owner' } : {}) }, body: JSON.stringify(body) })).json();
+const claims = (t: string) => JSON.parse(Buffer.from(t.split('.')[1], 'base64url').toString('utf8'));
+
 async function lastCode(email: string) {
   let code = '';
   await env.withSecurityRulesDisabled(async (c) => {
@@ -59,5 +64,37 @@ describe('colour tool code sign-in', () => {
     const email = `many${Date.now()}@example.com`;
     for (let i = 0; i < 6; i++) await call('sendSignInCode', { email });
     expect((await call('sendSignInCode', { email })).error?.status).toBe('RESOURCE_EXHAUSTED');
+  });
+
+  it('portal: a right code signs the customer in with the portal mark, and the email verified', async () => {
+    const email = `portal${Date.now()}@example.com`;
+    await call('sendSignInCode', { email });
+    const r = await call('verifySignInCode', { email, code: await lastCode(email), portal: true });
+    const s = await authPost('accounts:signInWithCustomToken', { token: r.result?.signInToken, returnSecureToken: true });
+    const c = claims(s.idToken);
+    expect(c.portal).toBe(true);
+    expect(c.email).toBe(email);
+    expect(c.email_verified).toBe(true);
+    expect(c.role).toBeUndefined();
+  });
+
+  it('portal: a password put on a customer’s email beforehand still never gets the mark', async () => {
+    const email = `victim${Date.now()}@example.com`;
+    await authPost('accounts:signUp', { email, password: 'stranger-pass', returnSecureToken: true });
+    await call('sendSignInCode', { email });
+    const r = await call('verifySignInCode', { email, code: await lastCode(email), portal: true });
+    expect(claims((await authPost('accounts:signInWithCustomToken', { token: r.result?.signInToken, returnSecureToken: true })).idToken).portal).toBe(true);
+    const stranger = await authPost('accounts:signInWithPassword', { email, password: 'stranger-pass', returnSecureToken: true });
+    expect(claims(stranger.idToken).portal).toBeUndefined();
+  });
+
+  it('portal: a code never signs in to an owner or staff account', async () => {
+    const email = `ownercode${Date.now()}@example.com`;
+    const u = await authPost('accounts:signUp', { email, password: 'password123', returnSecureToken: true });
+    await authPost('projects/demo-paragon/accounts:update', { localId: u.localId, customAttributes: JSON.stringify({ role: 'owner' }) }, true);
+    await call('sendSignInCode', { email });
+    const r = await call('verifySignInCode', { email, code: await lastCode(email), portal: true });
+    expect(r.error?.status).toBe('FAILED_PRECONDITION');
+    expect(r.result).toBeUndefined();
   });
 });

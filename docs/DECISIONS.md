@@ -59,6 +59,8 @@
 | 2026-12-16 | **Colour tool sign-in by 6-digit emailed code** instead of a link (owner's choice: easier on phones, no Firebase link setup). Sign-in still comes before the first picture; a pop-up after the picture leads to the estimate. Owner/dad signed into the dashboard skip it | Codes use the owner's mailbox (Settings → Email) |
 | 2026-12-16 | "How busy are we?" reminder after 14 days; wait time hidden from customers after 30 days without an update | — |
 
+| 2026-12-16 | **Customer portal sign-in by 6-digit code too** (owner: don't make people leave the website for a link). Replaces the emailed link. Codes only where needed: portal and colour tool; staff keep passwords | Server signs a Firebase token (needs Token Creator on the functions' account) |
+
 ## Still open
 - Domain name (check availability; short and spellable matters more than including "network")
 - The three crew members' employment status (W-2?)
