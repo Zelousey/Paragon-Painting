@@ -55,15 +55,22 @@ describe('preliminary estimate', () => {
     const b = estimatePrice(['exterior'], { ext_stories: '2', ext_siding: 'Vinyl or aluminium' }, false).total;
     expect(a).toBe(b);
   });
-  it('rates the owner has not set (0) are never invented: they say "after a visit"', () => {
-    const f = estimatePrice(['other'], { fence_material: 'Wood', fence_length: '100–200 ft', fence_finish: 'Solid stain' }, false);
-    expect(f.priced).toBe(false);
-    expect(f.needsVisit.join(' ')).toMatch(/Fences are priced after we see them/);
+  it('rates set to 0 are never invented: they say "after a visit"', () => {
     const w = estimatePrice(['exterior'], { ext_stories: '2', ext_include: ['Siding', 'Windows'] }, false);
     expect(w.priced).toBe(true);
     expect(w.needsVisit.join(' ')).toMatch(/Windows/);
+    const noFence = mergePricing({ fence: { paintPerFoot: 0, solidStainPerFoot: 5 } });
+    expect(estimatePrice(['other'], { fence_material: 'Wood', fence_length: '100–200 ft', fence_finish: 'Paint' }, false, noFence).priced).toBe(false);
+  });
+  it('fence and commercial have Central Mass starting rates; an all-zero saved section means "never set"', () => {
+    const f = estimatePrice(['other'], { fence_material: 'Wood', fence_length: '100–200 ft', fence_finish: 'Solid stain' }, false);
+    expect(f.total).toBe(150 * DEFAULT_PRICING.fence.solidStainPerFoot);
     const c = estimatePrice(['commercial'], { com_where: 'Interior', com_sqft: '2,000–5,000 sq ft' }, false);
-    expect(c.priced).toBe(false);
+    expect(c.total).toBe(3500 * DEFAULT_PRICING.commercial.interiorPerSqFt);
+    const zeros = mergePricing({ minimum: 600, fence: { paintPerFoot: 0, solidStainPerFoot: 0, semiStainPerFoot: 0, sealerPerFoot: 0, bothSidesPct: 100, tallPct: 0, weatheredPct: 0, peelingPct: 0 }, commercial: { interiorPerSqFt: 0, exteriorPerSqFt: 0, repairsPct: 0 } });
+    expect(zeros.fence.solidStainPerFoot).toBe(DEFAULT_PRICING.fence.solidStainPerFoot);
+    expect(zeros.commercial.interiorPerSqFt).toBe(DEFAULT_PRICING.commercial.interiorPerSqFt);
+    expect(zeros.minimum).toBe(600);
   });
   it('once the owner sets fence and commercial rates, they are priced from the answers', () => {
     const cfg = mergePricing({ fence: { solidStainPerFoot: 6 }, commercial: { interiorPerSqFt: 2 } });
@@ -71,7 +78,8 @@ describe('preliminary estimate', () => {
     expect(f.total).toBe(150 * 6 * 2); // 150 ft × $6, both sides = double
     const c = estimatePrice(['commercial'], { com_where: 'Interior', com_sqft: '2,000–5,000 sq ft' }, false, cfg);
     expect(c.total).toBe(3500 * 2);
-    expect(estimatePrice(['commercial'], { com_where: 'Both', com_sqft: '2,000–5,000 sq ft' }, false, cfg).priced).toBe(false); // exterior rate not set
+    expect(estimatePrice(['commercial'], { com_where: 'Both', com_sqft: '2,000–5,000 sq ft' }, false, cfg).total).toBe(3500 * 2 + 3500 * DEFAULT_PRICING.commercial.exteriorPerSqFt);
+    expect(estimatePrice(['commercial'], { com_where: 'Both', com_sqft: '2,000–5,000 sq ft' }, false, mergePricing({ commercial: { interiorPerSqFt: 2, exteriorPerSqFt: 0 } })).priced).toBe(false); // a rate set to 0
     expect(estimatePrice(['other'], { fence_material: 'Something else' }, false, cfg).priced).toBe(false);
   });
 });

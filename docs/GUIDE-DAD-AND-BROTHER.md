@@ -12,8 +12,8 @@ schedule and before & after pictures, but no prices, leads or settings.
    - Type **Dad's email** and his name.
    - Under **Role**, choose **Owner (everything)**.
    - Tap **Create invitation**.
-4. A link appears. If email is set up, it has already been emailed to him. Either way, tap
-   **Text it** and send it to his phone.
+4. A ready-made message with his link appears. Tap **Copy message** and paste it into a text to him
+   (it has also been emailed to him).
 5. Do the same for your brother, choosing **Staff (jobs, checklists, pictures)**.
 
 The links work **once**, for **7 days**. If one expires, make a new one. Pending invitations are
@@ -21,7 +21,7 @@ listed under the form, where you can cancel them.
 
 ---
 
-## Part 2: what to send Dad and your brother
+## Part 2: what the message says (the website writes it for you, with their link)
 
 > **Setting up the Paragon Painting app**
 >

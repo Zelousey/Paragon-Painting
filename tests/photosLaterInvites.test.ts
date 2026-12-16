@@ -68,8 +68,7 @@ describe('remind me later', () => {
     const r = await call<{ id: string; photoUrl: string; estimate: { priced: boolean; needsVisit: string[] } }>('submitEstimate', b);
     id = r.id; link = r.photoUrl;
     key = new URL(link).searchParams.get('k')!;
-    expect(r.estimate.priced).toBe(false); // fence rates aren't set: never invented
-    expect(r.estimate.needsVisit.join(' ')).toMatch(/Fences/);
+    expect(r.estimate.priced).toBe(true); // Central Mass starting rates for fences
     const d = await request(id);
     expect(d.photoStatus).toBe('awaiting');
     expect(d.photoRequest.channel).toBe('sms');
@@ -112,6 +111,24 @@ describe('remind me later', () => {
     await asOwner();
     await call('photoRequestAction', { id: r.id, action: 'resume' });
     expect((await request(r.id)).photoRequest.stopped).toBe(false);
+  });
+
+  it('the dashboard sends due reminders, at most once every 20 hours; visitors cannot', async () => {
+    await signOut(getAuth(app));
+    await signInAnonymously(getAuth(app));
+    const r = await call<{ id: string }>('submitEstimate', body('draft-later-05', { photosLater: { channel: 'email', smsConsent: false } }));
+    await expect(call('runPhotoReminders', {})).rejects.toThrow(/Office staff only/);
+    await env.withSecurityRulesDisabled(async (c) => {
+      await setDoc(doc(c.firestore(), 'settings/photoReminders'), { enabled: true, everyDays: 2, maxReminders: 3 });
+      const { updateDoc } = await import('firebase/firestore');
+      await updateDoc(doc(c.firestore(), `estimateRequests/${r.id}`), { 'photoRequest.nextAt': new Date(Date.now() - 1000) });
+    });
+    await asOwner();
+    const first = await call<{ ran: boolean; sent: number }>('runPhotoReminders', { force: true });
+    expect(first.ran).toBe(true);
+    expect(first.sent).toBeGreaterThanOrEqual(1);
+    expect((await request(r.id)).photoRequest.sent).toBe(2); // confirmation + this reminder
+    expect((await call<{ ran: boolean }>('runPhotoReminders', {})).ran).toBe(false); // not again so soon
   });
 
   it('rules: the keys are unreachable; reminder settings are owner-only with sane values', async () => {

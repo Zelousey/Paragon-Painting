@@ -205,9 +205,9 @@ owner's request: selection kept missing pieces and looked blotchy, and the model
   one goes back to it. The draft is saved in localStorage `paragon.estimateDraft` for 3 days (photos can't be).
 - **Remind me later** on the photos step: `photosLater {channel: sms|email, smsConsent}`. See
   `functions/src/photoRequests.ts`: every request gets a private photo link (key hash on the request, key in
-  server-only `photoKeys/{id}`); the confirmation email asks for photos; `photoReminders` (daily 10:00 ET)
-  emails reminders per `settings/photoReminders`; `/estimate/photos?id&k` adds photos (`addEstimatePhotos`)
-  or stops reminders (`&stop=1`). Leads show "Awaiting photos". **No SMS provider**: text requests get email.
+  server-only `photoKeys/{id}`); the confirmation email asks for photos; `runPhotoReminders` (called when an office user opens
+  Today, runs at most every 20 h; lock in server-only `system/photoReminders`) emails reminders per `settings/photoReminders`; `/estimate/photos?id&k` adds photos (`addEstimatePhotos`)
+  or stops reminders (`&stop=1`). Leads show "Awaiting photos". **Email only** (owner: no paid texting); the form no longer offers texts.
 - **Test mode** for signed-in staff: a switch on the page (localStorage `paragon.estimateTest`, or `?test=1`).
   Test contact details, "Skip to the estimate", optional photos; the server returns `preview` (the emails it
   would send) and writes only to `testEstimates`.
@@ -423,9 +423,12 @@ Original notes:
 - **Owner actions still pending:**
   - Enter the mailbox **app password** in Dashboard → More → Settings → Email. Sign-in codes (portal and
     colour tool) and lead emails need it.
-  - Portal codes need the functions' service account to sign tokens: the deploy step "Allow portal sign-in
-    tokens" grants it "Service Account Token Creator" on itself. If that step warns, grant it in Google
-    Cloud → IAM; until then the portal shows SIGNIN-PERMISSION. (Email-link sign-in is no longer used, so
+  - **Portal codes need a Google Cloud permission the deploy account can't grant** (deploy of 2026-12-16
+    warned "Could not grant Token Creator"). The owner must do it once: Google Cloud console → IAM → the
+    "Default compute service account" (1001303794481-compute@developer.gserviceaccount.com) → add role
+    "Service Account Token Creator". Until then the portal shows SIGNIN-PERMISSION after the code.
+  - The deploy account can't manage Cloud Scheduler, so there are no scheduled functions: photo
+    reminders run from the dashboard (`runPhotoReminders`). (Email-link sign-in is no longer used, so
     Firebase's "Authorized domains" no longer matters for it.)
 - App Check is not enforced (`ENFORCE_APP_CHECK=false`).
 - Hero photo: cropped from the owner's mockup; replace it with a full-size photo when available.

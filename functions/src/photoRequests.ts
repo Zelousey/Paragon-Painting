@@ -1,5 +1,4 @@
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
-import { onSchedule } from 'firebase-functions/v2/scheduler';
 import * as logger from 'firebase-functions/logger';
 import { createHash, randomBytes } from 'node:crypto';
 import { db, bucket, FieldValue } from './admin';
@@ -68,25 +67,45 @@ export async function storeReminderKey(id: string, key: string) {
   await db.doc(`photoKeys/${id}`).set({ key, createdAt: FieldValue.serverTimestamp() });
 }
 
-export const photoReminders = onSchedule({ schedule: 'every day 10:00', timeZone: 'America/New_York', region: 'us-east1', maxInstances: 1 }, async () => {
+/** One reminder pass: emails every customer whose next reminder is due. */
+export async function reminderPass() {
   const s = await reminderSettings();
-  if (!s.enabled) return;
+  if (!s.enabled) return 0;
   const now = Date.now();
+  let sent = 0;
   const snap = await db.collection('estimateRequests').where('photoStatus', '==', 'awaiting').limit(200).get();
   for (const d of snap.docs) {
-    const pr = d.get('photoRequest') as { stopped?: boolean; sent?: number; nextAt?: { toMillis(): number } } | undefined;
+    const pr = d.get('photoRequest') as { stopped?: boolean; sent?: number; lastAt?: unknown; nextAt?: { toMillis(): number } } | undefined;
     if (!pr || pr.stopped) continue;
     if ((pr.sent ?? 0) >= s.maxReminders) { await d.ref.update({ 'photoRequest.stopped': true, 'photoRequest.stoppedBy': 'limit' }); continue; }
     if (pr.nextAt && pr.nextAt.toMillis() > now) continue;
     const key = (await db.doc(`photoKeys/${d.id}`).get()).get('key') as string | undefined;
     const ok = await sendReminder(d.id, d.data(), key ?? null).catch((e) => { logger.warn('photo reminder failed', { id: d.id, e: String(e) }); return false; });
+    if (ok) sent++;
     await d.ref.update({
       'photoRequest.sent': FieldValue.increment(ok ? 1 : 0),
-      'photoRequest.lastAt': ok ? FieldValue.serverTimestamp() : (pr as { lastAt?: unknown }).lastAt ?? null,
+      'photoRequest.lastAt': ok ? FieldValue.serverTimestamp() : pr.lastAt ?? null,
       'photoRequest.lastError': ok ? null : 'Email not sent (mailbox not set up, or no email)',
       'photoRequest.nextAt': new Date(now + s.everyDays * 86400000),
     });
   }
+  return sent;
+}
+
+// Reminders run when an owner or office user opens the dashboard (Today), at most every 20 hours.
+// A Cloud Scheduler job would need permissions the deploy account doesn't have (2026-12-16).
+export const runPhotoReminders = onCall({ region: 'us-east1', invoker: 'public', maxInstances: 1, timeoutSeconds: 120 }, async (req) => {
+  const role = String(req.auth?.token.role ?? '');
+  const provider = (req.auth?.token.firebase as { sign_in_provider?: string } | undefined)?.sign_in_provider;
+  if (!['owner', 'admin', 'estimator'].includes(role) || provider !== 'password') throw new HttpsError('permission-denied', 'Office staff only.');
+  const lock = db.doc('system/photoReminders');
+  const due = await db.runTransaction(async (tx) => {
+    const last = ((await tx.get(lock)).get('lastRunAt') as { toMillis(): number } | undefined)?.toMillis() ?? 0;
+    if (Date.now() - last < 20 * 3600000 && req.data?.force !== true) return false;
+    tx.set(lock, { lastRunAt: FieldValue.serverTimestamp() }, { merge: true });
+    return true;
+  });
+  return { ran: due, sent: due ? await reminderPass() : 0 };
 });
 
 async function requestByKey(id: unknown, key: unknown) {
