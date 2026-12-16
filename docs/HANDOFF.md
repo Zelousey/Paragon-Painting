@@ -423,7 +423,7 @@ Original notes:
 - **Owner actions still pending:**
   - Enter the mailbox **app password** in Dashboard → More → Settings → Email. Sign-in codes (portal and
     colour tool) and lead emails need it.
-  - **Portal codes need a Google Cloud permission the deploy account can't grant** (deploy of 2026-12-16
+  - **Done 2026-12-16 (owner granted it):** portal codes need a Google Cloud permission the deploy account can't grant (deploy of 2026-12-16
     warned "Could not grant Token Creator"). The owner must do it once: Google Cloud console → IAM → the
     "Default compute service account" (1001303794481-compute@developer.gserviceaccount.com) → add role
     "Service Account Token Creator". Until then the portal shows SIGNIN-PERMISSION after the code.
