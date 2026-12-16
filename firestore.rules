@@ -63,6 +63,23 @@ service cloud.firestore {
         && request.resource.data.updatedAt == request.time && request.resource.data.updatedBy == request.auth.uid;
     }
     match /settings/notifications { allow read: if isOffice(); allow write: if false; }
+    // Colour tool AI makeover: owner controls (public read, so the page can say how many free looks you
+    // get), each account's usage (its own, or the office), and monthly totals (owners).
+    match /settings/makeover {
+      allow read: if true;
+      allow write: if role() in ['owner', 'admin'] && staffSignIn()
+        && request.resource.data.keys().hasOnly(['enabled', 'freePerAccount', 'perDay', 'perMonth', 'siteDay', 'siteMonth', 'costCents', 'updatedAt', 'updatedBy'])
+        && request.resource.data.enabled is bool
+        && request.resource.data.freePerAccount is int && request.resource.data.freePerAccount >= 0 && request.resource.data.freePerAccount <= 1000
+        && request.resource.data.perDay is int && request.resource.data.perDay >= 0 && request.resource.data.perDay <= 100
+        && request.resource.data.perMonth is int && request.resource.data.perMonth >= 0 && request.resource.data.perMonth <= 1000
+        && request.resource.data.siteDay is int && request.resource.data.siteDay >= 0 && request.resource.data.siteDay <= 10000
+        && request.resource.data.siteMonth is int && request.resource.data.siteMonth >= 0 && request.resource.data.siteMonth <= 100000
+        && request.resource.data.costCents is int && request.resource.data.costCents >= 0 && request.resource.data.costCents <= 100
+        && request.resource.data.updatedAt == request.time && request.resource.data.updatedBy == request.auth.uid;
+    }
+    match /makeoverUsage/{uid} { allow read: if (signedIn() && request.auth.uid == uid) || isOffice(); allow write: if false; }
+    match /makeoverStats/{month} { allow read: if role() in ['owner', 'admin'] && staffSignIn(); allow write: if false; }
     // How soon we can start new work (Today → Schedule). Shown to customers next to estimates.
     match /settings/availability {
       allow read: if true;

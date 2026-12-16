@@ -6,6 +6,7 @@ import { httpsCallable } from 'firebase/functions';
 import { firebase } from '@/lib/firebase';
 import { friendlyAuthError } from '@/lib/staff';
 import { StaffGate, AdminShell, type StaffUser } from '../StaffGate';
+import { MakeoverSettings } from '../MakeoverSettings';
 import { DEFAULT_PRICING, estimatePrice, mergePricing, type PricingConfig } from '../../../../shared/pricing';
 import styles from '../admin.module.css';
 
@@ -19,6 +20,7 @@ export default function SettingsPage() {
               <h1 className={styles.h1}>Settings</h1>
               <EmailSettings />
               <PricingSettings staff={staff} />
+              <MakeoverSettings uid={staff.uid} />
             </div>
           ) : <p>Settings are for the owner and admins.</p>}
         </AdminShell>

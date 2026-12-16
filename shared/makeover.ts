@@ -69,3 +69,43 @@ export function makeoverPrompt(r: Pick<MakeoverRequest, 'scene' | 'choices'>): s
     'The result must be a single photorealistic photo, not an illustration.',
   ].join('\n');
 }
+
+/** Owner controls (dashboard → Settings → Color tool). Stored in settings/makeover. */
+export type MakeoverSettings = {
+  enabled: boolean;
+  freePerAccount: number; // pictures each customer account gets in total
+  perDay: number; // per account
+  perMonth: number; // per account
+  siteDay: number; // whole website, per day
+  siteMonth: number; // whole website, per month
+  costCents: number; // estimated cost of one picture, for the usage report
+};
+export const DEFAULT_MAKEOVER: MakeoverSettings = { enabled: true, freePerAccount: 6, perDay: 3, perMonth: 6, siteDay: 100, siteMonth: 600, costCents: 4 };
+
+export function mergeMakeover(saved: unknown): MakeoverSettings {
+  const s = (saved && typeof saved === 'object' ? saved : {}) as Record<string, unknown>;
+  const n = (k: keyof MakeoverSettings, max: number) => {
+    const v = s[k];
+    return typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= max ? Math.round(v) : (DEFAULT_MAKEOVER[k] as number);
+  };
+  return {
+    enabled: typeof s.enabled === 'boolean' ? s.enabled : DEFAULT_MAKEOVER.enabled,
+    freePerAccount: n('freePerAccount', 1000), perDay: n('perDay', 100), perMonth: n('perMonth', 1000),
+    siteDay: n('siteDay', 10000), siteMonth: n('siteMonth', 100000), costCents: n('costCents', 100),
+  };
+}
+
+export type MakeoverUsage = { total: number; day: string; dayCount: number; month: string; monthCount: number };
+
+/** Can this account make another picture? null = yes, otherwise the reason to show. */
+export function makeoverRefusal(s: MakeoverSettings, u: MakeoverUsage, site: { dayCount: number; monthCount: number }, today: string, staff: boolean): string | null {
+  if (!s.enabled) return 'The color makeover is switched off right now. Call us and we’ll happily talk colors.';
+  if (site.dayCount >= s.siteDay || site.monthCount >= s.siteMonth) return 'We’ve made all the new looks we can for today. Please try again tomorrow, or call us to talk colors.';
+  if (staff) return null;
+  const dayCount = u.day === today ? u.dayCount : 0;
+  const monthCount = u.month === today.slice(0, 7) ? u.monthCount : 0;
+  if (u.total >= s.freePerAccount) return `You’ve used all ${s.freePerAccount} of your free new looks. Call us and we’ll bring color samples to your home.`;
+  if (dayCount >= s.perDay) return `That’s ${s.perDay} new looks today, the most for one day. Please come back tomorrow.`;
+  if (monthCount >= s.perMonth) return 'You’ve reached this month’s limit for new looks. Call us and we’ll happily talk colors.';
+  return null;
+}

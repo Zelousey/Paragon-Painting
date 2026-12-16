@@ -175,3 +175,15 @@
 .weeks input { width: 72px; min-height: 44px; text-align: center; }
 .schedNote { flex: 1 1 240px; }
 .schedNote input { width: 100%; min-height: 44px; }
+
+/* Settings → Color tool */
+.mkStats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-bottom: 14px; }
+.mkStats div { display: grid; gap: 2px; padding: 12px; border-radius: 10px; background: var(--paper); }
+.mkStats strong { font: 800 1.5rem/1.1 var(--display); color: var(--navy); }
+.mkStats span { font-size: 0.85rem; color: var(--muted); }
+.mkToggle { display: flex; gap: 12px; align-items: flex-start; margin: 10px 0 14px; cursor: pointer; }
+.mkToggle input { width: 22px; height: 22px; margin-top: 2px; accent-color: var(--brand-blue); }
+.mkGrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 10px; }
+.mkField { display: grid; gap: 4px; font-weight: 600; font-size: 0.92rem; }
+.mkField input { min-height: 44px; max-width: 140px; }
+.mkField small { font-weight: 400; }

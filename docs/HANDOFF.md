@@ -160,7 +160,21 @@ owner's request: selection kept missing pieces and looked blotchy, and the model
 - Cost: about 4–5 cents per picture, billed to the Google Cloud project behind Firebase.
 - Auth: the function's default service account. The deploy workflow enables `aiplatform.googleapis.com`. If
   calls fail with a permission error, grant the functions' service account the "Vertex AI User" role.
-- Tests: `tests/makeover.test.ts`. The real model can only be tried on the live project.
+- **Email sign-in required** (2026-12-16): the same emailed-link sign-in as the customer portal
+  (`sendPortalLink(email, '/colors')`, `usePortal`). Only sessions with the `portal` mark, or staff accounts,
+  can call the function. The photo and colours are saved in localStorage while the customer opens the link.
+- **Limits and owner controls**: `settings/makeover` (`shared/makeover.ts` `DEFAULT_MAKEOVER`: on/off, free
+  pictures per person, per person per day and per month, whole site per day and per month, cost in cents).
+  Edited on Dashboard → Settings → "Color tool (AI pictures)", which also shows this month's pictures,
+  estimated cost, today and how many people have used it. The function takes one picture in a Firestore
+  transaction (`makeoverUsage/{uid}`, `makeoverStats/{YYYY-MM}`) before calling the model and gives it back
+  if the model fails. Staff and owner accounts skip the per-person limits.
+- **Rewarded ads: researched, not built.** Web rewarded ads (Google Ad Manager / AdSense Offerwall) have no
+  server-side proof that an ad was watched (only a browser event, which can be faked). They need AdSense or
+  Ad Manager approval and enough demand. They earn about $0.005–0.007 per view against about $0.039 per
+  picture. Instead: free pictures per person, email sign-in and caps.
+- Tests: `tests/makeover.test.ts` (unit), `tests/makeoverPhoto.test.ts` (emulators). The real model can only
+  be tried on the live project.
 
 ## 6. Estimate system
 

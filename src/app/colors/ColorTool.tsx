@@ -2,13 +2,14 @@
 
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { signInAnonymously } from 'firebase/auth';
+import { doc, getDoc, onSnapshot } from 'firebase/firestore';
 import { httpsCallable } from 'firebase/functions';
-import { firebase } from '@/lib/firebase';
+import { firebase, firebaseConfigured } from '@/lib/firebase';
+import { sendPortalLink, usePortal } from '@/lib/portal';
 import { mainPhone } from '@/content/site';
 import { BeforeAfter } from '@/components/BeforeAfter';
 import { SW_FAMILIES, colorLabel, swColors, type SwColor, type SwFamily } from '@/content/swColors';
-import { MAKEOVER_PARTS, type MakeoverScene } from '../../../shared/makeover';
+import { MAKEOVER_PARTS, mergeMakeover, type MakeoverScene, type MakeoverSettings } from '../../../shared/makeover';
 import { QuickEstimate } from './QuickEstimate';
 import styles from './colors.module.css';
 
@@ -74,6 +75,13 @@ async function preparePhoto(source: Blob | string): Promise<Photo> {
   return { url, base64: url.split(',')[1], mime: 'image/jpeg', w, h };
 }
 
+// Signing in opens an emailed link, often in a new tab: keep the photo and colours so nothing is lost.
+const DRAFT = 'paragon.makeoverDraft';
+type Draft = { photo: Photo; scene: MakeoverScene; picks: Record<string, string | null> };
+const saveDraft = (d: Draft) => { try { localStorage.setItem(DRAFT, JSON.stringify(d)); } catch { /* full or private mode */ } };
+const loadDraft = (): Draft | null => { try { const v = localStorage.getItem(DRAFT); return v ? (JSON.parse(v) as Draft) : null; } catch { return null; } };
+const clearDraft = () => { try { localStorage.removeItem(DRAFT); } catch { /* ignore */ } };
+
 export function ColorTool() {
   const [photo, setPhoto] = useState<Photo | null>(null);
   const [scene, setScene] = useState<MakeoverScene>('house');
@@ -88,9 +96,41 @@ export function ColorTool() {
   const [result, setResult] = useState<string | null>(null);
   const [error, setError] = useState('');
   const resultRef = useRef<HTMLDivElement>(null);
+  const [portal, finishSignIn] = usePortal();
+  const signedIn = portal.status === 'ready' || portal.status === 'staff';
+  const [askSignIn, setAskSignIn] = useState(false);
+  const [email, setEmail] = useState('');
+  const [sent, setSent] = useState('');
+  const [settings, setSettings] = useState<MakeoverSettings | null>(null);
+  const [used, setUsed] = useState(0);
+  const restoring = useRef(false);
+
+  // Bring back the photo and colours chosen before signing in.
+  useEffect(() => {
+    const d = loadDraft();
+    if (!d?.photo?.url) return;
+    restoring.current = true;
+    setPhoto(d.photo); setScene(d.scene);
+    setPicks(Object.fromEntries(Object.entries(d.picks).map(([k, v]) => [k, v ? sw(v) : null])));
+    setLookName('');
+  }, []);
+
+  // The owner's settings (free looks per account, on/off) and this account's usage.
+  useEffect(() => {
+    if (!firebaseConfigured) return;
+    getDoc(doc(firebase().db, 'settings/makeover')).then((d) => setSettings(mergeMakeover(d.data()))).catch(() => setSettings(mergeMakeover(null)));
+  }, []);
+  useEffect(() => {
+    if (portal.status !== 'ready') return;
+    return onSnapshot(doc(firebase().db, `makeoverUsage/${portal.uid}`), (d) => setUsed((d.get('total') as number) ?? 0), () => undefined);
+  }, [portal]);
+  useEffect(() => { if (signedIn) setAskSignIn(false); }, [signedIn]);
 
   // Starting colours: the first look, so "Show my new look" works straight away.
-  useEffect(() => { applyLook(LOOKS[scene][0]); setEditing(null); }, [scene]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (restoring.current) { restoring.current = false; return; }
+    applyLook(LOOKS[scene][0]); setEditing(null);
+  }, [scene]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!working) return;
@@ -117,21 +157,39 @@ export function ColorTool() {
   const chosen = MAKEOVER_PARTS[scene].filter((p) => picks[p.id]);
   async function makeover() {
     if (!photo || !chosen.length) return;
+    if (!signedIn) {
+      // Email sign-in first (it limits free looks per person and stops automated use).
+      saveDraft({ photo, scene, picks: Object.fromEntries(Object.entries(picks).map(([k, v]) => [k, v?.code ?? null])) });
+      setAskSignIn(true);
+      return;
+    }
     setError(''); setWorking(true); setResult(null);
     try {
-      const { auth, functions } = firebase();
-      if (!auth.currentUser) await signInAnonymously(auth);
+      const { functions } = firebase();
       const call = httpsCallable<unknown, { image: string; mime: string }>(functions, 'makeoverPhoto', { timeout: 120000 });
       const res = await call({
         scene, image: photo.base64, mime: photo.mime,
         choices: chosen.map((p) => ({ part: p.id, code: picks[p.id]!.code, name: picks[p.id]!.name, hex: picks[p.id]!.hex })),
       });
       setResult(`data:${res.data.mime};base64,${res.data.image}`);
+      clearDraft();
       setTimeout(() => resultRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
     } catch (e) {
       const msg = (e as { message?: string }).message ?? '';
       setError(msg && !/internal/i.test(msg) ? msg : `Something went wrong making your new look. Please try again, or call us at ${mainPhone.display}.`);
     } finally { setWorking(false); }
+  }
+
+  async function sendLink(e: React.FormEvent) {
+    e.preventDefault();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) { setError('Please enter your email address.'); return; }
+    setError('');
+    try {
+      await sendPortalLink(email, '/colors');
+      setSent(email.trim().toLowerCase());
+    } catch {
+      setError(`We couldn’t send the link just now. Please try again, or call us at ${mainPhone.display}.`);
+    }
   }
 
   function download() {
@@ -272,7 +330,41 @@ export function ColorTool() {
           </ul>
         </section>
 
-        <button className={`btn btn-primary ${styles.go}`} onClick={makeover} disabled={working || !chosen.length}>
+        {askSignIn && !signedIn && (
+          <section className={styles.signin} aria-labelledby="signin-h">
+            {portal.status === 'need-email' ? (
+              <>
+                <p id="signin-h" className={styles.quickH}>Confirm your email</p>
+                <p>You opened the sign-in link on a different device or browser. Enter the email it was sent to.</p>
+                <form onSubmit={(e) => { e.preventDefault(); finishSignIn(email).catch(() => setError('That didn’t work. Send yourself a new link.')); }} className={styles.signinRow}>
+                  <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" aria-label="Your email" />
+                  <button className="btn btn-primary">Continue</button>
+                </form>
+              </>
+            ) : sent ? (
+              <>
+                <p id="signin-h" className={styles.quickH}>Check your email</p>
+                <p>We sent a sign-in link to <strong>{sent}</strong>. Open it on this phone or computer and your photo and colors will be right here. No password needed.</p>
+                <button className={styles.linkBtn2} onClick={() => setSent('')}>Use a different email</button>
+              </>
+            ) : (
+              <>
+                <p id="signin-h" className={styles.quickH}>Sign in with your email to see your new look</p>
+                <p className="muted">We’ll email you a sign-in link. No password. {settings ? `Each person gets ${settings.freePerAccount} free new looks.` : ''}</p>
+                <form onSubmit={sendLink} className={styles.signinRow}>
+                  <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" aria-label="Your email" autoComplete="email" />
+                  <button className="btn btn-primary">Email me a link</button>
+                </form>
+              </>
+            )}
+          </section>
+        )}
+        {signedIn && settings && portal.status === 'ready' && (
+          <p className="muted" style={{ fontSize: '0.9rem' }}>{Math.max(0, settings.freePerAccount - used)} of {settings.freePerAccount} free new looks left.</p>
+        )}
+        {settings && !settings.enabled && <p className={styles.notice}>The new-look preview is switched off right now. Call us at {mainPhone.display} and we’ll happily talk colors.</p>}
+
+        <button className={`btn btn-primary ${styles.go}`} onClick={makeover} disabled={working || !chosen.length || (settings ? !settings.enabled : false)}>
           {working ? 'Painting…' : result ? '3. Show it again with these colors' : '3. Show my new look'}
         </button>
 

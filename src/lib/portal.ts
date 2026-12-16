@@ -51,9 +51,10 @@ export function usePortal(): [PortalState, (email: string) => Promise<void>] {
   return [state, finish];
 }
 
-export async function sendPortalLink(email: string) {
+/** Emails a sign-in link. `path` is where the link opens (the portal, or the colour tool). */
+export async function sendPortalLink(email: string, path = '/portal') {
   const clean = email.trim().toLowerCase();
-  await sendSignInLinkToEmail(firebase().auth, clean, { url: `${window.location.origin}/portal`, handleCodeInApp: true });
+  await sendSignInLinkToEmail(firebase().auth, clean, { url: `${window.location.origin}${path}`, handleCodeInApp: true });
   store.set(clean);
 }
 
