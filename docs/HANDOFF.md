@@ -92,7 +92,7 @@ firestore.rules, storage.rules, firestore.indexes.json, firebase.json, apphostin
 | `/areas`, `/areas/[slug]` | | Map plus one page per town from `shared/towns.ts`. |
 | `/estimate` | `EstimateForm.tsx`, `EstimateResult.tsx` | See §6. `?type=`, `?src=`, `?test=1` (staff test mode), `?color=` (from the colour tool). |
 | `/colors` | `ColorTool.tsx`, `colors.module.css` | See §5. |
-| `/portal`, `/portal/job` | `src/lib/portal.ts` | Customer portal: sign-in by emailed link (owners: View as → Customer opens a preview of every job), their jobs, the shared quote, updates and messages. **The owner has not yet enabled "Email link (passwordless sign-in)" in Firebase Auth, so customer sign-in shows an error until they do.** |
+| `/portal`, `/portal/job` | `src/lib/portal.ts` | Customer portal: sign-in by a 6-digit emailed code typed on the page (`sendSignInCode` / `verifySignInCode` with `portal: true` → Firebase custom token marked `portal`; never for staff emails). Owners: View as → Customer opens a preview of every job. Their jobs, the shared quote, updates and messages. |
 | `/about`, `/careers`, `/contact`, `/brand` | | `/brand` shows the logo options. |
 | `/staff/sign-in` | | Email and password sign-in. Skips straight to the dashboard when already signed in. |
 
@@ -145,7 +145,7 @@ change the order with the dashboard's Projects editor or a Firestore edit, not t
 ## 4b. Owner / Staff / Customer (2026-12-16)
 - **Owner** (`owner`, and legacy `admin`; `isOwnerRole`): everything. Today shows owner shortcuts (+ New job, Leads, Calendar, Jobs) and "How busy are we?". Leads, Estimates, Checklist templates, Projects & map and Settings are owner-only in the menu.
 - **Staff** (`crew`): Today (their jobs today), Jobs, Before & After, Calendar. They see **every** job and its checklists, photos and updates (rules `canSeeJob` = office or crew), never `private/office` (money and internal notes), leads, estimates or settings.
-- **Customer**: the portal (emailed link).
+- **Customer**: the portal (6-digit emailed code).
 - Accounts: two owners plus one staff member. `setStaffRole` lets an owner make one more owner (max 2) or staff; the dashboard box is "Owner & staff access".
 - **Testing without extra accounts**: owners get a "View as: Owner / Staff / Customer" switch (sidebar and the phone's More sheet). Staff mode is display only, kept in localStorage `paragon.viewAs`, with a banner and "Back to the owner view". Customer: on any job, "See what the customer sees" opens `/portal/job?id=…` in preview mode (office read access; no message box).
 - **Before & After pictures** (`/admin/photos`, formerly Photos): pick the job (current jobs first, yours first); big "Add BEFORE pictures" / "Add AFTER pictures" buttons (several at once) and "Other job-site pictures". Each of today's jobs has a "Before & After pictures" button.
@@ -405,9 +405,12 @@ Original notes:
 ## 10. Other known issues and loose ends
 
 - **Owner actions still pending:**
-  - In the Firebase console, enable **Authentication → Email link (passwordless sign-in)**. The
-    customer portal fails until this is on.
-  - Enter the Gmail **app password** in Dashboard → More → Settings → Email.
+  - Enter the mailbox **app password** in Dashboard → More → Settings → Email. Sign-in codes (portal and
+    colour tool) and lead emails need it.
+  - Portal codes need the functions' service account to sign tokens: the deploy step "Allow portal sign-in
+    tokens" grants it "Service Account Token Creator" on itself. If that step warns, grant it in Google
+    Cloud → IAM; until then the portal shows SIGNIN-PERMISSION. (Email-link sign-in is no longer used, so
+    Firebase's "Authorized domains" no longer matters for it.)
 - App Check is not enforced (`ENFORCE_APP_CHECK=false`).
 - Hero photo: cropped from the owner's mockup; replace it with a full-size photo when available.
 - Example before/afters on service pages are AI-generated. Replace them with real photos over time.
@@ -451,7 +454,7 @@ NEXT_PUBLIC_USE_EMULATORS=1 npx next dev -p 3005   # site against the emulators
 - Firebase plus App Hosting.
 - Deny-by-default rules; every customer write goes through a function.
 - Staff sign in with email and password (two-step removed because it needs a paid plan).
-- Customers sign in to the portal by emailed link.
+- Customers sign in to the portal with a 6-digit emailed code (no link, they stay on the site).
 - Calendar derived from job dates.
 - Quotes are shared with the customer only when the office presses Share.
 - Interactive OSM map; markers at town centres, never at homes.

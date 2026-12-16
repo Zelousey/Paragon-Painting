@@ -22,8 +22,9 @@ service cloud.firestore {
     function isCrew() { return role() == 'crew' && staffSignIn(); }
     function isAnyStaff() { return isOffice() || isCrew(); }
     function isOwner() { return role() == 'owner' && staffSignIn(); }
-    // Customer portal: only sessions started from an emailed sign-in link carry `portal` (set by the
-    // markPortalSession sign-in check), so a password put on a customer's email can't get in.
+    // Customer portal: only sessions started from an emailed 6-digit code carry `portal` (a sign-in
+    // token from verifySignInCode; never for staff accounts), so a password put on a customer's email
+    // can't get in.
     function isPortal() {
       return signedIn() && request.auth.token.get('portal', false) == true
         && request.auth.token.email_verified == true && request.auth.token.email is string && role() == '';
