@@ -506,3 +506,15 @@ NEXT_PUBLIC_USE_EMULATORS=1 npx next dev -p 3005   # site against the emulators
 - `EstimateResult`: compact summary; **Save as image** (`src/lib/estimateImage.ts`, canvas PNG, share sheet on
   phones); `ColorPrompt` (only when a color change is mentioned) puts the photo into the colour tool's draft
   (`src/lib/colorDraft.ts`) and opens /colors.
+
+## Quick fixes (2026-12-17)
+
+- **Priority**: `shared/priority.ts`, `src/lib/priority.ts`, Settings → Priority. The estimate only asks
+  when it's on (and, if chosen, not when fully booked); `submitEstimate` re-reads `settings/priority`
+  and drops the charge if it's off. The % comes from this setting, not the pricing page.
+- **Wallpaper removal**: questions can have `showIf` (`applies()` in `shared/estimateQuestions.ts`);
+  the form hides them and `validateEstimate` drops their answers when they don't apply. Rates live in
+  `pricing.wallpaper` (editable on the Pricing page).
+- **Our Work only**: `OUR_WORK_ONLY_SLUGS` + `getShowcaseProjects()` for every page except `/work`.
+- **Estimate transition**: `IntroCover` + full-screen `FullLoader` (`src/components/FullLoader.tsx`).
+- `Permissions-Policy` now allows `microphone=(self)` for the coming voice notes.

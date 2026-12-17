@@ -14,7 +14,7 @@ real.
 with real job photos whenever you can: keep the same file name, so nothing else needs changing. Real
 photos of your own jobs are best; licensed stock (Unsplash or Pexels) is also fine.
 
-## Project types (6/6 done)
+## Project types (7/7 done; wallpaper is an AI placeholder)
 
 | Option | File | Source |
 |---|---|---|
@@ -22,6 +22,7 @@ photos of your own jobs are best; licensed stock (Unsplash or Pexels) is also fi
 | Exterior | `types/exterior.webp` | Owner (blue house) |
 | Cabinets | `types/cabinets.webp` | Owner (white kitchen) |
 | Trim & doors | `types/trim.webp` | Owner (doors and wainscoting) |
+| Wallpaper removal | `types/wallpaper.webp` | ☐ AI placeholder (also `interior/wallpaper-yes.webp`) |
 | Commercial | `types/commercial.webp` | Owner (pink office job) |
 | Something else (fence) | `types/fence.webp` | Owner (cedar fence) |
 
@@ -44,6 +45,7 @@ All files are in `public/estimate/`. A ☐ means it's still the AI placeholder.
 | Branch | Question | Files (option → file) |
 |---|---|---|
 | Interior | What should be painted? | ☐ Closets → `interior/surf-closets.webp` |
+| Interior / Wallpaper | Is there wallpaper? Yes · Wallpaper removal card | ☐ `interior/wallpaper-yes.webp` · ☐ `types/wallpaper.webp` (same picture, two crops) |
 | Exterior | Which parts? | ☐ Siding `exterior/part-siding` · ☐ Trim `part-trim` · ☐ Doors `part-doors` · ☐ Shutters `part-shutters` · ☐ Windows `part-windows` · ☐ Railings `part-railings` · ☐ Garage door `part-garage` · ☐ Deck or porch `part-deck` |
 | Exterior | Stories | ☐ 1 story `stories-1` · ☐ Cape `stories-cape` · ☐ 2 stories `stories-2` (also used for "Mostly fine") · ☐ 3+ `stories-3` |
 | Exterior | Siding | ☐ Clapboard (uses `part-siding`) · ☐ Shingle `siding-shingle` · ☐ Vinyl `siding-vinyl` · ☐ Fiber cement `siding-fiber` · ☐ Stucco/brick `siding-stucco` |
@@ -61,3 +63,19 @@ inside/outside, finish sheen, hours, timing.
 
 **How to replace one:** take a landscape photo (wider than tall), save it as `.webp` about 800 px wide
 (or ask Claude to convert it), and put it in place of the file with the same name.
+
+## Where each site photo is used (audit 2026-12-17)
+
+| Page | Photos |
+|---|---|
+| Home | Hero painter (`home/hero-painter*`), "Our Work" row: office, boiler room, lakefront deck (`HOME_WORK_SLUGS`) |
+| Services / one service | Project cards for that service; the interior hero is the office job |
+| Areas / one town | Projects set to that town |
+| Our Work (`/work`) | **Every** published project, including the living room and bay-window nook |
+| Colour tool samples | Deck before photo, office ("Room") and the others in `ColorTool.tsx` |
+| Estimate | Pictures under `public/estimate/` (list above) |
+| About | No photos (owner's choice) |
+
+The living room and bay-window nook (messy couch photo) is in `OUR_WORK_ONLY_SLUGS`
+(`shared/projects.ts`): it appears only under Our Work, never on the home, services, areas or
+colour-tool pages. Add a slug there to keep any other project to Our Work only.

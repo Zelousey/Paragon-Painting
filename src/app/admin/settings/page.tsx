@@ -10,6 +10,7 @@ import { MakeoverSettings } from '../MakeoverSettings';
 import { InviteStaff, StaffRoles } from '../AdminApp';
 import { ThemeSettings } from '../ThemeSettings';
 import { DEFAULT_PRICING, estimatePrice, mergePricing, type PricingConfig } from '../../../../shared/pricing';
+import { cleanPriority, DEFAULT_PRIORITY, type PrioritySettings } from '../../../../shared/priority';
 import styles from '../admin.module.css';
 
 export default function SettingsPage() {
@@ -24,6 +25,7 @@ export default function SettingsPage() {
               {staff.role === 'owner' && <StaffRoles />}
               <EmailSettings />
               <PricingSettings staff={staff} />
+              <PrioritySettingsPanel uid={staff.uid} />
               <PhotoReminderSettings uid={staff.uid} />
               <ThemeSettings uid={staff.uid} />
               <MakeoverSettings uid={staff.uid} />
@@ -32,6 +34,37 @@ export default function SettingsPage() {
         </AdminShell>
       )}
     </StaffGate>
+  );
+}
+
+// ---------- Priority service ----------
+function PrioritySettingsPanel({ uid }: { uid: string }) {
+  const [v, setV] = useState<PrioritySettings>(DEFAULT_PRIORITY);
+  const [msg, setMsg] = useState('');
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { getDoc(doc(firebase().db, 'settings', 'priority')).then((s) => setV(cleanPriority(s.data()))).catch(() => undefined); }, []);
+  async function save() {
+    setBusy(true); setMsg('');
+    try {
+      await setDoc(doc(firebase().db, 'settings', 'priority'), { ...v, note: v.note.trim().slice(0, 160), updatedAt: serverTimestamp(), updatedBy: uid });
+      setMsg(v.enabled ? 'Saved. Customers can choose priority.' : 'Saved. Priority is hidden from customers.');
+    } catch (e) { setMsg(friendlyAuthError(e)); } finally { setBusy(false); }
+  }
+  return (
+    <section className={styles.panel}>
+      <div className={styles.panelHead}><h2>Priority service</h2><span className="muted">{v.enabled ? `On: +${v.pct}%` : 'Off'}</span></div>
+      <p className="muted" style={{ marginBottom: 12 }}>Lets customers pay a little more to be scheduled sooner. When it’s off, the question disappears from the estimate and the server ignores it.</p>
+      <div className={styles.formGrid}>
+        <label className="field" style={{ display: 'flex', gap: 10, alignItems: 'center' }}><input type="checkbox" checked={v.enabled} onChange={(e) => setV({ ...v, enabled: e.target.checked })} /> Offer priority service</label>
+        <div className="field"><label htmlFor="pri-pct">Extra charge (%)</label><input id="pri-pct" type="number" min={1} max={50} value={v.pct} onChange={(e) => setV({ ...v, pct: Math.min(50, Math.max(1, Math.round(Number(e.target.value) || 1))) })} /></div>
+        <label className="field" style={{ display: 'flex', gap: 10, alignItems: 'center' }}><input type="checkbox" checked={v.hideWhenFull} onChange={(e) => setV({ ...v, hideWhenFull: e.target.checked })} /> Hide it when “How busy are we?” says fully booked</label>
+      </div>
+      <div className="field" style={{ marginTop: 10 }}><label htmlFor="pri-note">What customers are told</label><input id="pri-note" maxLength={160} value={v.note} onChange={(e) => setV({ ...v, note: e.target.value })} /></div>
+      <div className={styles.row} style={{ marginTop: 12 }}>
+        <button className="btn btn-primary" disabled={busy} onClick={save}>Save</button>
+        {msg && <span role="status">{msg}</span>}
+      </div>
+    </section>
   );
 }
 
@@ -148,6 +181,7 @@ const LABELS: Record<string, string> = {
   windows: 'Windows ($, 0 = price after a visit)', railings: 'Railings ($, 0 = price after a visit)',
   crownPerRoom: 'Crown molding, per room ($, 0 = after a visit)', wainscotingPerRoom: 'Wainscoting, per room ($, 0 = after a visit)',
   commercial: 'Commercial (0 = priced after a visit)', interiorPerSqFt: 'Interior, per sq ft ($)', exteriorPerSqFt: 'Exterior, per sq ft ($)', repairsPct: 'Needs repairs (+ %)',
+  wallpaper: 'Wallpaper removal, per room ($)',
   fence: 'Fences (0 = priced after a visit)', paintPerFoot: 'Paint, per foot ($)', solidStainPerFoot: 'Solid stain, per foot ($)', semiStainPerFoot: 'Semi-transparent stain, per foot ($)',
   sealerPerFoot: 'Clear sealer, per foot ($)', bothSidesPct: 'Both sides (+ %)', tallPct: 'Over 6 ft tall (+ %)', weatheredPct: 'Weathered wood (+ %)',
 };
@@ -171,7 +205,7 @@ function PricingSettings({ staff }: { staff: StaffUser }) {
   };
   const fields = (t: Tree, path: string[] = []): React.ReactNode => (
     <div className={styles.formGrid}>
-      {Object.entries(t).filter(([k]) => k !== 'version').map(([k, v]) => typeof v === 'number' ? (
+      {Object.entries(t).filter(([k]) => k !== 'version' && k !== 'priorityPct').map(([k, v]) => typeof v === 'number' ? (
         <div className="field" key={[...path, k].join('.')}>
           <label htmlFor={[...path, k].join('.')}>{LABELS[k] ?? k}</label>
           <input id={[...path, k].join('.')} type="number" inputMode="decimal" value={Number.isFinite(v) ? v : ''} onChange={(e) => setAt([...path, k], Number(e.target.value))} />

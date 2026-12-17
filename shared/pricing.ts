@@ -59,6 +59,7 @@ export type PricingConfig = {
   // Rates the owner hasn't set yet stay 0, and those jobs say "priced after a visit" (brief 2026-12-16:
   // never invent prices).
   commercial: { interiorPerSqFt: number; exteriorPerSqFt: number; repairsPct: number };
+  wallpaper: { small: number; medium: number; large: number }; // removal, per room (owner-approved 2026-12-17)
   fence: { paintPerFoot: number; solidStainPerFoot: number; semiStainPerFoot: number; sealerPerFoot: number; bothSidesPct: number; tallPct: number; weatheredPct: number; peelingPct: number };
 };
 
@@ -113,6 +114,7 @@ export const DEFAULT_PRICING: PricingConfig = {
   // with general prices"). Commercial is per square foot of floor space; fences per foot of fence, one
   // side, up to 6 ft tall. bothSidesPct 100 = the second side is the same work again.
   commercial: { interiorPerSqFt: 2.5, exteriorPerSqFt: 2, repairsPct: 15 },
+  wallpaper: { small: 300, medium: 450, large: 650 },
   fence: { paintPerFoot: 10, solidStainPerFoot: 8, semiStainPerFoot: 7, sealerPerFoot: 5, bothSidesPct: 100, tallPct: 25, weatheredPct: 15, peelingPct: 30 },
 };
 
@@ -153,7 +155,7 @@ const many = (a: Answers, k: string) => (Array.isArray(a[k]) ? (a[k] as string[]
 const num = (a: Answers, k: string) => { const n = Number(one(a, k)); return Number.isFinite(n) && n > 0 ? n : 0; };
 const pct = (x: number, p: number) => (x * p) / 100;
 
-function interior(a: Answers, c: PricingConfig['interior'], lines: EstimateLine[], visit: string[]) {
+function interior(a: Answers, c: PricingConfig['interior'], lines: EstimateLine[], visit: string[], w: PricingConfig['wallpaper']) {
   const rooms = num(a, 'int_rooms') || 1;
   const size = one(a, 'int_size');
   const perRoom = size.startsWith('Small') ? c.room.small : size.startsWith('Large') ? c.room.large : c.room.medium;
@@ -184,6 +186,8 @@ function interior(a: Answers, c: PricingConfig['interior'], lines: EstimateLine[
   if (col === 'Dark to light') lines.push({ label: 'Dark to light colour change (extra coat)', amount: pct(sub, c.darkToLightPct) });
   if (col === 'Light to dark') lines.push({ label: 'Light to dark colour change', amount: pct(sub, c.lightToDarkPct) });
   if (one(a, 'int_furniture') === 'Furnished, please move it') lines.push({ label: 'Moving furniture', amount: rooms * c.moveFurniturePerRoom });
+  if (one(a, 'int_wallpaper') === 'Yes' && one(a, 'int_wallpaper_remove') === 'Yes, remove it') wallpaperLine(Math.min(num(a, 'int_wallpaper_rooms') || 1, rooms), size, w, lines, visit);
+  if (one(a, 'int_wallpaper_remove') === 'No, paint over it') visit.push('Painting over wallpaper needs a special primer; we’ll check the seams on site.');
 }
 
 function exterior(a: Answers, c: PricingConfig['exterior'], lines: EstimateLine[], visit: string[]) {
@@ -250,6 +254,14 @@ function trimWork(a: Answers, c: PricingConfig['trim'], lines: EstimateLine[], v
   if (cur === 'Painted, yellowed or chipped') lines.push({ label: 'Worn trim (extra prep)', amount: pct(base, c.wornPct) });
 }
 
+/** Wallpaper removal: per room by size; several layers or plaster walls are confirmed on site. */
+function wallpaperLine(rooms: number, size: string, c: PricingConfig['wallpaper'], lines: EstimateLine[], visit: string[], extra: { layers?: string; walls?: string } = {}) {
+  const per = size.startsWith('Small') ? c.small : size.startsWith('Large') ? c.large : c.medium;
+  lines.push({ label: `Wallpaper removal: ${rooms} room${rooms === 1 ? '' : 's'}`, amount: rooms * per });
+  if (extra.layers && extra.layers !== 'One layer') visit.push('Several layers of wallpaper can take longer; we confirm it on site.');
+  if (extra.walls && extra.walls !== 'Drywall') visit.push('Wallpaper on plaster can need more repair; we confirm it on site.');
+}
+
 const SQFT: Record<string, number> = { 'Under 2,000 sq ft': 1500, '2,000–5,000 sq ft': 3500, '5,000–10,000 sq ft': 7500, '10,000–25,000 sq ft': 17500 };
 
 function commercial(a: Answers, c: PricingConfig['commercial'], lines: EstimateLine[], visit: string[]) {
@@ -289,7 +301,8 @@ const roundUp = (n: number) => Math.ceil(n / 50) * 50;
 export function estimatePrice(types: ProjectType[], answers: Answers, priority: boolean, c: PricingConfig = DEFAULT_PRICING): PreliminaryEstimate {
   const lines: EstimateLine[] = [];
   const visit: string[] = [];
-  if (types.includes('interior')) interior(answers, c.interior, lines, visit);
+  if (types.includes('interior')) interior(answers, c.interior, lines, visit, c.wallpaper);
+  if (types.includes('wallpaper')) wallpaperLine(num(answers, 'wp_rooms') || 1, one(answers, 'wp_size'), c.wallpaper, lines, visit, { layers: one(answers, 'wp_layers'), walls: one(answers, 'wp_walls') });
   if (types.includes('exterior')) exterior(answers, c.exterior, lines, visit);
   if (types.includes('cabinets')) cabinets(answers, c.cabinets, lines, visit);
   if (types.includes('trim')) trimWork(answers, c.trim, lines, visit);

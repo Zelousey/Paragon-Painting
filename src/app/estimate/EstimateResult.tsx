@@ -99,7 +99,7 @@ export function EstimateResult({ name, refNo, id, estimate, test, contactPref, p
           <dl className={styles.facts}>
             {summary && <div><dt>Project</dt><dd>{summary.types.join(' + ')}</dd></div>}
             {refNo && <div><dt>Reference</dt><dd>{refNo}</dd></div>}
-            {estimate.needsVisit.length > 0 && <div><dt>Not included</dt><dd>{estimate.needsVisit.join(' ')}</dd></div>}
+            {estimate.needsVisit.length > 0 && <div><dt>Checked on site</dt><dd>{estimate.needsVisit.join(' ')}</dd></div>}
           </dl>
           <WaitTime compact />
           {recs && recs.length > 0 && (

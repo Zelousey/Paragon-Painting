@@ -4,7 +4,7 @@
 import 'server-only';
 import { initializeApp, getApps } from 'firebase/app';
 import { getFirestore, collection, getDocs, query, where } from 'firebase/firestore/lite';
-import { starterProjects, type PublicProject } from '../../shared/projects';
+import { OUR_WORK_ONLY_SLUGS, starterProjects, type PublicProject } from '../../shared/projects';
 
 const config = {
   apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
@@ -57,3 +57,8 @@ function toPlain(id: string, x: Record<string, unknown>): PublicProject {
 
 // Photos must be our own files or HTTPS links (e.g. Firebase Storage), nothing else.
 const safeSrc = (v: unknown) => typeof v === 'string' && (/^\/projects\/[A-Za-z0-9/_.-]+$/.test(v) || /^https:\/\/[^\s"'<>]+$/.test(v));
+
+/** Projects for pages outside Our Work: leaves out the ones kept for Our Work only. */
+export async function getShowcaseProjects(): Promise<PublicProject[]> {
+  return (await getPublicProjects()).filter((p) => !OUR_WORK_ONLY_SLUGS.includes(p.slug));
+}

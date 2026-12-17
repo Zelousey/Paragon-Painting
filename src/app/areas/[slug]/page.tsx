@@ -4,7 +4,7 @@ import type { Metadata } from 'next';
 import { towns, townBySlug } from '@/content/towns';
 import { services } from '@/content/services';
 import { ProjectCard } from '@/components/ProjectCard';
-import { getPublicProjects } from '@/lib/publicProjects';
+import { getShowcaseProjects } from '@/lib/publicProjects';
 
 export const revalidate = 60;
 
@@ -20,7 +20,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 export default async function TownPage({ params }: { params: Promise<{ slug: string }> }) {
   const t = townBySlug((await params).slug);
   if (!t) notFound();
-  const local = (await getPublicProjects()).filter((p) => p.townSlug === t.slug);
+  const local = (await getShowcaseProjects()).filter((p) => p.townSlug === t.slug);
   return (
     <section className="section">
       <div className="wrap stack" style={{ '--gap': '20px' } as React.CSSProperties}>

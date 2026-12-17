@@ -8,6 +8,7 @@ import { validateEstimate, MAX_PHOTOS, MAX_PHOTO_MB, PHOTO_TYPES, SMS_CONSENT_TE
 import { estimatePrice, mergePricing, type PreliminaryEstimate } from '../../shared/pricing';
 import { branchTitles } from '../../shared/estimateQuestions';
 import { recommendations } from '../../shared/recommend';
+import { cleanPriority, priorityOffered } from '../../shared/priority';
 import { townBySlug } from '../../shared/towns';
 import { dashboardLink, notify, sendTo } from './mail';
 import { newPhotoKey, photoLink, reminderSettings, reminderText, storeReminderKey } from './photoRequests';
@@ -19,6 +20,13 @@ export const rangeText = (e: PreliminaryEstimate) => (e.priced ? `${money(e.low)
 /** The owner's saved pricing (dashboard → Pricing) on top of the defaults. */
 export async function pricing() {
   return mergePricing((await db.doc('settings/pricing').get()).get('config'));
+}
+
+/** Priority as the owner set it (Settings → Priority service): whether it's offered now, and its %. */
+export async function priorityNow() {
+  const [p, a] = await Promise.all([db.doc('settings/priority').get(), db.doc('settings/availability').get()]);
+  const settings = cleanPriority(p.data());
+  return { offered: priorityOffered(settings, a.get('status') as string | undefined), pct: settings.pct };
 }
 
 type Mail = { subject: string; text: string };
@@ -96,7 +104,11 @@ export const submitEstimate = onCall(
     const v = validateEstimate(req.data);
     if (!v.ok) throw new HttpsError('invalid-argument', v.errors.join(' '));
     const s = v.value;
-    const estimate = estimatePrice(s.projectTypes, s.answers, s.priority, await pricing());
+    // Never trust the browser: priority counts only when the owner offers it, at the owner's %.
+    const [cfg, pr] = await Promise.all([pricing(), priorityNow()]);
+    s.priority = s.priority && pr.offered;
+    cfg.priorityPct = pr.pct;
+    const estimate = estimatePrice(s.projectTypes, s.answers, s.priority, cfg);
 
     // Staff sandbox: a test submission is stored apart from real leads, creates no customer,
     // sends no email and uses no daily limit. Only signed-in staff may send one.

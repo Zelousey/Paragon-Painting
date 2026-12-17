@@ -78,6 +78,16 @@ service cloud.firestore {
         && request.resource.data.colors.blue.matches('^#[0-9a-fA-F]{6}$')
         && request.resource.data.updatedAt == request.time && request.resource.data.updatedBy == request.auth.uid;
     }
+    // Priority service (Settings → Priority service): public read so the estimate knows whether to offer it.
+    match /settings/priority {
+      allow read: if true;
+      allow write: if role() in ['owner', 'admin'] && staffSignIn()
+        && request.resource.data.keys().hasOnly(['enabled', 'pct', 'note', 'hideWhenFull', 'updatedAt', 'updatedBy'])
+        && request.resource.data.enabled is bool && request.resource.data.hideWhenFull is bool
+        && request.resource.data.pct is int && request.resource.data.pct >= 1 && request.resource.data.pct <= 50
+        && request.resource.data.note is string && request.resource.data.note.size() <= 160
+        && request.resource.data.updatedAt == request.time && request.resource.data.updatedBy == request.auth.uid;
+    }
     // "Remind me later" photo reminders (functions/src/photoRequests.ts reads it).
     match /settings/photoReminders {
       allow read: if isOffice();

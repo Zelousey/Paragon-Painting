@@ -51,3 +51,21 @@ describe('validateEstimate', () => {
     expect(r.ok && r.value.smsConsent).toBe(false);
   });
 });
+
+describe('follow-up questions', () => {
+  it('drops answers to follow-ups that do not apply', () => {
+    const r = validateEstimate({ ...good, answers: { int_rooms: '3', int_wallpaper: 'No', int_wallpaper_remove: 'Yes, remove it', int_wallpaper_rooms: '3' } });
+    expect(r.ok).toBe(true);
+    if (r.ok) {
+      expect(r.value.answers.int_wallpaper).toBe('No');
+      expect(r.value.answers.int_wallpaper_remove).toBeUndefined();
+      expect(r.value.answers.int_wallpaper_rooms).toBeUndefined();
+    }
+  });
+  it('keeps them when they apply, and accepts the standalone wallpaper service', () => {
+    const r = validateEstimate({ ...good, answers: { int_rooms: '3', int_wallpaper: 'Yes', int_wallpaper_remove: 'Yes, remove it', int_wallpaper_rooms: '2' } });
+    expect(r.ok && r.value.answers.int_wallpaper_rooms).toBe('2');
+    const w = validateEstimate({ ...good, projectTypes: ['wallpaper'], answers: { wp_rooms: '2', wp_size: 'Medium (bedroom)' } });
+    expect(w.ok).toBe(true);
+  });
+});

@@ -72,6 +72,9 @@ export function recommendations(types: ProjectType[], a: Answers): Recommendatio
     const pref = one(a, 'trim_finish');
     out.push({ area: 'Trim & doors', product: `Trim enamel, ${pref.startsWith('Satin') ? 'satin' : 'semi-gloss'} (SW Emerald Urethane Trim Enamel)`, why: 'Hard-wearing and easy to wipe clean.' });
   }
+  const removing = (types.includes('interior') && one(a, 'int_wallpaper_remove') === 'Yes, remove it') || types.includes('wallpaper');
+  if (removing) out.push({ area: 'Wallpaper', product: 'Strip, wash off the paste, patch, then a sealing primer (SW Gardz)', why: 'Leftover paste makes new paint crack and wrinkle; the sealer locks it down so the walls paint smoothly.' });
+  else if (types.includes('interior') && one(a, 'int_wallpaper_remove') === 'No, paint over it') out.push({ area: 'Wallpaper', product: 'Oil-based primer over the wallpaper', why: 'Water-based paint can loosen wallpaper; seams are sealed first. Removing it lasts longer.' });
   if (types.includes('commercial')) out.push({ area: 'Commercial', product: 'Commercial-grade, low-odor paint (SW ProMar)', why: 'Scrubbable in hallways, and low odor so you can stay open.' });
   if (types.includes('other')) {
     const f = fenceFinish(a);

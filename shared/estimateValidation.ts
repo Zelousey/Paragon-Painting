@@ -1,6 +1,6 @@
 // Validation of an estimate request. Used by the website (to show errors early) and by the
 // submitEstimate Cloud Function (the copy that counts: the browser can be bypassed).
-import { branches, legacyOptions, projectTypes, timelines, type ProjectType, type Question } from './estimateQuestions';
+import { applies, branches, legacyOptions, projectTypes, timelines, type ProjectType, type Question } from './estimateQuestions';
 import { towns } from './towns';
 
 export const CONTACT_PREFS = ['Phone call', 'Text message', 'Email'] as const;
@@ -95,6 +95,8 @@ export function validateEstimate(input: unknown): Result {
       if (v !== undefined) answers[q.id] = v;
     }
   }
+  // Follow-up questions only count when they apply ("Remove the wallpaper?" only after "Yes").
+  for (const t of types) for (const q of branches[t]) if (!applies(q, answers)) delete answers[q.id];
 
   const c = isObj(input.contact) ? input.contact : {};
   const contact = {

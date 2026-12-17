@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { mainPhone } from '@/content/site';
 import { BeforeAfter } from '@/components/BeforeAfter';
 import { IconArrow, IconCalc, IconHouse, IconPhone, serviceIcon } from '@/components/Icons';
-import { getPublicProjects } from '@/lib/publicProjects';
+import { getShowcaseProjects } from '@/lib/publicProjects';
 import { ServiceAreaMap } from '@/components/ServiceAreaMap';
 import { towns } from '@/content/towns';
 import { PORTFOLIO_NOTE } from '@/content/site';
@@ -24,7 +24,7 @@ const strip = [
 ];
 
 export default async function Home() {
-  const projects = await getPublicProjects();
+  const projects = await getShowcaseProjects();
   // The owner's real before/after photos: the chosen three first, then featured ones.
   const pick = (slug: string) => HOME_WORK_SLUGS.indexOf(slug) === -1 ? 99 : HOME_WORK_SLUGS.indexOf(slug);
   const pairs = projects
