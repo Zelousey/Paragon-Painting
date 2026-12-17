@@ -15,7 +15,7 @@ import { estimateWalkthrough, findRooms, MAX_ROOMS, newRoom, nameTaken, roomStat
 import { RoomPanel } from './RoomPanel';
 import { VoiceBar } from './VoiceBar';
 import type { Proposal } from '../../../../shared/walkthroughVoice';
-import { newWalkthroughDoc as newDoc } from '@/lib/walkthroughs';
+import { findWalkthroughForJob, newWalkthroughDoc as newDoc } from '@/lib/walkthroughs';
 import styles from './walkthrough.module.css';
 
 export default function WalkthroughPage() {
@@ -45,6 +45,14 @@ function Open({ staff }: { staff: StaffUser }) {
         if (!field) return setError('Open a walk-through from the list, a lead or a job.');
         const found = await getDocs(query(collection(db, 'walkthroughs'), where(field, '==', lead ?? job), limit(1)));
         if (!found.empty) return router.replace(`/admin/walkthrough?id=${found.docs[0].id}`);
+        if (job) { // started from the request before the job existed: link it to the job
+          const j = (await getDoc(doc(db, 'jobs', job))).data();
+          const f = j ? await findWalkthroughForJob({ id: job, leadId: j.leadId ?? null }) : null;
+          if (f) {
+            if (!f.linked && office) await updateDoc(doc(db, 'walkthroughs', f.id), { jobId: job, updatedAt: serverTimestamp(), updatedBy: staff.uid });
+            return router.replace(`/admin/walkthrough?id=${f.id}`);
+          }
+        }
         if (!office) return setError('There’s no walk-through for this job yet.');
         let base: Partial<Walkthrough> = {};
         if (lead) {
@@ -153,7 +161,7 @@ function RoomMap({ id, staff }: { id: string; staff: StaffUser }) {
           <h1>{w.customerName || w.title}</h1>
           <p className={styles.sub}>{w.address || 'No address yet'} · {w.rooms.length} room{w.rooms.length === 1 ? '' : 's'}</p>
         </div>
-        <span className={styles.saved} data-s={save} role="status">{save === 'saving' ? 'Saving…' : save === 'saved' ? 'All changes saved' : save === 'error' ? 'Not saved — check your connection' : office ? 'Changes save automatically' : 'View only'}</span>
+        <span className={styles.row}><Link className={styles.chip} href={`/admin/walkthrough/sheet?id=${w.id}`} style={{ display: 'inline-flex', alignItems: 'center', textDecoration: 'none' }}>Room sheet</Link><span className={styles.saved} data-s={save} role="status">{save === 'saving' ? 'Saving…' : save === 'saved' ? 'All changes saved' : save === 'error' ? 'Not saved — check your connection' : office ? 'Changes save automatically' : 'View only'}</span></span>
       </div>
 
       {office && <VoiceBar id={w.id} rooms={w.rooms} transcript={w.transcript ?? ''} pending={w.pending ?? []} update={update} />}

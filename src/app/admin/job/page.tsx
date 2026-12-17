@@ -13,6 +13,9 @@ import { townName } from '../format';
 import { JOB_STATUSES, jobLabel, statusText, type Job } from '../../../../shared/jobs';
 import { categoryLabel, progress, starterTemplates, type ChecklistTemplate, type JobChecklist } from '../../../../shared/checklists';
 import { CustomerPanel } from './CustomerPanel';
+import { RoomSheet } from '../walkthrough/RoomSheet';
+import { findWalkthroughForJob } from '@/lib/walkthroughs';
+import type { Walkthrough } from '../../../../shared/walkthrough';
 import styles from '../admin.module.css';
 
 export default function JobPage() {
@@ -45,6 +48,18 @@ function JobView({ staff }: { staff: StaffUser }) {
   const [pick, setPick] = useState('');
   const [note, setNote] = useState('');
   const [noteInternal, setNoteInternal] = useState(true);
+  const [walk, setWalk] = useState<Walkthrough | null | undefined>(undefined);
+  const jobLead = job?.leadId ?? null;
+  // The room sheet: the walk-through linked to this job (or to the request it came from).
+  useEffect(() => {
+    if (!id || job === null) return;
+    let off: (() => void) | undefined;
+    findWalkthroughForJob({ id, leadId: jobLead }).then((f) => {
+      if (!f) return setWalk(null);
+      off = onSnapshot(doc(firebase().db, 'walkthroughs', f.id), (s) => setWalk(s.exists() ? ({ ...(s.data() as Omit<Walkthrough, 'id'>), id: s.id }) : null), () => setWalk(null));
+    }).catch(() => setWalk(null));
+    return () => off?.();
+  }, [id, jobLead, job === null]);
 
   useEffect(() => {
     if (!id) return;
@@ -191,6 +206,17 @@ function JobView({ staff }: { staff: StaffUser }) {
             <button className="btn btn-primary" onClick={addList} disabled={!pick || busy}>Add</button>
           </div>
         )}
+      </section>
+
+      <section className={styles.panel} aria-label="Rooms">
+        <div className={styles.panelHead}>
+          <h2 className={styles.h2}>Rooms</h2>
+          <span className={styles.row}>
+            {walk && <Link className="btn" href={`/admin/walkthrough/sheet?id=${walk.id}`}>Print room sheet</Link>}
+            {(walk || office) && <Link className="btn" href={`/admin/walkthrough?job=${job.id}`}>{walk ? 'Room map' : 'Start a walk-through'}</Link>}
+          </span>
+        </div>
+        {walk === undefined ? <p className="muted">Loading…</p> : walk ? <RoomSheet rooms={walk.rooms} /> : <p className="muted">No walk-through for this job yet.{office ? ' Start one to list the rooms, colors and prep for the crew.' : ''}</p>}
       </section>
 
       {office && <p><Link className="btn" href={`/portal/job?id=${job.id}`}>See what the customer sees</Link></p>}

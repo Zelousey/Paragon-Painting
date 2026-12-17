@@ -8,6 +8,7 @@ import { firebase } from '@/lib/firebase';
 import { friendlyAuthError, isOfficeRole } from '@/lib/staff';
 import { StaffGate, AdminShell } from './StaffGate';
 import { Today } from './Today';
+import { TabletOffer } from './TabletOffer';
 import type { ProjectType } from '../../../shared/estimateQuestions';
 import { CapacitySample } from './CapacitySample';
 import { ago, statusLabel, townName, typesLabel } from './format';
@@ -20,7 +21,7 @@ type Lead = {
 };
 
 export function AdminApp() {
-  return <StaffGate>{(staff) => <AdminShell active="/admin" staff={staff}><Today staff={staff} /></AdminShell>}</StaffGate>;
+  return <StaffGate>{(staff) => <AdminShell active="/admin" staff={staff}><TabletOffer /><Today staff={staff} /></AdminShell>}</StaffGate>;
 }
 
 export function LeadsApp() {

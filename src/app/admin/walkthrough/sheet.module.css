@@ -1,0 +1,22 @@
+.sheet { display: grid; gap: 18px; }
+.floorName { margin: 0 0 8px; font-size: 0.95rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted, #6d685c); }
+.floor { display: grid; gap: 12px; }
+.room { padding: 14px 16px; border: 1px solid var(--line-soft, #e4ddd0); border-radius: 14px; background: var(--surface, #fff); break-inside: avoid; }
+.room[data-done='true'] { opacity: 0.7; }
+.roomHead { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; margin-bottom: 8px; }
+.roomHead h4 { margin: 0; font-size: 1.15rem; }
+.done { margin-left: 8px; font-size: 0.8rem; padding: 2px 8px; border-radius: 999px; background: rgba(79, 127, 98, 0.15); color: #2f5a40; }
+.table { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
+.table th { text-align: left; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted, #6d685c); padding: 4px 8px 4px 0; border-bottom: 1px solid var(--line-soft, #e4ddd0); }
+.table td { padding: 6px 8px 6px 0; border-bottom: 1px solid var(--line-soft, #eee8dc); vertical-align: top; }
+.ask { color: #9a6a17; font-style: italic; }
+.small { margin: 8px 0 0; font-size: 0.95rem; }
+@media (max-width: 600px) {
+  .table thead { display: none; }
+  .table tr { display: grid; grid-template-columns: 1fr 1fr; padding: 6px 0; border-bottom: 1px solid var(--line-soft, #eee8dc); }
+  .table td { border: 0; padding: 2px 0; }
+  .table td:first-child { grid-column: 1 / -1; font-weight: 700; }
+}
+@media print {
+  .room { border-color: #bbb; background: #fff; }
+}

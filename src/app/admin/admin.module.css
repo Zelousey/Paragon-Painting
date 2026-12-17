@@ -228,3 +228,8 @@
 .themeCard[data-on] { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
 .themeCustom { display: grid; grid-template-columns: minmax(0, 1fr) 220px; gap: 16px; align-items: start; }
 @media (max-width: 720px) { .themeCustom { grid-template-columns: 1fr; } }
+/* Printing a dashboard page (e.g. the crew room sheet): just the content. */
+@media print {
+  .shell { display: block; background: #fff; }
+  .side { display: none; }
+}

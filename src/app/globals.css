@@ -195,3 +195,7 @@ button img, .btn img, [role='radio'] img, [role='checkbox'] img, a img { -webkit
 :root[data-mode='dark'] { color-scheme: dark; }
 :root[data-mode='dark'] .leaflet-tile-pane { filter: invert(0.92) hue-rotate(180deg) brightness(0.95) contrast(0.92); }
 :root[data-mode='dark'] img[src*='paragon-logo'] { filter: drop-shadow(0 0 0 transparent); }
+
+@media print {
+  .no-print, header[role='banner'], footer, nav[aria-label='Dashboard'], [data-no-print] { display: none !important; }
+}

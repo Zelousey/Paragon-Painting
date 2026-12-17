@@ -34,3 +34,5 @@ export const IconClipboard = ({ size = 22, className }: P) => svg(size, classNam
 export const IconCamera = ({ size = 22, className }: P) => svg(size, className, <><path d="M3.5 8.5A1.5 1.5 0 0 1 5 7h2.5l1.5-2h6l1.5 2H19a1.5 1.5 0 0 1 1.5 1.5v9A1.5 1.5 0 0 1 19 19H5a1.5 1.5 0 0 1-1.5-1.5z" /><circle cx="12" cy="13" r="3.5" /></>);
 export const IconCalendar = ({ size = 22, className }: P) => svg(size, className, <><rect x="3.5" y="5" width="17" height="15.5" rx="1.5" /><path d="M3.5 9.5h17M8 3v4M16 3v4" /></>);
 export const IconMenu = ({ size = 22, className }: P) => svg(size, className, <path d="M4 7h16M4 12h16M4 17h16" />);
+export const IconMic = ({ size = 22, className }: P) => svg(size, className, <><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5.5 11a6.5 6.5 0 0 0 13 0" /><path d="M12 17.5V21" /></>);
+export const IconRooms = ({ size = 22, className }: P) => svg(size, className, <><rect x="3.5" y="3.5" width="17" height="17" rx="1.5" /><path d="M12 3.5v8.5H3.5M12 16v4.5M15.5 12h5" /></>);
