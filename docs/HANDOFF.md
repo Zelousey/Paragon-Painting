@@ -228,15 +228,17 @@ owner's request: selection kept missing pieces and looked blotchy, and the model
 
 In test mode, the request is written to `testEstimates` and no email is sent.
 
-**Pricing** (`shared/pricing.ts`, rates approved by the owner on 2026-12-09):
+**Pricing** (`shared/pricing.ts`, rates approved by the owner on 2026-12-09, lowered 2026-12-17):
 - `estimatePrice(types, answers, priority, config)` builds line items: interior per room, exterior
   base by storeys and size, cabinets, trim; a percentage per condition or colour change; add-ons such
   as doors, shutters, garage door, deck or porch.
-- It then adds +10% for priority and enforces a **$500 minimum**. The range is **±15%**, rounded to
-  $50.
-- Commercial (per sq ft) and fences (per foot by finish) are priced only once the owner sets their rates
-  (default 0 = `needsVisit`, "priced after a visit"). The same goes for windows, railings, crown molding and
-  wainscoting. Never invent prices (owner's brief 2026-12-16).
+- It then adds the priority % (from `settings/priority`) and enforces a **$450 minimum**. The range is
+  **±12%**, rounded to $50.
+- Starting prices were lowered about 12–15% on 2026-12-17. `PREVIOUS_STARTING_PRICES` lists the old
+  ones: a saved price that still equals one of them takes the new price in `mergePricing`, while prices
+  the owner set stay. The Pricing page marks the owner's own prices ("Your price · starting price …").
+- Commercial (per sq ft) and fences (per foot by finish) have Central Mass starting rates. Windows, railings, crown molding and
+  wainscoting stay 0 ("priced after a visit") until the owner sets them. Never invent prices (owner's brief 2026-12-16).
 - `DEFAULT_PRICING` can be overridden by `settings/pricing.config` (edited in the dashboard's
   Settings; `mergePricing` fills any gaps).
 - `accuracyPct()` feeds the accuracy table.
