@@ -8,7 +8,7 @@ import { httpsCallable } from 'firebase/functions';
 import { firebase } from '@/lib/firebase';
 import { friendlyAuthError } from '@/lib/staff';
 import { useSpeech } from '@/lib/useSpeech';
-import type { Room } from '../../../../shared/walkthrough';
+import { missingInfo, roomStatus, type Room } from '../../../../shared/walkthrough';
 import { answerQuestion, applyProposal, groupProposals, toProposals, type Edit, type Proposal, type VoiceOp } from '../../../../shared/walkthroughVoice';
 import styles from './walkthrough.module.css';
 
@@ -39,6 +39,8 @@ export function VoiceBar({ id, rooms, transcript, pending, update }: Props) {
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const inFlight = useRef(false);
   const lastRoom = useRef('');
+  const [focus, setFocus] = useState('');
+  const [started, setStarted] = useState(false);
   const latest = useRef({ rooms, pending, transcript });
   latest.current = { rooms, pending, transcript };
 
@@ -55,7 +57,7 @@ export function VoiceBar({ id, rooms, transcript, pending, update }: Props) {
       const res = await call({ id, text: t, recent: before.slice(-1500), lastRoom: lastRoom.current, rooms: view.map(({ id: rid, name, aliases, floor, size, prep, surfaces }) => ({ id: rid, name, aliases, floor, size, prep, surfaces })) });
       const props = toProposals(previewRooms(latest.current.rooms, latest.current.pending), res.data.ops);
       const last = [...props].reverse().find((p) => p.rooms.length);
-      if (last) lastRoom.current = last.rooms[last.rooms.length - 1].roomId;
+      if (last) { lastRoom.current = last.rooms[last.rooms.length - 1].roomId; setFocus(lastRoom.current); }
       setNote(props.length ? '' : `Nothing to change from “${t.length > 60 ? `${t.slice(0, 60)}…` : t}”.`);
       update((s) => ({ ...s, pending: groupProposals([...s.pending, ...props]).slice(-100) }));
     } catch (e) {
@@ -124,7 +126,7 @@ export function VoiceBar({ id, rooms, transcript, pending, update }: Props) {
     <section className={`${styles.glass} ${styles.voice}`} aria-label="Voice walk-through">
       <div className={styles.voiceTop}>
         {speech.state !== 'unsupported' && (
-          <button type="button" className={styles.mic} data-on={listening} onClick={listening ? speech.pause : speech.start} aria-pressed={listening}>
+          <button type="button" className={styles.mic} data-on={listening} onClick={listening ? speech.pause : () => { setStarted(true); speech.start(); }} aria-pressed={listening}>
             <MicIcon />
             <span>{listening ? 'Listening… tap to pause' : speech.state === 'paused' ? 'Paused · tap to talk' : 'Tap to talk'}</span>
           </button>
@@ -135,6 +137,7 @@ export function VoiceBar({ id, rooms, transcript, pending, update }: Props) {
           <p className={styles.liveText}>{speech.interim || (listening ? 'Talk like you would to the crew: “Living room walls light gray, eggshell. Ceiling white.”' : speech.state === 'unsupported' ? 'Voice isn’t available in this browser. Type below, or use the microphone on your keyboard.' : 'Walk through the house and describe the work. Changes wait below for your OK.')}</p>
         </div>
       </div>
+      {(started || rooms.length === 0) && <Guide rooms={previewRooms(rooms, pending)} focus={focus} />}
       <form className={styles.typeRow} onSubmit={(e) => { e.preventDefault(); void send(typed); setTyped(''); }}>
         <input aria-label="Type instead" placeholder="Or type it here…" value={typed} maxLength={2000} onChange={(e) => setTyped(e.target.value)} />
         <button className={styles.chip} disabled={!typed.trim() || busy}>Send</button>
@@ -220,5 +223,53 @@ function MicIcon() {
     <svg width="34" height="34" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
       <rect x="9" y="2" width="6" height="12" rx="3" /><path d="M5 11a7 7 0 0 0 14 0" /><path d="M12 18v4" />
     </svg>
+  );
+}
+
+/** Turns what's still unknown into short questions to answer out loud. */
+function ask(item: string): string {
+  if (item === 'Which surfaces are painted') return 'What’s being painted: walls, ceiling, trim, doors?';
+  if (item === 'Room size') return 'How big is it: small, medium, large, or the measurements?';
+  const m = item.match(/^(.*) (color|finish)$/);
+  if (m) return m[2] === 'color' ? `What color for the ${m[1].toLowerCase()}?` : `What finish for the ${m[1].toLowerCase()}: flat, eggshell, satin or semi-gloss?`;
+  return `${item}?`;
+}
+
+/** "What to cover": where to start, what's still missing in the room being talked about, and what's left. */
+function Guide({ rooms, focus }: { rooms: Room[]; focus: string }) {
+  const current = rooms.find((r) => r.id === focus) ?? rooms.find((r) => missingInfo(r).length > 0);
+  const missing = current ? missingInfo(current) : [];
+  const ready = rooms.filter((r) => ['ready', 'completed'].includes(roomStatus(r))).length;
+  const untouched = rooms.filter((r) => roomStatus(r) === 'not_started');
+  return (
+    <div className={styles.guide} aria-label="What to cover">
+      {rooms.length === 0 ? (
+        <>
+          <strong>Start with the first room.</strong>
+          <p>Say its name and floor, then go surface by surface. For example: “Living room, first floor, it’s a big room. Walls light gray, eggshell. Ceiling white, flat. Trim semi-gloss white. Some sanding around the windows.”</p>
+        </>
+      ) : current && missing.length ? (
+        <>
+          <strong>{current.name}: still to cover</strong>
+          <ul>{missing.slice(0, 4).map((m) => <li key={m}>{ask(m)}</li>)}</ul>
+          <p className={styles.guideMore}>When it’s done, name the next room. {ready} of {rooms.length} room{rooms.length === 1 ? '' : 's'} ready{untouched.length ? ` · not started: ${untouched.slice(0, 4).map((r) => r.name).join(', ')}` : ''}.</p>
+        </>
+      ) : (
+        <>
+          <strong>All {rooms.length} room{rooms.length === 1 ? '' : 's'} have what they need.</strong>
+          <p>Name another room, or add anything else: prep, customer requests, notes for the crew.</p>
+        </>
+      )}
+      <details className={styles.guideList}>
+        <summary>What to cover in every room</summary>
+        <ul>
+          <li>Name and floor (and any nickname you use for it)</li>
+          <li>Size, or measurements, and ceiling height if it’s not 8 ft</li>
+          <li>Each surface: walls, ceiling, trim, doors, closets, with color and finish</li>
+          <li>Prep: sanding, patching, repairs, priming, wallpaper</li>
+          <li>Anything the customer asked for, and notes for the crew</li>
+        </ul>
+      </details>
+    </div>
   );
 }

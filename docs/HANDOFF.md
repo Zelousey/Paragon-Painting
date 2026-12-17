@@ -583,3 +583,15 @@ NEXT_PUBLIC_USE_EMULATORS=1 npx next dev -p 3005   # site against the emulators
   (no email). Hide removes it. `reviews` (with emails) is office-read only; nobody writes either from a browser.
 - **Website**: `ReviewsSection` on the home page and `/reviews`, from `publicReviews` only. With no
   approved reviews the section doesn't appear at all (never placeholder or made-up reviews).
+
+## AI models retired by Google (fixed 2026-12-17)
+
+- Google retired Gemini 2.5 Flash and 2.5 Flash Image on Vertex AI in October 2026, so voice walk-throughs
+  and the colour makeover failed with "(AI-MODEL)". `functions/src/gemini.ts` (`withModel`) now tries the
+  configured model, then newer ones (`TEXT_MODELS`, `IMAGE_MODELS`), and remembers the first that exists.
+  Only "model not found" errors move on to the next; permission or billing errors are shown as before.
+  Configured: `WALKTHROUGH_MODEL=gemini-3.8-flash`, `MAKEOVER_MODEL=gemini-3.1-flash-image`. The logs say
+  "gemini model in use" with the model that answered.
+- Voice: tapping the microphone shows "What to cover": how to start, the questions still open for the room
+  being described, how many rooms are ready, and a per-room checklist.
+- Colour pickers are plain rounded swatches (iPhone Safari drew rainbow rings).

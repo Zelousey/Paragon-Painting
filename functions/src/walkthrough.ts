@@ -4,12 +4,13 @@ import * as logger from 'firebase-functions/logger';
 import { GoogleGenAI, Type } from '@google/genai';
 import { db } from './admin';
 import { takeDailyQuota } from './rateLimit';
+import { TEXT_MODELS, withModel } from './gemini';
 import { MAX_ROOMS, newRoom, type Room } from '../../shared/walkthrough';
 import { ACTIONS, sanitizeOps, voicePrompt } from '../../shared/walkthroughVoice';
 
 // Gemini (Vertex AI, billed to the Firebase project's Google Cloud account; no API key). "fake" is for
 // the emulators: the text is read as JSON ops, so tests can check everything around the model.
-const MODEL = defineString('WALKTHROUGH_MODEL', { default: 'gemini-2.5-flash' });
+const MODEL = defineString('WALKTHROUGH_MODEL', { default: 'gemini-3.8-flash' });
 const LOCATION = defineString('WALKTHROUGH_LOCATION', { default: 'global' });
 const OFFICE = ['owner', 'admin', 'estimator'];
 
@@ -92,16 +93,16 @@ export const walkthroughParse = onCall(
       const project = process.env.GCLOUD_PROJECT ?? process.env.GOOGLE_CLOUD_PROJECT;
       const ai = new GoogleGenAI({ vertexai: true, project, location: LOCATION.value() });
       const t0 = Date.now();
-      const res = await ai.models.generateContent({
-        model: MODEL.value(),
+      const { result: res, model } = await withModel('walkthrough', [MODEL.value(), ...TEXT_MODELS], (m) => ai.models.generateContent({
+        model: m,
         contents: [{ role: 'user', parts: [{ text: voicePrompt(rooms, recent, lastRoom, text) }] }],
-        config: { responseMimeType: 'application/json', responseSchema: SCHEMA, temperature: 0.1, maxOutputTokens: 4096, thinkingConfig: { thinkingBudget: 0 } },
-      });
+        config: { responseMimeType: 'application/json', responseSchema: SCHEMA, temperature: 0.1, maxOutputTokens: 4096 },
+      }));
       let parsed: unknown = [];
       try { parsed = JSON.parse(res.text ?? '{}'); } catch { logger.warn('walkthrough: not JSON', { text: res.text?.slice(0, 200) }); }
       const ops = sanitizeOps(parsed);
-      logger.info('walkthrough parsed', { ms: Date.now() - t0, chars: text.length, ops: ops.length, tokens: res.usageMetadata?.totalTokenCount });
-      return { ops, model: MODEL.value() };
+      logger.info('walkthrough parsed', { model, ms: Date.now() - t0, chars: text.length, ops: ops.length, tokens: res.usageMetadata?.totalTokenCount });
+      return { ops, model };
     } catch (e) {
       if (e instanceof HttpsError) throw e;
       const msg = String(e);
