@@ -76,12 +76,20 @@ export function RoomPanel({ room, rooms, readOnly, onChange, onMove, onDelete, o
         </div>
 
         <div className={styles.section}>
+          <span className={styles.label}>Type</span>
+          <div className={styles.row}>
+            <Chip on={!room.extra} label="A room" onClick={() => set({ extra: false })} />
+            <Chip on={!!room.extra} label="An extra (not a room)" onClick={() => set({ extra: true })} />
+          </div>
+        </div>
+
+        <div className={styles.section}>
           <span className={styles.label}>Floor</span>
           <div className={styles.row}>{FLOORS.map((f) => <Chip key={f} on={room.floor === f} label={f} onClick={() => set({ floor: room.floor === f ? '' : f })} />)}</div>
           <input aria-label="Where in the house" placeholder="Where, e.g. back of the house" value={room.location} disabled={readOnly} maxLength={80} onChange={(e) => set({ location: e.target.value })} style={{ marginTop: 8, width: '100%', minHeight: 44 }} />
         </div>
 
-        <div className={styles.section}>
+        {!room.extra && <div className={styles.section}>
           <span className={styles.label}>Size</span>
           <div className={styles.row}>{SIZES.map((s) => <Chip key={s} on={room.size === s} label={s} onClick={() => set({ size: room.size === s ? '' : s })} />)}</div>
           <input aria-label="Measurements" placeholder="Measurements, e.g. 12 x 14" value={room.measurements} disabled={readOnly} maxLength={80}
@@ -89,7 +97,7 @@ export function RoomPanel({ room, rooms, readOnly, onChange, onMove, onDelete, o
             style={{ marginTop: 8, width: '100%', minHeight: 44 }} />
           <span className={styles.label} style={{ marginTop: 12 }}>Ceiling height</span>
           <div className={styles.row}>{HEIGHTS.map((h) => <Chip key={h} on={room.height === h} label={h} onClick={() => set({ height: room.height === h ? '' : h })} />)}</div>
-        </div>
+        </div>}
 
         <div className={styles.section}>
           <span className={styles.label}>What’s painted</span>
