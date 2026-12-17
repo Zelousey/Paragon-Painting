@@ -13,6 +13,8 @@ import { StaffGate, AdminShell, type StaffUser } from '../StaffGate';
 import { mergePricing, type PricingConfig } from '../../../../shared/pricing';
 import { estimateWalkthrough, findRooms, MAX_ROOMS, newRoom, nameTaken, roomStatus, SURFACES, STATUS_LABEL, unpriced, type Room, type Walkthrough } from '../../../../shared/walkthrough';
 import { RoomPanel } from './RoomPanel';
+import { VoiceBar } from './VoiceBar';
+import type { Proposal } from '../../../../shared/walkthroughVoice';
 import { newWalkthroughDoc as newDoc } from '@/lib/walkthroughs';
 import styles from './walkthrough.module.css';
 
@@ -72,9 +74,13 @@ function Open({ staff }: { staff: StaffUser }) {
 
 type Save = 'idle' | 'saving' | 'saved' | 'error';
 
+type WT = Walkthrough & { pending?: Proposal[] };
+// Firestore refuses undefined values: drop them before saving.
+const plain = <T,>(v: T): T => JSON.parse(JSON.stringify(v));
+
 function RoomMap({ id, staff }: { id: string; staff: StaffUser }) {
   const office = isOfficeRole(staff.role);
-  const [w, setW] = useState<Walkthrough | null>(null);
+  const [w, setW] = useState<WT | null>(null);
   const [error, setError] = useState('');
   const [save, setSave] = useState<Save>('idle');
   const [open, setOpen] = useState<string | null>(null);
@@ -87,7 +93,7 @@ function RoomMap({ id, staff }: { id: string; staff: StaffUser }) {
   useEffect(() => onSnapshot(doc(firebase().db, 'walkthroughs', id), (s) => {
     if (!s.exists()) return setError('Walk-through not found.');
     if (dirty.current) return; // our own unsaved edits win until they're saved
-    setW({ ...(s.data() as Omit<Walkthrough, 'id'>), id: s.id });
+    setW({ ...(s.data() as Omit<WT, 'id'>), id: s.id });
   }, (e) => setError(friendlyAuthError(e))), [id]);
 
   useEffect(() => {
@@ -96,13 +102,13 @@ function RoomMap({ id, staff }: { id: string; staff: StaffUser }) {
   }, [office]);
 
   // Autosave: every change is written about a second after the last edit.
-  const persist = useCallback((next: Walkthrough) => {
+  const persist = useCallback((next: WT) => {
     dirty.current = true;
     setSave('saving');
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(async () => {
       try {
-        await updateDoc(doc(firebase().db, 'walkthroughs', id), { rooms: next.rooms, title: next.title, status: next.status, updatedAt: serverTimestamp(), updatedBy: staff.uid });
+        await updateDoc(doc(firebase().db, 'walkthroughs', id), { rooms: plain(next.rooms), transcript: next.transcript ?? '', pending: plain(next.pending ?? []), title: next.title, status: next.status, updatedAt: serverTimestamp(), updatedBy: staff.uid });
         dirty.current = false;
         setSave('saved');
       } catch (e) { setSave('error'); setError(friendlyAuthError(e)); }
@@ -110,12 +116,15 @@ function RoomMap({ id, staff }: { id: string; staff: StaffUser }) {
   }, [id, staff.uid]);
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
 
-  const change = (fn: (rooms: Room[]) => Room[]) => setW((cur) => {
+  const change = (fn: (rooms: Room[]) => Room[]) => update((s) => ({ ...s, rooms: fn(s.rooms) }));
+  // Rooms, what was said and the "To confirm" list change together and save together.
+  const update = useCallback((fn: (s: { rooms: Room[]; transcript: string; pending: Proposal[] }) => { rooms: Room[]; transcript: string; pending: Proposal[] }) => setW((cur) => {
     if (!cur) return cur;
-    const next = { ...cur, rooms: fn(cur.rooms).map((r, i) => ({ ...r, order: i })) };
+    const r = fn({ rooms: cur.rooms, transcript: cur.transcript ?? '', pending: cur.pending ?? [] });
+    const next = { ...cur, ...r, rooms: r.rooms.map((x, i) => ({ ...x, order: i })) };
     persist(next);
     return next;
-  });
+  }), [persist]);
 
   if (error && !w) return <div className={styles.page}><p role="alert">{error}</p><Link href="/admin/walkthroughs">← Walk-throughs</Link></div>;
   if (!w) return <RollerLoader label="Loading the room map" />;
@@ -146,6 +155,8 @@ function RoomMap({ id, staff }: { id: string; staff: StaffUser }) {
         </div>
         <span className={styles.saved} data-s={save} role="status">{save === 'saving' ? 'Saving…' : save === 'saved' ? 'All changes saved' : save === 'error' ? 'Not saved — check your connection' : office ? 'Changes save automatically' : 'View only'}</span>
       </div>
+
+      {office && <VoiceBar id={w.id} rooms={w.rooms} transcript={w.transcript ?? ''} pending={w.pending ?? []} update={update} />}
 
       {office && (
         <div className={`${styles.glass} ${styles.addBar}`}>
