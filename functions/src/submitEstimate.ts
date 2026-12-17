@@ -7,6 +7,7 @@ import { takeDailyQuota } from './rateLimit';
 import { validateEstimate, MAX_PHOTOS, MAX_PHOTO_MB, PHOTO_TYPES, SMS_CONSENT_TEXT_V1, PHOTO_REMINDER_SMS_TEXT_V1, type EstimateSubmission } from '../../shared/estimateValidation';
 import { estimatePrice, mergePricing, type PreliminaryEstimate } from '../../shared/pricing';
 import { branchTitles } from '../../shared/estimateQuestions';
+import { recommendations } from '../../shared/recommend';
 import { townBySlug } from '../../shared/towns';
 import { dashboardLink, notify, sendTo } from './mail';
 import { newPhotoKey, photoLink, reminderSettings, reminderText, storeReminderKey } from './photoRequests';
@@ -43,6 +44,7 @@ function ownerMail(s: EstimateSubmission, ref: string, estimate: PreliminaryEsti
       `Photos: ${photoCount}${later}`,
       `Preliminary estimate shown to the customer: ${rangeText(estimate)}`,
       ...(estimate.needsVisit.length ? [`Needs a visit: ${estimate.needsVisit.join(' ')}`] : []),
+      ...recommendations(s.projectTypes, s.answers).map((r) => `Recommended for ${r.area.toLowerCase()}: ${r.product}`),
       ...(s.notes ? ['', `Notes: ${s.notes}`] : []),
       '',
       `Open it on the dashboard: ${link}`,

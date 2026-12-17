@@ -11,6 +11,7 @@ import { useStaff } from '@/lib/staff';
 import { EstimateResult } from './EstimateResult';
 import { MAX_PHOTOS, MAX_PHOTO_MB as MAX_MB, PHOTO_TYPES, CONTACT_PREFS } from '../../../shared/estimateValidation';
 import { branches, branchTitles, legacyOptions, projectTypes, timelines, type ProjectType, type Question } from '../../../shared/estimateQuestions';
+import { recommendations } from '../../../shared/recommend';
 import styles from './estimate.module.css';
 
 // The estimate as a short journey (owner's brief 2026-12-16): pick the project, add photos (or be
@@ -265,7 +266,8 @@ export function EstimateForm() {
         <EstimateResult name={contact.first} refNo={result.ref} id={result.id} estimate={result.estimate} test={!!result.test} contactPref={contact.contactPref}
           photoCount={photos.length} photoUrl={result.photoUrl ?? null} preview={result.preview ?? null}
           summary={{ types: types.map((t) => branchTitles[t]), lines: queue.filter((q) => answered(q, answers[q.id]) && q.id !== '_notes').map((q) => ({ label: q.summary, value: shown(answers[q.id]) })) }}
-          onAgain={result.test ? restart : undefined} />
+          onAgain={result.test ? restart : undefined}
+          recs={recommendations(types, answers)} colorScene={colorScene(types, answers)} email={contact.email} />
       </div>
     );
   }
@@ -356,7 +358,7 @@ export function EstimateForm() {
               {cur.hint && <p className="muted">{cur.hint}{cur.kind === 'multi' ? ' Then tap Continue.' : ''}</p>}
               {!cur.hint && cur.kind === 'multi' && <p className="muted">Choose all that apply, then tap Continue.</p>}
               <QuestionCard q={cur} value={answers[cur.id]} onPick={(o) => pick(cur, o)} onSet={(v) => setAnswer(cur.id, v)} onEnter={nextQuestion} />
-              <Nav error={error} onBack={back} pulse={nudge} onNext={cur.kind === 'choice' ? (answered(cur, answers[cur.id]) ? nextQuestion : undefined) : nextQuestion}
+              <Nav error={error} onBack={back} pulse={nudge} onNext={cur.kind === 'choice' ? (answered(cur, answers[cur.id]) || cur.optional ? nextQuestion : undefined) : nextQuestion}
                 nextLabel={answered(cur, answers[cur.id]) || !cur.optional ? 'Continue' : 'Skip'} />
             </section>
           )}
@@ -434,6 +436,18 @@ export function EstimateForm() {
       {stage === 0 && <p className="muted" style={{ fontSize: '0.9rem', marginTop: 8 }}>Prefer to talk? <Link href="/contact">Call or email us</Link>.</p>}
     </div>
   );
+}
+
+/** Which photo to suggest for the color tool, when the answers mention a color change; otherwise null. */
+function colorScene(types: ProjectType[], a: Answers): 'house' | 'room' | null {
+  const v = (k: string) => (typeof a[k] === 'string' ? (a[k] as string) : '');
+  const changing = (k: string, same: string[]) => !!v(k) && !same.includes(v(k));
+  if (types.includes('exterior') && changing('ext_color', ['Same or similar colors'])) return 'house';
+  if (types.includes('other') && changing('fence_color', ['Same color'])) return 'house';
+  if (types.includes('interior') && changing('int_color', ['Same or similar color'])) return 'room';
+  if (types.includes('cabinets') && !!v('cab_color')) return 'room';
+  if (types.includes('trim') && changing('trim_color', ['Same color'])) return 'room';
+  return null;
 }
 
 function Progress({ pct, stage }: { pct: number; stage: number }) {

@@ -7,6 +7,7 @@
 // the owner on 2026-12-09 ("we can use those prices for now").
 
 import { asList, type ProjectType } from './estimateQuestions';
+import { fenceFinish } from './recommend';
 
 export type PricingConfig = {
   version: number;
@@ -268,11 +269,11 @@ function fence(a: Answers, c: PricingConfig['fence'], lines: EstimateLine[], vis
   const material = one(a, 'fence_material');
   if (!material || material === 'Something else') { visit.push('“Something else” is priced after we talk it through.'); return; }
   const feet = FEET[one(a, 'fence_length')];
-  const finish = one(a, 'fence_finish');
+  const finish = fenceFinish(a).finish ?? ''; // the product we recommend for the look they want
   const rate = finish === 'Paint' ? c.paintPerFoot : finish === 'Solid stain' ? c.solidStainPerFoot : finish === 'Semi-transparent stain' ? c.semiStainPerFoot : finish === 'Clear sealer' ? c.sealerPerFoot : 0;
   if (!feet || !rate) { visit.push('Fences are priced after we see them.'); return; }
   let sub = feet * rate;
-  lines.push({ label: `Fence: about ${feet} ft, ${finish.toLowerCase()}`, amount: sub });
+  lines.push({ label: `${material === 'Brick or stone wall' ? 'Wall' : 'Fence'}: about ${feet} ft, ${finish.toLowerCase()}`, amount: sub });
   if (one(a, 'fence_sides') === 'Both sides') { const x = pct(sub, c.bothSidesPct); lines.push({ label: 'Both sides', amount: x }); sub += x; }
   if (one(a, 'fence_height') === 'Over 6 ft' && c.tallPct) lines.push({ label: 'Tall fence', amount: pct(sub, c.tallPct) });
   const cond = asList(a.fence_condition);

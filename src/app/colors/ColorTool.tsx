@@ -1,5 +1,7 @@
 'use client';
 
+import { preparePhoto, saveDraft, loadDraft, clearDraft, type Photo } from '@/lib/colorDraft';
+
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { doc, getDoc, onSnapshot } from 'firebase/firestore';
@@ -19,7 +21,6 @@ import styles from './colors.module.css';
 // 3. "Show my new look": the makeoverPhoto function has Google's image model repaint the photo,
 //    fresh and clean (no peeling showing through). Before/after slider, then the price.
 
-const MAX_SIDE = 1280;
 
 const SAMPLES: { src: string; label: string; scene: MakeoverScene }[] = [
   { src: '/examples/exterior-painting/before.webp', label: 'House', scene: 'house' },
@@ -60,28 +61,9 @@ const LOOKS: Record<MakeoverScene, Look[]> = {
   ],
 };
 
-type Photo = { url: string; base64: string; mime: 'image/jpeg'; w: number; h: number };
-
-/** Opens the photo (turned the right way up) and shrinks it to at most 1280 px as a JPEG. */
-async function preparePhoto(source: Blob | string): Promise<Photo> {
-  const blob = typeof source === 'string' ? await (await fetch(source)).blob() : source;
-  const bmp = await createImageBitmap(blob, { imageOrientation: 'from-image' });
-  const s = Math.min(1, MAX_SIDE / Math.max(bmp.width, bmp.height));
-  const w = Math.round(bmp.width * s), h = Math.round(bmp.height * s);
-  const c = document.createElement('canvas'); c.width = w; c.height = h;
-  c.getContext('2d')!.drawImage(bmp, 0, 0, w, h);
-  bmp.close();
-  const url = c.toDataURL('image/jpeg', 0.88);
-  return { url, base64: url.split(',')[1], mime: 'image/jpeg', w, h };
-}
-
 // Signing in opens an emailed link, often in a new tab: keep the photo and colours so nothing is lost.
-const DRAFT = 'paragon.makeoverDraft';
 const SESSION = 'paragon.colorSession';
-type Draft = { photo: Photo; scene: MakeoverScene; picks: Record<string, string | null> };
-const saveDraft = (d: Draft) => { try { localStorage.setItem(DRAFT, JSON.stringify(d)); } catch { /* full or private mode */ } };
-const loadDraft = (): Draft | null => { try { const v = localStorage.getItem(DRAFT); return v ? (JSON.parse(v) as Draft) : null; } catch { return null; } };
-const clearDraft = () => { try { localStorage.removeItem(DRAFT); } catch { /* ignore */ } };
+
 
 export function ColorTool() {
   const [photo, setPhoto] = useState<Photo | null>(null);
@@ -109,6 +91,8 @@ export function ColorTool() {
   const [showCta, setShowCta] = useState(false);
   const [askSignIn, setAskSignIn] = useState(false);
   const [email, setEmail] = useState('');
+  // Coming from the estimate's color pop-up: the email they just gave us.
+  useEffect(() => { try { const e = localStorage.getItem('paragon.colorEmail'); if (e) { setEmail(e); localStorage.removeItem('paragon.colorEmail'); } } catch { /* ignore */ } }, []);
   const [settings, setSettings] = useState<MakeoverSettings | null>(null);
   const [used, setUsed] = useState(0);
   const restoring = useRef(false);

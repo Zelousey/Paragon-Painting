@@ -48,6 +48,9 @@ until there's a domain name.
 | Photos | Works | Up to 30 photos, 25 MB each, kept private. |
 | "Remind me later" (photos) | Works | People can skip photos. They get an email with a private link to add them, then a reminder every few days (Settings → Photo reminders: every 2 days, 3 at most, by default), sent when an owner opens Today. The lead shows "Photos requested — awaiting customer" until photos arrive. They can stop the reminders. |
 | Contact details | Works | First and last name, phone, email, address and town. The optional extras (best way to reach them, how they heard about you, text consent) are folded away. |
+| Save estimate as image | Works | A branded picture of the estimate with a large "not a quote" box and your phone and email. |
+| Product recommendations | Works | "What we'd recommend" on the result (and in your email), e.g. solid stain for a weathered fence. |
+| Color pop-up | Works | After an estimate that mentions a new color: take a photo and try colors on it. |
 | Instant price range | Works | Worked out on the server from your pricing rules (Settings → Pricing). The customer first confirms they understand it's an estimate, then the range counts up, followed by the scheduling wait and what happens next. |
 | "More accurate estimate" / "In-person inspection" | Works | Buttons after the estimate. You get an email (once email is set up) and the lead is flagged. |
 | Email to you about each lead | Needs setup | Needs the email password. |
@@ -99,7 +102,7 @@ until there's a domain name.
 | Estimates → Accuracy, Test estimates | Works | |
 | How busy are we? | Works | With reminders. |
 | Pricing settings | Works | Every rate is editable. New estimates use it right away. |
-| Website theme | Works | Settings → Website theme: 6 color themes (incl. the logo's blue) or your own colors. Preview (only you), then "Use for everyone". |
+| Website theme | Works | Settings → Website theme: 7 themes, light and dark (incl. Logo Blue, Crisp White, Warm Professional, Dark Professional), each with its own look (corners, spacing, shadows, header, headings), or your own. Preview (only you), then "Use for everyone". |
 | Invite someone (Owner or Staff) | Works | Settings → Invite someone. It shows a ready-to-paste message with the link (Copy message). They open it and choose a password. See `GUIDE-DAD-AND-BROTHER.md`. |
 | View as Owner / Staff / Customer | Works | For checking what each person sees. |
 | Checklist templates, Projects & map | Works | |
