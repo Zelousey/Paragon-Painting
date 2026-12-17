@@ -38,7 +38,7 @@ const PREP_IDS = PREP.map((p) => p.id);
 export function sanitizeOps(raw: unknown): VoiceOp[] {
   const list = Array.isArray(raw) ? raw : raw && typeof raw === 'object' && Array.isArray((raw as { ops?: unknown }).ops) ? (raw as { ops: unknown[] }).ops : [];
   const out: VoiceOp[] = [];
-  for (const r of list.slice(0, 40)) {
+  for (const r of list.slice(0, 120)) {
     if (!r || typeof r !== 'object') continue;
     const o = r as Record<string, unknown>;
     const action = oneOf(o.action, ACTIONS);
@@ -310,6 +310,11 @@ Rooms already on the map are given with their id, official name, nicknames (alia
 Recent speech is given for context; only make ops for the NEW speech.
 
 Rules:
+- The owner usually talks through the WHOLE house in one go, room after room, without stopping. Make ops for
+  every room and every detail mentioned, in order. A new room starts when they name one ("now the kitchen",
+  "moving on to the bathroom", "upstairs, the main bedroom"); details after that belong to it until the next.
+- Speech-to-text has no punctuation and mishears words ("semi gloss", "egg shell", "flat white"); read it
+  for meaning. Ignore filler ("um", "so", "okay", "let me see").
 - One op per room and surface. A sentence about walls and ceiling of one room = two update ops.
 - Refer to an existing room by putting its id in "room" AND the words the owner used in "spoken".
   "that room", "in there", "same room" mean the room talked about just before: use its id and its name.
@@ -341,4 +346,24 @@ ROOMS: ${JSON.stringify(roomsForModel(rooms))}
 ROOM TALKED ABOUT LAST: ${lastRoom || 'none'}
 RECENT SPEECH (context only): ${JSON.stringify(recent.slice(-1500))}
 NEW SPEECH: ${JSON.stringify(text)}`;
+}
+
+/** Splits a long recording into parts for the model, at sentence ends when there are any, else at words. */
+export function splitSpeech(text: string, max = 2500): string[] {
+  const words = text.replace(/\s+/g, ' ').trim();
+  if (!words) return [];
+  if (words.length <= max) return [words];
+  const sentences = words.match(/[^.!?]+[.!?]+|[^.!?]+$/g) ?? [words];
+  const out: string[] = [];
+  let cur = '';
+  const push = (piece: string) => {
+    if ((cur + ' ' + piece).trim().length > max && cur) { out.push(cur.trim()); cur = ''; }
+    cur = `${cur} ${piece}`.trim();
+  };
+  for (const s of sentences) {
+    if (s.length <= max) { push(s.trim()); continue; }
+    for (const w of s.split(' ')) push(w); // a very long run-on sentence (speech often has no periods)
+  }
+  if (cur) out.push(cur.trim());
+  return out;
 }

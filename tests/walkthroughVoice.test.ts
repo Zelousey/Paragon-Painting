@@ -157,3 +157,22 @@ describe('one card per room', () => {
     expect(acceptAll([], g)[0].surfaces.walls?.color).toBe('Tan');
   });
 });
+
+describe('talking through the whole job', () => {
+  it('splits a long recording at sentence ends, or at words when there are none', async () => {
+    const { splitSpeech } = await import('../shared/walkthroughVoice');
+    expect(splitSpeech('  living room walls gray  ')).toEqual(['living room walls gray']);
+    const sentences = Array.from({ length: 40 }, (_, i) => `Room ${i} walls white.`).join(' ');
+    const parts = splitSpeech(sentences, 200);
+    expect(parts.every((p) => p.length <= 200)).toBe(true);
+    expect(parts.join(' ')).toBe(sentences);
+    expect(parts.every((p) => p.endsWith('.'))).toBe(true);
+    const runOn = Array.from({ length: 300 }, (_, i) => `word${i}`).join(' ');
+    const r = splitSpeech(runOn, 500);
+    expect(r.length).toBeGreaterThan(1);
+    expect(r.join(' ')).toBe(runOn);
+  });
+  it('the AI is told a recording covers many rooms', () => {
+    expect(voicePrompt([], '', '', 'x')).toContain('WHOLE house in one go');
+  });
+});

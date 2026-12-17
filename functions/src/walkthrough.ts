@@ -73,7 +73,7 @@ export const walkthroughParse = onCall(
     }
     const d = (req.data ?? {}) as Record<string, unknown>;
     const id = typeof d.id === 'string' && /^[A-Za-z0-9_-]{1,40}$/.test(d.id) ? d.id : '';
-    const text = typeof d.text === 'string' ? d.text.trim().slice(0, 4000) : '';
+    const text = typeof d.text === 'string' ? d.text.trim().slice(0, 6000) : '';
     const recent = typeof d.recent === 'string' ? d.recent.slice(-2000) : '';
     const lastRoom = typeof d.lastRoom === 'string' ? d.lastRoom.slice(0, 20) : '';
     if (!id || !text) throw new HttpsError('invalid-argument', 'Nothing to understand yet.');
@@ -96,7 +96,7 @@ export const walkthroughParse = onCall(
       const { result: res, model } = await withModel('walkthrough', [MODEL.value(), ...TEXT_MODELS], (m) => ai.models.generateContent({
         model: m,
         contents: [{ role: 'user', parts: [{ text: voicePrompt(rooms, recent, lastRoom, text) }] }],
-        config: { responseMimeType: 'application/json', responseSchema: SCHEMA, temperature: 0.1, maxOutputTokens: 4096 },
+        config: { responseMimeType: 'application/json', responseSchema: SCHEMA, temperature: 0.1, maxOutputTokens: 16384 },
       }));
       let parsed: unknown = [];
       try { parsed = JSON.parse(res.text ?? '{}'); } catch { logger.warn('walkthrough: not JSON', { text: res.text?.slice(0, 200) }); }

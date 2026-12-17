@@ -1,15 +1,16 @@
 'use client';
 
-// Talk through the job. Speech becomes text on the tablet; every few seconds the new words go to
-// Gemini (walkthroughParse), which sends back requests; shared/walkthroughVoice turns them into
-// proposals that wait in "To confirm". Rooms change only when the owner taps ✓.
+// Talk through the whole job, then it's organized. Speech becomes text on the tablet (an editable box,
+// also usable with the keyboard's microphone); "Done talking" sends it all to Gemini (walkthroughParse,
+// in parts if long), and shared/walkthroughVoice turns the answers into proposals grouped by room that
+// wait in "To confirm". Rooms change only when the owner applies them.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { httpsCallable } from 'firebase/functions';
 import { firebase } from '@/lib/firebase';
 import { friendlyAuthError } from '@/lib/staff';
 import { useSpeech } from '@/lib/useSpeech';
 import { missingInfo, roomStatus, type Room } from '../../../../shared/walkthrough';
-import { answerQuestion, applyProposal, groupProposals, toProposals, type Edit, type Proposal, type VoiceOp } from '../../../../shared/walkthroughVoice';
+import { answerQuestion, applyProposal, groupProposals, splitSpeech, toProposals, type Edit, type Proposal, type VoiceOp } from '../../../../shared/walkthroughVoice';
 import styles from './walkthrough.module.css';
 
 type Props = {
@@ -21,8 +22,7 @@ type Props = {
   update: (fn: (s: { rooms: Room[]; transcript: string; pending: Proposal[] }) => { rooms: Room[]; transcript: string; pending: Proposal[] }) => void;
 };
 
-const PAUSE_MS = 2500; // send what was said after this long without new words
-const MAX_CHUNK = 700;
+const DRAFT_KEY = (id: string) => `paragon.walkthroughDraft.${id}`;
 
 /** The rooms as they'd be if everything waiting were accepted: what new speech is understood against. */
 export function previewRooms(rooms: Room[], pending: Proposal[]) {
@@ -30,61 +30,62 @@ export function previewRooms(rooms: Room[], pending: Proposal[]) {
 }
 
 export function VoiceBar({ id, rooms, transcript, pending, update }: Props) {
-  const [busy, setBusy] = useState(false);
+  const [draft, setDraft] = useState('');
+  const [phase, setPhase] = useState<'idle' | 'recording' | 'organizing'>('idle');
+  const [progress, setProgress] = useState('');
   const [error, setError] = useState('');
-  const [failed, setFailed] = useState('');
-  const [typed, setTyped] = useState('');
   const [note, setNote] = useState('');
-  const buffer = useRef('');
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const inFlight = useRef(false);
   const lastRoom = useRef('');
   const [focus, setFocus] = useState('');
-  const [started, setStarted] = useState(false);
+  const draftRef = useRef('');
+  draftRef.current = draft;
   const latest = useRef({ rooms, pending, transcript });
   latest.current = { rooms, pending, transcript };
 
-  const send = useCallback(async (text: string) => {
-    const t = text.trim();
-    if (!t) return;
-    if (inFlight.current) { buffer.current = `${buffer.current} ${t}`.trim(); return; } // sent after the current one
-    inFlight.current = true; setBusy(true); setError(''); setFailed('');
-    const before = latest.current.transcript;
-    update((s) => ({ ...s, transcript: `${s.transcript}${s.transcript ? '\n' : ''}${t}`.slice(-60000) }));
+  // What was said but not organized yet survives a reload on this device.
+  useEffect(() => { try { const d = localStorage.getItem(DRAFT_KEY(id)); if (d) setDraft(d); } catch { /* private mode */ } }, [id]);
+  useEffect(() => { try { if (draft) localStorage.setItem(DRAFT_KEY(id), draft); else localStorage.removeItem(DRAFT_KEY(id)); } catch { /* private mode */ } }, [id, draft]);
+
+  const speech = useSpeech(useCallback((part: string) => {
+    setDraft((d) => (d ? `${d}${/[.!?]$/.test(d) ? ' ' : '. '}${part}` : part.charAt(0).toUpperCase() + part.slice(1)));
+  }, []));
+
+  /** Sends everything said to the AI (in parts if it's long) and adds what it found to "To confirm". */
+  const organize = useCallback(async (text: string) => {
+    const parts = splitSpeech(text);
+    if (!parts.length) return;
+    setPhase('organizing'); setError(''); setNote('');
+    const call = httpsCallable<unknown, { ops: VoiceOp[] }>(firebase().functions, 'walkthroughParse');
+    let found: Proposal[] = [];
+    let recent = latest.current.transcript.slice(-1500);
     try {
-      const view = previewRooms(latest.current.rooms, latest.current.pending);
-      const call = httpsCallable<unknown, { ops: VoiceOp[] }>(firebase().functions, 'walkthroughParse');
-      const res = await call({ id, text: t, recent: before.slice(-1500), lastRoom: lastRoom.current, rooms: view.map(({ id: rid, name, aliases, floor, size, prep, surfaces }) => ({ id: rid, name, aliases, floor, size, prep, surfaces })) });
-      const props = toProposals(previewRooms(latest.current.rooms, latest.current.pending), res.data.ops);
-      const last = [...props].reverse().find((p) => p.rooms.length);
-      if (last) { lastRoom.current = last.rooms[last.rooms.length - 1].roomId; setFocus(lastRoom.current); }
-      setNote(props.length ? '' : `Nothing to change from “${t.length > 60 ? `${t.slice(0, 60)}…` : t}”.`);
-      update((s) => ({ ...s, pending: groupProposals([...s.pending, ...props]).slice(-100) }));
+      for (const [i, t] of parts.entries()) {
+        setProgress(parts.length > 1 ? `Organizing part ${i + 1} of ${parts.length}…` : 'Organizing…');
+        const view = previewRooms(latest.current.rooms, [...latest.current.pending, ...found]);
+        const res = await call({ id, text: t, recent, lastRoom: lastRoom.current, rooms: view.map(({ id: rid, name, aliases, floor, size, prep, surfaces }) => ({ id: rid, name, aliases, floor, size, prep, surfaces })) });
+        const props = toProposals(view, res.data.ops);
+        found = [...found, ...props];
+        recent = `${recent} ${t}`.slice(-1500);
+        const last = [...props].reverse().find((p) => p.rooms.length);
+        if (last) { lastRoom.current = last.rooms[last.rooms.length - 1].roomId; setFocus(lastRoom.current); }
+      }
+      update((s) => ({ ...s, transcript: `${s.transcript}${s.transcript ? '\n\n' : ''}${text}`.slice(-60000), pending: groupProposals([...s.pending, ...found]).slice(-100) }));
+      setDraft('');
+      setNote(found.length ? '' : 'Nothing to add from that. Try naming the room and what to paint, e.g. “Kitchen walls white, satin.”');
     } catch (e) {
-      setFailed(t);
+      // Nothing is lost: the words stay in the box. Anything already understood is kept too.
+      if (found.length) update((s) => ({ ...s, pending: groupProposals([...s.pending, ...found]).slice(-100) }));
       setError(friendlyAuthError(e));
-    } finally {
-      inFlight.current = false; setBusy(false);
-      if (buffer.current && !timer.current) { const next = buffer.current; buffer.current = ''; void send(next); }
-    }
+    } finally { setPhase('idle'); setProgress(''); }
   }, [id, update]);
 
-  const flush = useCallback(() => {
-    if (timer.current) { clearTimeout(timer.current); timer.current = null; }
-    const text = buffer.current; buffer.current = '';
-    void send(text);
-  }, [send]);
-
-  const speech = useSpeech(useCallback((phrase: string) => {
-    buffer.current = `${buffer.current} ${phrase}`.trim();
-    if (timer.current) clearTimeout(timer.current);
-    if (buffer.current.length > MAX_CHUNK) flush();
-    else timer.current = setTimeout(() => { timer.current = null; flush(); }, PAUSE_MS);
-  }, [flush]));
-
-  // Pausing sends whatever was said so far.
-  useEffect(() => { if (speech.state === 'paused' && buffer.current) flush(); }, [speech.state, flush]);
-  useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
+  const startTalking = () => { setError(''); setPhase('recording'); speech.start(); };
+  const doneTalking = async () => {
+    await speech.stop();
+    setPhase('idle');
+    const text = draftRef.current.trim();
+    if (text) await organize(text);
+  };
 
   const accept = (p: Proposal) => {
     const missed = applyProposal(latest.current.rooms, p).missed;
@@ -105,7 +106,7 @@ export function VoiceBar({ id, rooms, transcript, pending, update }: Props) {
   const answer = (p: Proposal, o: NonNullable<Proposal['question']>['options'][number]) => {
     if (!o.roomId && !o.addNew) { // the AI's own question: the answer goes back to it as words
       update((s) => ({ ...s, pending: s.pending.filter((x) => x.id !== p.id) }));
-      void send(`${p.question!.text} ${o.label}.`);
+      void organize(`${p.question!.text} ${o.label}.`);
       return;
     }
     update((s) => {
@@ -124,29 +125,50 @@ export function VoiceBar({ id, rooms, transcript, pending, update }: Props) {
 
   return (
     <section className={`${styles.glass} ${styles.voice}`} aria-label="Voice walk-through">
-      <div className={styles.voiceTop}>
-        {speech.state !== 'unsupported' && (
-          <button type="button" className={styles.mic} data-on={listening} onClick={listening ? speech.pause : () => { setStarted(true); speech.start(); }} aria-pressed={listening}>
-            <MicIcon />
-            <span>{listening ? 'Listening… tap to pause' : speech.state === 'paused' ? 'Paused · tap to talk' : 'Tap to talk'}</span>
-          </button>
-        )}
-        <div className={styles.live} aria-live="polite">
-          {listening && <span className={styles.rec}><span aria-hidden="true" /> Recording</span>}
-          {busy && <span className={styles.thinking}>Understanding…</span>}
-          <p className={styles.liveText}>{speech.interim || (listening ? 'Talk like you would to the crew: “Living room walls light gray, eggshell. Ceiling white.”' : speech.state === 'unsupported' ? 'Voice isn’t available in this browser. Type below, or use the microphone on your keyboard.' : 'Walk through the house and describe the work. Changes wait below for your OK.')}</p>
+      {phase !== 'recording' ? (
+        <div className={styles.voiceTop}>
+          {speech.state !== 'unsupported' && (
+            <button type="button" className={styles.mic} onClick={startTalking} disabled={phase === 'organizing'}>
+              <MicIcon />
+              <span>{draft ? 'Keep talking' : 'Tap and talk through the job'}</span>
+            </button>
+          )}
+          <p className={styles.liveText} style={{ flex: '1 1 260px' }}>
+            {phase === 'organizing' ? progress : speech.state === 'unsupported'
+              ? 'Voice isn’t available in this browser: tap the box below and use the microphone on your keyboard.'
+              : 'Walk through the whole house and say everything. When you’re done, it’s sorted into rooms for you to check.'}
+          </p>
         </div>
-      </div>
-      {(started || rooms.length === 0) && <Guide rooms={previewRooms(rooms, pending)} focus={focus} />}
-      <form className={styles.typeRow} onSubmit={(e) => { e.preventDefault(); void send(typed); setTyped(''); }}>
-        <input aria-label="Type instead" placeholder="Or type it here…" value={typed} maxLength={2000} onChange={(e) => setTyped(e.target.value)} />
-        <button className={styles.chip} disabled={!typed.trim() || busy}>Send</button>
-      </form>
-      {(speech.error || error) && (
-        <p className={styles.error} role="alert">
-          {speech.error || error} {failed && <button type="button" className={styles.chip} onClick={() => void send(failed)}>Try again</button>}
-        </p>
+      ) : (
+        <div className={styles.voiceTop}>
+          <button type="button" className={styles.mic} data-on="true" onClick={() => void doneTalking()}>
+            <MicIcon />
+            <span>Done talking · organize it</span>
+          </button>
+          <div className={styles.live} aria-live="polite">
+            {speech.state === 'interrupted'
+              ? <button type="button" className="btn btn-primary" onClick={speech.start}>The phone stopped listening. Tap to keep talking</button>
+              : <span className={styles.rec}><span aria-hidden="true" /> Listening</span>}
+            <p className={styles.liveText}>{speech.interim || 'Say each room and what to do: colors, finishes, prep, anything the customer asked for.'}</p>
+          </div>
+        </div>
       )}
+
+      <div className={styles.draftBox}>
+        <label htmlFor="wt-draft" className={styles.label}>What you said {draft && phase !== 'recording' ? '(fix anything it heard wrong)' : ''}</label>
+        <textarea id="wt-draft" value={draft} onChange={(e) => setDraft(e.target.value)} readOnly={phase !== 'idle'} rows={draft ? 6 : 3} maxLength={30000}
+          placeholder="Your words appear here as you talk. You can also tap here and use the microphone on your keyboard, or type." />
+        {phase === 'idle' && draft.trim() && (
+          <div className={styles.row}>
+            <button type="button" className="btn btn-primary" onClick={() => void organize(draft.trim())}>Organize it into rooms</button>
+            <button type="button" className={styles.chip} onClick={() => setDraft('')}>Clear</button>
+          </div>
+        )}
+      </div>
+
+      {phase === 'recording' ? <Checklist /> : (rooms.length === 0 || pending.length > 0 || focus) && <Guide rooms={previewRooms(rooms, pending)} focus={focus} />}
+
+      {(speech.error || error) && <p className={styles.error} role="alert">{speech.error || error} {error && draft && 'Your words are still in the box: tap “Organize it into rooms” to try again.'}</p>}
       {note && <p className="muted" role="status" style={{ margin: '8px 0 0' }}>{note}</p>}
 
       {(ready.length > 0 || questions.length > 0 || saved.length > 0) && (
@@ -226,6 +248,22 @@ function MicIcon() {
   );
 }
 
+/** While recording: what to mention for every room. */
+function Checklist() {
+  return (
+    <div className={styles.guide} aria-label="What to cover">
+      <strong>For each room, mention:</strong>
+      <ul>
+        <li>The room and floor (“kitchen, first floor”)</li>
+        <li>Walls, ceiling, trim, doors: color and finish</li>
+        <li>Size, and ceilings if they’re high</li>
+        <li>Prep: sanding, patching, wallpaper</li>
+        <li>What the customer asked for, notes for the crew</li>
+      </ul>
+    </div>
+  );
+}
+
 /** Turns what's still unknown into short questions to answer out loud. */
 function ask(item: string): string {
   if (item === 'Which surfaces are painted') return 'What’s being painted: walls, ceiling, trim, doors?';
@@ -252,7 +290,7 @@ function Guide({ rooms, focus }: { rooms: Room[]; focus: string }) {
         <>
           <strong>{current.name}: still to cover</strong>
           <ul>{missing.slice(0, 4).map((m) => <li key={m}>{ask(m)}</li>)}</ul>
-          <p className={styles.guideMore}>When it’s done, name the next room. {ready} of {rooms.length} room{rooms.length === 1 ? '' : 's'} ready{untouched.length ? ` · not started: ${untouched.slice(0, 4).map((r) => r.name).join(', ')}` : ''}.</p>
+          <p className={styles.guideMore}>Tap the mic and say these to fill them in, or tap the room below. {ready} of {rooms.length} room{rooms.length === 1 ? '' : 's'} ready{untouched.length ? ` · not started: ${untouched.slice(0, 4).map((r) => r.name).join(', ')}` : ''}.</p>
         </>
       ) : (
         <>

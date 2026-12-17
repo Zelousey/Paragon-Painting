@@ -595,3 +595,17 @@ NEXT_PUBLIC_USE_EMULATORS=1 npx next dev -p 3005   # site against the emulators
 - Voice: tapping the microphone shows "What to cover": how to start, the questions still open for the room
   being described, how many rooms are ready, and a per-room checklist.
 - Colour pickers are plain rounded swatches (iPhone Safari drew rainbow rings).
+
+## Voice: talk it all, then organize (2026-12-17, after the owner's first real try)
+
+- Talking room after room lost speech on iPhone/iPad: Safari often never marks a phrase "final" and stops
+  after a pause, and only final phrases were kept. `useSpeech` now keeps the unfinished phrase when it stops,
+  trims Android's repeated phrases, tries to carry on after a pause, and shows "The phone stopped listening.
+  Tap to keep talking" when it can't.
+- New flow: tap the mic and talk through the whole house; the words collect in an editable box (also works
+  with the keyboard's microphone; kept on the device if the page reloads). "Done talking · organize it"
+  sends it all at once (`splitSpeech` makes parts of about 2,500 characters, each sent with the rooms found
+  so far) and the results arrive in "To confirm", one card per room, with "Apply all".
+- The install tip is hidden on the walk-through, rating and tablet screens.
+- Tested with a stand-in recognizer that behaves like Safari (unfinished phrases, stops by itself, refuses to
+  restart without a tap): every word of three rooms kept, then organized into three rooms.
