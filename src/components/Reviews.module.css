@@ -1,0 +1,8 @@
+.sec { padding: var(--section-pad, 72px) 0; background: var(--tint, transparent); }
+.avg { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 6px 0 22px; }
+.stars { color: #e0a43a; letter-spacing: 2px; font-size: 1.15rem; }
+.off { color: var(--line, #ccc); }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 18px; }
+.card { margin: 0; padding: 22px; background: var(--surface, #fff); border: 1px solid var(--line-soft, #e5e5e5); border-radius: var(--radius-card, 14px); box-shadow: var(--shadow-card, none); display: flex; flex-direction: column; gap: 10px; }
+.card blockquote { margin: 0; font-size: 1.05rem; line-height: 1.55; white-space: pre-line; }
+.card figcaption { margin-top: auto; color: var(--muted, #666); font-weight: 600; }

@@ -10,7 +10,7 @@ import { setTabletPref, tabletPref } from '@/lib/tablet';
 import { StaffGate, type StaffUser } from '../StaffGate';
 import { ago } from '../format';
 import type { Walkthrough } from '../../../../shared/walkthrough';
-import { IconCalendar, IconCamera, IconClipboard, IconHouse, IconMic, IconRooms } from '@/components/Icons';
+import { IconCalendar, IconCamera, IconClipboard, IconHouse, IconMic, IconRooms, IconStar } from '@/components/Icons';
 import styles from './tablet.module.css';
 
 export default function TabletPage() {
@@ -35,11 +35,13 @@ function Home({ staff }: { staff: StaffUser }) {
     { href: '/admin/leads', title: 'Customers & requests', sub: 'Estimate requests and their homes', icon: <IconHouse size={40} /> },
     { href: '/admin', title: 'Today & schedule', sub: 'Jobs today and coming up', icon: <IconCalendar size={40} /> },
     { href: '/admin/jobs', title: 'Jobs', sub: 'Current, future and past', icon: <IconClipboard size={40} /> },
+    { href: '/admin/rate', title: 'Customer rating', sub: 'Hand the tablet to the customer', icon: <IconStar size={40} /> },
   ] : [
     { href: '/admin', title: 'Today', sub: 'Where you’re working', icon: <IconCalendar size={40} /> },
     { href: '/admin/jobs', title: 'Jobs', sub: 'Room sheets, checklists, updates', icon: <IconClipboard size={40} /> },
     { href: '/admin/walkthroughs', title: 'Room sheets', sub: 'Colors, finishes and prep by room', icon: <IconRooms size={40} /> },
     { href: '/admin/photos', title: 'Before & after', sub: 'Add job photos', icon: <IconCamera size={40} /> },
+    { href: '/admin/rate', title: 'Customer rating', sub: 'Hand the tablet to the customer', icon: <IconStar size={40} /> },
   ];
 
   return (

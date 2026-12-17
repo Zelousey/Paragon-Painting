@@ -569,3 +569,17 @@ NEXT_PUBLIC_USE_EMULATORS=1 npx next dev -p 3005   # site against the emulators
   walk-throughs underneath. On a touch screen of 600 px or more, Today offers it; "Open this on start"
   (per device, `paragon.tabletMode` in localStorage) goes straight there; "Full dashboard" skips it for the
   rest of the visit. Customer rating comes with the reviews stage.
+
+## Customer ratings and reviews (2026-12-17)
+
+- **Tablet rating** (`/admin/rate`, also a tablet tile and a button on each job): the customer taps stars,
+  can leave a first name and email, and can tick "email me a link to write a review" (off by default).
+  `submitRating` works only for signed-in staff (any role), so strangers can't post ratings.
+- **Review page** (`/review?t=…`, no account, not indexed): the emailed link holds a random token; only its
+  SHA-256 hash is stored, and it expires after 60 days. `reviewInfo` fills the form, `submitReview` saves it
+  (and emails the office list). Editing after approval takes it off the website until approved again.
+- **Approval** (`/admin/reviews`, owner/admin): `moderateReview` approves only reviews the customer agreed
+  to show, copying name (first name + last initial, editable), town, stars and text to `publicReviews`
+  (no email). Hide removes it. `reviews` (with emails) is office-read only; nobody writes either from a browser.
+- **Website**: `ReviewsSection` on the home page and `/reviews`, from `publicReviews` only. With no
+  approved reviews the section doesn't appear at all (never placeholder or made-up reviews).
