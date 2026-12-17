@@ -520,3 +520,19 @@ NEXT_PUBLIC_USE_EMULATORS=1 npx next dev -p 3005   # site against the emulators
 - **Our Work only**: `OUR_WORK_ONLY_SLUGS` + `getShowcaseProjects()` for every page except `/work`.
 - **Estimate transition**: `IntroCover` + full-screen `FullLoader` (`src/components/FullLoader.tsx`).
 - `Permissions-Policy` now allows `microphone=(self)` for the coming voice notes.
+
+## Walk-throughs (room maps), part 1 of 3 (2026-12-17)
+
+- `walkthroughs/{id}`: one document per walk-through with a `rooms` array (`shared/walkthrough.ts`):
+  official name, nicknames, floor, size, surfaces (include yes/no/unknown, color, product, sheen, coats),
+  prep, notes, completed. Linked to `leadId`, `jobId`, `customerId`, `propertyId`; opening it from a
+  lead or job reuses the existing one (never a duplicate). Office staff edit; crew read; no prices stored.
+- Pages: `/admin/walkthroughs` (list, new) and `/admin/walkthrough?id=|lead=|job=` (room map + room panel),
+  cream glass look, autosave about a second after each change.
+- `findRooms()` matches what someone calls a room (official name or saved nickname; "main/master/primary",
+  "second/2" are the same). Several matches = ambiguous, so the app must ask. Nicknames are never assumed.
+- Estimate: `estimateWalkthrough()` turns each room into the existing interior answers and prices them with
+  `estimateParts()` (the same rules as the website, one minimum and range for the job). Cabinets and other
+  surfaces are listed as priced separately.
+- Next: part 2 adds voice (browser speech-to-text on Android Chrome and iPad Safari) and Gemini turning
+  speech into proposed changes that wait in a "To confirm" tray; part 3 adds the crew room sheet and tablet tiles.

@@ -57,7 +57,7 @@ function Lead() {
         <p className="eyebrow"><Link href="/admin/leads">Leads</Link> / {req.ref}</p>
         <h1 style={{ fontSize: 'clamp(1.8rem, 4vw, 2.6rem)' }}>{customer?.name ?? req.customerName} · {townName(req.townSlug)}</h1>
         <p><span className={styles.status} data-s={statusLabel[req.status] ?? req.status}>{statusLabel[req.status] ?? req.status}</span> &nbsp;{typesLabel(types)} · {req.photoCount} photos · received {req.createdAt?.toDate().toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' })}</p>
-        <p><Link className="btn btn-primary" href={`/admin/jobs/edit?id=new&lead=${id}`}>Create job from this request</Link></p>
+        <p style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}><Link className="btn btn-primary" href={`/admin/jobs/edit?id=new&lead=${id}`}>Create job from this request</Link><Link className="btn" href={`/admin/walkthrough?lead=${id}`}>Walk-through (rooms)</Link></p>
         {staff.status === 'signed-in' && <LeadReview id={id} req={req} uid={staff.user.uid} />}
         {req.leadSafeFlag && <p className={styles.preview}><strong>Built {built.toLowerCase()}.</strong> Plan for lead-safe work practices before quoting.</p>}
 

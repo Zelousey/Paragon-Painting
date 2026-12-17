@@ -112,6 +112,7 @@ function JobView({ staff }: { staff: StaffUser }) {
         <h1 className={styles.h1}>{jobLabel(job.number)} · {job.title}</h1>
         <span className={styles.row}>
           <Link className="btn btn-primary" href={`/admin/photos?job=${job.id}`}>Before &amp; after photos</Link>
+          <Link className="btn" href={`/admin/walkthrough?job=${job.id}`}>Walk-through (rooms)</Link>
           {office && <Link className="btn" href={`/admin/jobs/edit?id=${job.id}`}>Edit job</Link>}
         </span>
       </div>
