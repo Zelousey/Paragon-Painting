@@ -21,6 +21,27 @@
   --ochre: #67a7e4;         /* small highlight markers (kept name for existing styles) */
   --danger: #b3261e;
   --ok: #2f6b3a;
+  /* Theme tokens (Settings → Website theme; shared/theme.ts sets them all). */
+  --surface: #ffffff;        /* white sections between the tinted ones */
+  --tint: #eef3fa;           /* light blue sections, hovers, highlights */
+  --tint-2: #e6eefa;
+  --heading-ink: var(--navy); /* headings/labels in the brand navy (light text in dark mode) */
+  --header-bg: #ffffff;
+  --header-ink: var(--ink);
+  --header-border: var(--line);
+  --on-dark: #ffffff;        /* text on the dark sections */
+  --on-dark-2: #d4ddeb;
+  --input-bg: #ffffff;
+  --note-bg: #fffdf6; --note-line: #e7edf7; --note-margin: #f2c4c4; --note-border: #e8e1cc;
+  --radius-card: 14px;
+  --radius-btn: 999px;
+  --shadow-card: 0 10px 30px rgba(10, 33, 72, 0.08);
+  --shadow-pop: 0 16px 40px rgba(10, 33, 72, 0.22);
+  --section-pad: clamp(56px, 9vw, 112px);
+  --heading-weight: 700;
+  --heading-tracking: -0.022em;
+  --nav-transform: none;
+  --nav-tracking: 0;
 
   --display: 'Archivo', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --serif: var(--display);  /* old name, now the heading font */
@@ -38,29 +59,32 @@
 }
 
 *, *::before, *::after { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; }
+/* No sideways sliding on phones (owner, 2026-12-17): clip, not hidden, so sticky headers still work. */
+html { -webkit-text-size-adjust: 100%; overflow-x: clip; overscroll-behavior-x: none; }
 body {
   margin: 0;
   background: var(--paper);
+  transition: background-color var(--dur-slow), color var(--dur-slow);
   color: var(--ink);
   font-family: var(--sans);
   font-size: 1.0625rem;
   line-height: 1.6;
-  overflow-x: hidden;
+  overflow-x: clip;
+  max-width: 100vw;
 }
 img, svg { max-width: 100%; display: block; }
 a { color: inherit; text-underline-offset: 3px; text-decoration-thickness: 1px; }
 a:hover { color: var(--accent); }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 
-h1, h2, h3 { font-family: var(--display); font-weight: 700; line-height: 1.06; letter-spacing: -0.022em; margin: 0; font-variant-numeric: lining-nums; }
+h1, h2, h3 { font-family: var(--display); font-weight: var(--heading-weight); line-height: 1.06; letter-spacing: var(--heading-tracking); margin: 0; font-variant-numeric: lining-nums; }
 h1 { font-size: clamp(2.4rem, 6.2vw, 4.6rem); }
 h2 { font-size: clamp(1.8rem, 3.6vw, 2.8rem); }
 h3 { font-size: 1.25rem; font-weight: 650; letter-spacing: -0.01em; }
 p { margin: 0; }
 
 .wrap { width: 100%; max-width: var(--max); margin: 0 auto; padding: 0 var(--gutter); }
-.section { padding: clamp(56px, 9vw, 112px) 0; }
+.section { padding: var(--section-pad) 0; }
 .section + .section { border-top: 1px solid var(--line); }
 main > header + .section { padding-top: clamp(40px, 5vw, 64px); }
 .eyebrow { font-size: 0.78rem; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
@@ -68,12 +92,12 @@ main > header + .section { padding-top: clamp(40px, 5vw, 64px); }
 .muted { color: var(--muted); }
 .stack > * + * { margin-top: var(--gap, 16px); }
 
-h1 { font-weight: 800; letter-spacing: -0.032em; }
+h1 { font-weight: calc(var(--heading-weight) + 100); letter-spacing: calc(var(--heading-tracking) - 0.01em); }
 
 /* Buttons */
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 10px;
-  min-height: 48px; padding: 0 24px; border: 1.5px solid var(--ink); border-radius: 999px;
+  min-height: 48px; padding: 0 24px; border: 1.5px solid var(--ink); border-radius: var(--radius-btn);
   font: 600 1rem/1 var(--sans); text-decoration: none; cursor: pointer;
   background: transparent; color: var(--ink);
   transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out), border-color var(--dur-fast);
@@ -110,10 +134,10 @@ h1 { font-weight: 800; letter-spacing: -0.032em; }
 .field .hint { font-size: 0.88rem; color: var(--muted); }
 input:not([type]), input[type='text'], input[type='email'], input[type='tel'], input[type='number'], input[type='month'], input[type='password'], select, textarea {
   width: 100%; min-height: 48px; padding: 10px 12px; font: inherit; color: var(--ink);
-  background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+  background: var(--input-bg); border: 1px solid var(--line); border-radius: var(--radius);
 }
 textarea { min-height: 110px; resize: vertical; }
-input:focus, select:focus, textarea:focus { border-color: var(--accent); outline: none; box-shadow: 0 0 0 3px rgba(42,98,196,0.18); }
+input:focus, select:focus, textarea:focus { border-color: var(--accent); outline: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); }
 fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
 
 /* Skeleton */
@@ -155,3 +179,19 @@ html.reveal-ready [data-reveal] { transition: opacity 600ms var(--ease-out), tra
 /* Town chips (Areas page). */
 .chip-link { display: inline-block; padding: 7px 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); text-decoration: none; font-weight: 600; transition: border-color var(--dur-fast), color var(--dur-fast); }
 .chip-link:hover { border-color: var(--accent); color: var(--accent); }
+
+/* No accidental text selection on controls (owner, 2026-12-17): buttons, menus, cards and labels can't be
+   selected, so a tap never pops up "Copy". Text, form fields and anything marked .selectable still can. */
+button, .btn, [role='button'], [role='radio'], [role='checkbox'], [role='tab'], summary, label, nav, header nav a,
+.chip-link, [data-noselect] {
+  -webkit-user-select: none; user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+input, textarea, select, [contenteditable], .selectable, .selectable * { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
+button img, .btn img, [role='radio'] img, [role='checkbox'] img, a img { -webkit-user-drag: none; }
+
+/* Dark mode (Settings → Website theme): browser controls and the map follow it. */
+:root[data-mode='dark'] { color-scheme: dark; }
+:root[data-mode='dark'] .leaflet-tile-pane { filter: invert(0.92) hue-rotate(180deg) brightness(0.95) contrast(0.92); }
+:root[data-mode='dark'] img[src*='paragon-logo'] { filter: drop-shadow(0 0 0 transparent); }

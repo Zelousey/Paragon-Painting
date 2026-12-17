@@ -71,6 +71,11 @@
 | 2026-12-17 | Loading animation: the logo painting in. Website themes in Settings (6 presets incl. Logo Blue #347AC4, custom colors, preview only for you, then "Use for everyone") | settings/theme, public read |
 | 2026-12-17 | Service-area map: a Massachusetts-only shape around the served towns (stops at the CT line) instead of a circle; towns grouped by distance | No new towns added |
 
+| 2026-12-17 | **Guided products**: customers pick a look (fences: natural wood, solid color, clear, or "recommend for me") and `shared/recommend.ts` picks the product; optional paint preferences for interior, cabinets and trim. No chain link; brick/stone wall added | Pricing uses the recommended fence finish |
+| 2026-12-17 | Estimate result: compact price summary, "What we'd recommend", **Save as image** (branded, big boxed disclaimer), and a color pop-up only when the answers mention a color change | Pop-up is a small card under the price on phones |
+| 2026-12-17 | **Themes v2**: 7 presets with light/dark mode and 4 styles (Classic, Crisp, Warm, Bold) changing corners, spacing, shadows, header and headings; ~200 hard-coded colors replaced by theme variables; the dashboard keeps the standard look | Contrast checked in tests |
+| 2026-12-17 | No sideways scrolling (overflow-x: clip), no accidental selection on buttons, menus, cards and labels | Text and form fields stay selectable |
+
 ## Still open
 - Domain name (check availability; short and spellable matters more than including "network")
 - The three crew members' employment status (W-2?)

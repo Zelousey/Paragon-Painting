@@ -52,9 +52,9 @@ All files are in `public/estimate/`. A ☐ means it's still the AI placeholder.
 | Cabinets | Condition | ☐ Worn `cond-worn` · ☐ Damaged `cond-damaged` |
 | Trim | Which trim? | ☐ Baseboards `trim/type-baseboards` · ☐ Door casings `type-casings` · ☐ Window trim `type-window` · ☐ Crown `type-crown` · ☐ Wainscoting `type-wainscoting` |
 | Commercial | Property | ☐ Office `commercial/office` · ☐ Retail `retail` · ☐ Apartment `apartment` · ☐ Common areas `common` · ☐ Medical/school `medical` · ☐ Warehouse `warehouse` |
-| Fence | Material | Wood uses the owner's cedar fence (`types/fence`) · ☐ Vinyl `fence/mat-vinyl` · ☐ Metal `mat-metal` · ☐ Chain link `mat-chain` |
+| Fence | Material | Wood uses the owner's cedar fence (`types/fence`) · ☐ Vinyl `fence/mat-vinyl` · ☐ Metal `mat-metal` · ☐ Brick or stone wall `mat-brick` |
 | Fence | Condition | Good uses `types/fence` · ☐ Weathered `cond-weathered` · ☐ Peeling `cond-peeling` · ☐ Damaged `cond-damaged` |
-| Fence | Finish | ☐ Paint `fence/finish-paint` · ☐ Solid stain `finish-solid` · ☐ Semi-transparent `finish-semi` · ☐ Clear sealer `finish-sealer` |
+| Fence | What look? | ☐ Natural wood look `fence/finish-semi` · ☐ Solid color `finish-solid` · ☐ Clear `finish-sealer` (`finish-paint` is kept but no longer shown) |
 
 Questions without pictures, on purpose (quick text answers): house size, access, colors, how many,
 inside/outside, finish sheen, hours, timing.

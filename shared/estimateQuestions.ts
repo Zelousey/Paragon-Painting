@@ -54,6 +54,8 @@ export const branches: Record<ProjectType, Question[]> = {
       images: { 'Same or similar color': I('color-c'), 'Light to dark': I('color-a'), 'Dark to light': I('color-b') } },
     { id: 'int_furniture', kind: 'choice', label: 'Will there be furniture in the rooms?', summary: 'Furniture', options: ['Rooms will be empty', 'Some furniture, we can move it', 'Furnished, please move it'],
       images: { 'Rooms will be empty': I('furn-empty'), 'Some furniture, we can move it': I('furn-some'), 'Furnished, please move it': I('furn-full') } },
+    { id: 'int_paint', kind: 'choice', label: 'Any paint preference?', summary: 'Paint', hint: 'Optional: most people let us choose (Sherwin-Williams, eggshell walls, flat ceilings).', optional: true,
+      options: ['Recommend for me', 'Low odor (zero VOC)', 'Extra washable (kids, pets)', 'Flat or matte walls', 'A specific product (tell us in the notes)'] },
   ],
   exterior: [
     { id: 'ext_include', kind: 'multi', label: 'Which parts of the house?', summary: 'Painting', hint: 'Choose all that apply.', options: ['Siding', 'Trim', 'Doors', 'Shutters', 'Windows', 'Railings', 'Garage door', 'Deck or porch'],
@@ -78,6 +80,8 @@ export const branches: Record<ProjectType, Question[]> = {
     { id: 'cab_condition', kind: 'multi', label: 'What shape are they in?', summary: 'Condition', hint: 'Choose all that apply.', exclusive: ['Good'], options: ['Good', 'Worn or chipped (needs sanding)', 'Damaged or needs repairs'],
       images: { Good: C('finish-painted'), 'Worn or chipped (needs sanding)': C('cond-worn'), 'Damaged or needs repairs': C('cond-damaged') } },
     { id: 'cab_color', kind: 'choice', label: 'What color are you thinking?', summary: 'New color', options: ['White or off-white', 'A color', 'Two-tone (island different)', 'Not decided yet'] },
+    { id: 'cab_paint', kind: 'choice', label: 'Any finish preference?', summary: 'Finish', hint: 'Optional: we use a hard, smooth cabinet enamel in satin unless you’d like otherwise.', optional: true,
+      options: ['Recommend for me', 'Satin (soft shine)', 'Semi-gloss (shinier, easiest to wipe)', 'A specific product (tell us in the notes)'] },
     { id: 'cab_extras', kind: 'multi', label: 'Anything else?', summary: 'Extras', hint: 'Choose any, or skip.', optional: true, options: ['Island', 'Glass-front doors', 'New hardware', 'Inside of boxes'] },
   ],
   trim: [
@@ -87,7 +91,7 @@ export const branches: Record<ProjectType, Question[]> = {
     { id: 'trim_rooms', kind: 'number', label: 'How many rooms of trim?', summary: 'Rooms of trim', hint: 'Enter 0 for doors only.', min: 0, max: 40 },
     { id: 'trim_doors', kind: 'number', label: 'How many doors?', summary: 'Doors', hint: 'Enter 0 if none.', min: 0, max: 80 },
     { id: 'trim_current', kind: 'choice', label: 'What is the trim like now?', summary: 'Current trim', options: ['Painted, good shape', 'Painted, yellowed or chipped', 'Stained wood', 'Not sure'] },
-    { id: 'trim_finish', kind: 'choice', label: 'Which finish?', summary: 'Finish', options: ['Semi-gloss', 'Satin', 'Not sure'] },
+    { id: 'trim_finish', kind: 'choice', label: 'Any finish preference?', summary: 'Finish', hint: 'Most people let us choose: we use a hard-wearing semi-gloss enamel.', options: ['Recommend for me', 'Semi-gloss (shinier, easiest to wipe)', 'Satin (softer shine)'] },
     { id: 'trim_color', kind: 'choice', label: 'Which color?', summary: 'Color', options: ['Same color', 'White', 'A new color', 'Not decided yet'] },
   ],
   commercial: [
@@ -102,16 +106,18 @@ export const branches: Record<ProjectType, Question[]> = {
     { id: 'com_size', kind: 'text', label: 'Anything about access or scheduling?', summary: 'Notes', hint: 'For example: number of units, tenants in place, security sign-in.', optional: true },
   ],
   other: [
-    { id: 'fence_material', kind: 'choice', label: 'What is the fence made of?', summary: 'Fence', hint: 'Not a fence? Choose “Something else”.', options: ['Wood', 'Vinyl', 'Metal or iron', 'Chain link', 'Something else'],
-      images: { Wood: '/estimate/types/fence.webp', Vinyl: F('mat-vinyl'), 'Metal or iron': F('mat-metal'), 'Chain link': F('mat-chain') } },
+    { id: 'fence_material', kind: 'choice', label: 'What is the fence made of?', summary: 'Fence', hint: 'Not a fence? Choose “Something else”.', options: ['Wood', 'Vinyl', 'Metal or iron', 'Brick or stone wall', 'Something else'],
+      images: { Wood: '/estimate/types/fence.webp', Vinyl: F('mat-vinyl'), 'Metal or iron': F('mat-metal'), 'Brick or stone wall': F('mat-brick') } },
     { id: 'fence_length', kind: 'choice', label: 'Roughly how long is it?', summary: 'Length', hint: 'A normal step is about 2½ ft.', options: ['Under 50 ft', '50–100 ft', '100–200 ft', '200–300 ft', 'Over 300 ft', 'Not sure'] },
     { id: 'fence_height', kind: 'choice', label: 'How tall?', summary: 'Height', options: ['4 ft or less', '5–6 ft', 'Over 6 ft'] },
     { id: 'fence_sides', kind: 'choice', label: 'One side or both?', summary: 'Sides', options: ['One side', 'Both sides'] },
     { id: 'fence_condition', kind: 'multi', label: 'What shape is it in?', summary: 'Condition', hint: 'Choose all that apply.', exclusive: ['Good'], options: ['Good', 'Weathered or gray', 'Peeling paint or stain', 'Damaged or loose boards'],
       images: { Good: '/estimate/types/fence.webp', 'Weathered or gray': F('cond-weathered'), 'Peeling paint or stain': F('cond-peeling'), 'Damaged or loose boards': F('cond-damaged') } },
-    { id: 'fence_finish', kind: 'choice', label: 'Paint or stain?', summary: 'Finish', options: ['Paint', 'Solid stain', 'Semi-transparent stain', 'Clear sealer', 'Not sure'],
-      images: { Paint: F('finish-paint'), 'Solid stain': F('finish-solid'), 'Semi-transparent stain': F('finish-semi'), 'Clear sealer': F('finish-sealer') } },
-    { id: 'fence_color', kind: 'choice', label: 'Color?', summary: 'Color', options: ['Same color', 'New color', 'Natural wood look', 'Not decided yet'] },
+    // We recommend the product (shared/recommend.ts) instead of asking for one (owner, 2026-12-17).
+    { id: 'fence_look', kind: 'choice', label: 'What look do you want?', summary: 'Look', hint: 'No need to know paint types: we’ll recommend the right product for your fence.',
+      options: ['Natural wood look', 'A solid color', 'Just protect it (clear)', 'Recommend for me'],
+      images: { 'Natural wood look': F('finish-semi'), 'A solid color': F('finish-solid'), 'Just protect it (clear)': F('finish-sealer') } },
+    { id: 'fence_color', kind: 'choice', label: 'Changing the color?', summary: 'Color', options: ['Same color', 'New color', 'Not decided yet'] },
     { id: 'fence_access', kind: 'choice', label: 'Is it easy to get along both sides?', summary: 'Access', options: ['Easy', 'Plants or shrubs along it', 'Slope or uneven ground', 'Neighbor’s side is hard to reach'] },
     { id: 'oth_desc', kind: 'text', label: 'Anything else we should know?', summary: 'Details', hint: 'Or tell us about a project that isn’t a fence.', optional: true },
   ],
@@ -126,6 +132,9 @@ export const legacyOptions: Record<string, string[]> = {
   int_color: ['Same or similar colour', 'Light to light'],
   ext_siding: ['Vinyl or aluminium'],
   cab_room: ['Kitchen and bathroom', 'Other (laundry, built-ins)'],
+  fence_material: ['Chain link'],
+  fence_color: ['Natural wood look'],
+  trim_finish: ['Semi-gloss', 'Satin', 'Not sure'],
 };
 
 /** Answers saved as one value before a question allowed several (Dec 2026) still read as a list. */

@@ -10,6 +10,8 @@ import { CountUp } from '@/components/CountUp';
 import { WaitTime } from '@/components/WaitTime';
 import { ESTIMATE_DISCLAIMER, type PreliminaryEstimate } from '../../../shared/pricing';
 import type { MailPreview } from '@/lib/submitEstimate';
+import { saveEstimateImage } from '@/lib/estimateImage';
+import { ColorPrompt } from './ColorPrompt';
 import styles from './estimate.module.css';
 
 const money = (n: number) => n.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
@@ -22,10 +24,19 @@ export const AFTER_SUBMIT =
  * What the customer sees after sending: first a notice that the price is only an estimate (they
  * must acknowledge it), then the range and two follow-up choices.
  */
-export function EstimateResult({ name, refNo, id, estimate, test, contactPref, photoCount, photoUrl, preview, summary, onAgain }: {
+export function EstimateResult({ name, refNo, id, estimate, test, contactPref, photoCount, photoUrl, preview, summary, onAgain, recs, colorScene, email }: {
   name: string; refNo: string; id: string; estimate: PreliminaryEstimate | null; test: boolean; contactPref: string; photoCount: number;
   photoUrl?: string | null; preview?: MailPreview[] | null; summary?: { types: string[]; lines: { label: string; value: string }[] }; onAgain?: () => void;
+  recs?: { area: string; product: string; why: string }[]; colorScene?: 'house' | 'room' | null; email?: string;
 }) {
+  const [saving, setSaving] = useState(false);
+  async function saveImage() {
+    if (!estimate) return;
+    setSaving(true);
+    try {
+      await saveEstimateImage({ name: name.split(' ')[0], refNo, low: estimate.low, high: estimate.high, types: summary?.types ?? [], lines: summary?.lines ?? [], recs: recs ?? [], notIncluded: estimate.needsVisit });
+    } catch { setError('The picture couldn’t be made on this device. A screenshot works too.'); } finally { setSaving(false); }
+  }
   const [ack, setAck] = useState(false);
   const [sent, setSent] = useState<'' | 'more_accurate' | 'inspection'>('');
   const [busy, setBusy] = useState(false);
@@ -59,8 +70,8 @@ export function EstimateResult({ name, refNo, id, estimate, test, contactPref, p
         <div>
           <p className={styles.kicker}>Request received{refNo ? ` · ${refNo}` : ''}</p>
           <h1 id="done-h" className={styles.h} tabIndex={-1}>{priced ? 'Your project estimate is ready!' : 'Your request is in!'}</h1>
-          <p className={styles.successText}>Thank you, {name.split(' ')[0] || 'and welcome'}. {AFTER_SUBMIT}</p>
         </div>
+        {!priced && <p className={styles.successText}>Thank you, {name.split(' ')[0] || 'and welcome'}. {AFTER_SUBMIT}</p>}
       </section>
 
       {showModal && (
@@ -75,21 +86,36 @@ export function EstimateResult({ name, refNo, id, estimate, test, contactPref, p
 
       {priced && ack && estimate && (
         <section className={styles.result} aria-labelledby="est-h">
-          <p id="est-h" className={styles.resultLabel}>Estimated project cost</p>
-          <p className={styles.range} aria-label={`${money(estimate.low)} to ${money(estimate.high)}`}>
-            <CountUp value={estimate.low} /> <span className={styles.dash}>–</span> <CountUp value={estimate.high} />
-          </p>
-          <p>Based on your project details, your estimated project cost is approximately {money(estimate.low)} to {money(estimate.high)}. This is an <strong>estimate, not a final price</strong>: it may change once we review your photos or see the project in person.</p>
-          {estimate.needsVisit.length > 0 && <p className={styles.notice}>{estimate.needsVisit.join(' ')} That part isn’t included above.</p>}
-          <WaitTime />
+          <div className={styles.resultTop}>
+            <div>
+              <p id="est-h" className={styles.resultLabel}>Your preliminary estimate</p>
+              <p className={styles.range} aria-label={`${money(estimate.low)} to ${money(estimate.high)}`}>
+                <CountUp value={estimate.low} /><span className={styles.dash}> – </span><CountUp value={estimate.high} />
+              </p>
+              <p className={styles.resultNote}>An <strong>estimate, not a final price</strong>. It can change once we see the project in person.</p>
+            </div>
+            <button className={`btn ${styles.saveBtn}`} onClick={saveImage} disabled={saving}>{saving ? 'Making picture…' : 'Save as image'}</button>
+          </div>
+          <dl className={styles.facts}>
+            {summary && <div><dt>Project</dt><dd>{summary.types.join(' + ')}</dd></div>}
+            {refNo && <div><dt>Reference</dt><dd>{refNo}</dd></div>}
+            {estimate.needsVisit.length > 0 && <div><dt>Not included</dt><dd>{estimate.needsVisit.join(' ')}</dd></div>}
+          </dl>
+          <WaitTime compact />
+          {recs && recs.length > 0 && (
+            <div className={styles.recs}>
+              <p className={styles.recsHead}>What we’d recommend</p>
+              <ul>{recs.map((r) => <li key={r.area}><strong>{r.area}:</strong> {r.product}. <span className="muted">{r.why}</span></li>)}</ul>
+            </div>
+          )}
           {summary && (
             <details className={styles.breakdown}>
-              <summary>Your project: {summary.types.join(' + ')}</summary>
+              <summary>Your answers</summary>
               <ul>{summary.lines.map((l) => <li key={l.label}><span>{l.label}</span><span>{l.value}</span></li>)}</ul>
             </details>
           )}
           {test && (
-            <details open className={styles.breakdown}>
+            <details className={styles.breakdown}>
               <summary>How this was worked out (staff only)</summary>
               <ul>{estimate.lines.map((l, i) => <li key={i}><span>{l.label}</span><span>{money(l.amount)}</span></li>)}</ul>
               <p className="muted">Middle of the range: {money(estimate.total)} · pricing version {estimate.configVersion}</p>
@@ -97,6 +123,7 @@ export function EstimateResult({ name, refNo, id, estimate, test, contactPref, p
           )}
         </section>
       )}
+      {(ack || !priced) && colorScene && <ColorPrompt scene={colorScene} email={email} />}
 
       {!priced && (
         <WaitTime />
@@ -108,7 +135,7 @@ export function EstimateResult({ name, refNo, id, estimate, test, contactPref, p
       {(ack || !priced) && !sent && (
         <section className={styles.next} aria-labelledby="next-h">
           <h2 id="next-h">What would you like to do next?</h2>
-          {priced && <p className="muted">We’ll also review your photos ourselves and reply by {contactPref.toLowerCase()}, usually within two business days.</p>}
+          {priced && <p className="muted">Thank you, {name.split(' ')[0] || 'and welcome'}. {AFTER_SUBMIT} We usually reply by {contactPref.toLowerCase()} within two business days.</p>}
           <div className="field">
             <label htmlFor="fu-note">Anything we should know? (optional)</label>
             <input id="fu-note" value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} placeholder="e.g. best days for a visit" />

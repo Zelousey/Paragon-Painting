@@ -486,11 +486,23 @@ NEXT_PUBLIC_USE_EMULATORS=1 npx next dev -p 3005   # site against the emulators
 
 
 ## Themes, loader and map (2026-12-17)
-- **Themes:** `shared/theme.ts` (5 colors → all CSS variables; 6 presets incl. Logo Blue #347AC4). Saved in
-  `settings/theme` (public read; owner write, hex colors only). `src/components/ThemeApplier.tsx` reads it via
-  Firestore REST, caches it in localStorage `paragon.theme` (applied before paint by `THEME_BOOT` in the layout)
-  and applies an owner's preview (`paragon.themePreview`) with a "Previewing theme" bar. Edited in
-  Settings → Website theme (`src/app/admin/ThemeSettings.tsx`). Hard-coded whites in some sections stay white.
+- **Themes v2:** `shared/theme.ts`: a theme = 5 colors + `mode` (light/dark) + `style` (classic/crisp/warm/bold);
+  `themeVars()` produces every CSS variable (colors, `--surface`, `--tint`, `--header-*`, `--heading-ink`,
+  `--radius-card`, `--radius-btn`, `--shadow-*`, `--section-pad`, heading weight, nav case…). 7 presets incl.
+  Logo Blue #347AC4 and Dark Professional. Public CSS uses only these variables (no hard-coded whites/navy text);
+  use `var(--heading-ink)` for navy-colored text and `var(--card)`/`var(--surface)`/`var(--tint)` for backgrounds.
+  Saved in `settings/theme` {preset, colors, mode, style} (public read; owners write; validated). `ThemeApplier`
+  reads it via Firestore REST, caches it (`paragon.theme`, applied before paint by `THEME_BOOT`), sets
+  `html[data-mode][data-style]`, applies an owner's preview (`paragon.themePreview`, with a small switcher bar), and
+  resets to the standard look on /admin, /staff and /join. Tests check contrast for every preset.
 - **Loader:** `RollerLoader` now paints the brush logo in (CSS mask sweep); the name stayed for its 45 uses.
 - **Map:** `serviceArea()` in `shared/towns.ts` (hull around the towns, cut at `STATE_LINE_LAT`), drawn by
   `ServiceAreaMap`; Areas page groups towns by `tierLabel`.
+
+## Estimate result and products (2026-12-17)
+- `shared/recommend.ts`: `fenceFinish()` (look + material + condition → product and pricing finish) and
+  `recommendations()` per project type; shown on the result and in the office email. Questions: `fence_look`
+  replaced `fence_finish` (old answers still price), `int_paint`, `cab_paint`, `trim_finish` (all optional/“recommend”).
+- `EstimateResult`: compact summary; **Save as image** (`src/lib/estimateImage.ts`, canvas PNG, share sheet on
+  phones); `ColorPrompt` (only when a color change is mentioned) puts the photo into the colour tool's draft
+  (`src/lib/colorDraft.ts`) and opens /colors.
