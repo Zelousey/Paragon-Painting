@@ -8,10 +8,11 @@ export type ProjectType = 'interior' | 'exterior' | 'cabinets' | 'trim' | 'comme
 // - `summary`: the short label in the customer's "Your project" notes.
 // - `images`: a picture per option (files under public/estimate/). Options without one show text only.
 // - `labels`: what the customer sees, when it differs from the stored option text.
+// - `exclusive` (multi only): an option that can't be combined with others, like "Good".
 // - `optional`: the customer may skip it.
 export type Question =
   | { id: string; kind: 'choice'; label: string; summary: string; hint?: string; options: string[]; images?: Record<string, string>; labels?: Record<string, string>; optional?: boolean }
-  | { id: string; kind: 'multi'; label: string; summary: string; hint?: string; options: string[]; images?: Record<string, string>; optional?: boolean }
+  | { id: string; kind: 'multi'; label: string; summary: string; hint?: string; options: string[]; images?: Record<string, string>; exclusive?: string[]; optional?: boolean }
   | { id: string; kind: 'number'; label: string; summary: string; hint?: string; min?: number; max?: number; image?: string; optional?: boolean }
   | { id: string; kind: 'text'; label: string; summary: string; hint?: string; optional?: boolean };
 
@@ -46,7 +47,7 @@ export const branches: Record<ProjectType, Question[]> = {
       images: { 'About 8 ft': I('height-8'), '9 ft': I('height-9'), '10 ft or more': I('height-10'), 'Stairway or very tall': I('height-stair') } },
     { id: 'int_surfaces', kind: 'multi', label: 'What should be painted?', summary: 'Surfaces', hint: 'Choose all that apply.', options: ['Walls', 'Ceilings', 'Trim', 'Doors', 'Closets'],
       images: { Walls: I('surf-walls'), Ceilings: I('surf-ceiling'), Trim: I('surf-trim'), Doors: I('surf-doors'), Closets: I('surf-closets') } },
-    { id: 'int_condition', kind: 'choice', label: 'What shape are the walls in?', summary: 'Wall condition', hint: 'Pick the closest. Your photos help us check.',
+    { id: 'int_condition', kind: 'multi', label: 'What shape are the walls in?', summary: 'Wall condition', hint: 'Choose all that apply. Your photos help us check.', exclusive: ['Good – ready for paint'],
       options: ['Good – ready for paint', 'Needs sanding', 'Needs minor repairs (nail holes, small dents)', 'Needs patching (cracks, larger holes)', 'Needs significant repairs (peeling, water damage)'],
       images: { 'Good – ready for paint': I('cond-good'), 'Needs sanding': I('cond-sanding'), 'Needs minor repairs (nail holes, small dents)': I('cond-minor'), 'Needs patching (cracks, larger holes)': I('cond-patching'), 'Needs significant repairs (peeling, water damage)': I('cond-significant') } },
     { id: 'int_color', kind: 'choice', label: 'Are you changing the color?', summary: 'Color change', options: ['Same or similar color', 'Light to dark', 'Dark to light', 'Not decided yet'],
@@ -63,18 +64,18 @@ export const branches: Record<ProjectType, Question[]> = {
     { id: 'ext_size', kind: 'choice', label: 'Roughly how big is the house?', summary: 'House size', options: ['Small (under 1,500 sq ft)', 'Average (1,500–2,500 sq ft)', 'Large (2,500–3,500 sq ft)', 'Very large (over 3,500 sq ft)', 'Not sure'] },
     { id: 'ext_siding', kind: 'choice', label: 'What is the siding?', summary: 'Siding', options: ['Wood clapboard', 'Wood shingle', 'Vinyl or aluminum', 'Fiber cement', 'Stucco or masonry', 'Not sure'],
       images: { 'Wood clapboard': E('part-siding'), 'Wood shingle': E('siding-shingle'), 'Vinyl or aluminum': E('siding-vinyl'), 'Fiber cement': E('siding-fiber'), 'Stucco or masonry': E('siding-stucco') } },
-    { id: 'ext_condition', kind: 'multi', label: 'What do you see on the outside?', summary: 'Condition', hint: 'Choose any that apply.', options: ['Mostly fine', 'Peeling or flaking', 'Chalky or faded', 'Bare wood', 'Soft or rotted wood', 'Mildew'],
+    { id: 'ext_condition', kind: 'multi', label: 'What do you see on the outside?', summary: 'Condition', hint: 'Choose any that apply.', exclusive: ['Mostly fine'], options: ['Mostly fine', 'Peeling or flaking', 'Chalky or faded', 'Bare wood', 'Soft or rotted wood', 'Mildew'],
       images: { 'Mostly fine': E('stories-2'), 'Peeling or flaking': E('cond-peeling'), 'Chalky or faded': E('cond-chalky'), 'Bare wood': E('cond-bare'), 'Soft or rotted wood': E('cond-rot'), Mildew: E('cond-mildew') } },
     { id: 'ext_access', kind: 'choice', label: 'Anything that makes it hard to reach?', summary: 'Access', options: ['No', 'Steep ground', 'Dense landscaping', 'Very tall sections', 'Not sure'] },
     { id: 'ext_color', kind: 'choice', label: 'Are you changing colors?', summary: 'Colors', options: ['Same or similar colors', 'New colors', 'Not decided yet'] },
   ],
   cabinets: [
-    { id: 'cab_room', kind: 'choice', label: 'Which cabinets?', summary: 'Cabinets', options: ['Kitchen', 'Bathroom', 'Kitchen and bathroom', 'Other (laundry, built-ins)'] },
+    { id: 'cab_room', kind: 'multi', label: 'Which cabinets?', summary: 'Cabinets', hint: 'Choose all that apply.', options: ['Kitchen', 'Bathroom', 'Laundry or built-ins'] },
     { id: 'cab_size', kind: 'choice', label: 'How many doors and drawers?', summary: 'Doors and drawers', options: ['Small (under 20 doors and drawers)', 'Medium (20–35)', 'Large (over 35)', 'Bathroom vanity only'] },
     { id: 'cab_installed', kind: 'choice', label: 'Are the cabinets installed?', summary: 'Installed', options: ['Installed', 'Already removed'] },
     { id: 'cab_finish', kind: 'choice', label: 'What is the current finish?', summary: 'Current finish', options: ['Stained wood', 'Painted', 'Laminate or thermofoil', 'Not sure'],
       images: { 'Stained wood': C('finish-stained'), Painted: C('finish-painted'), 'Laminate or thermofoil': C('finish-laminate') } },
-    { id: 'cab_condition', kind: 'choice', label: 'What shape are they in?', summary: 'Condition', options: ['Good', 'Worn or chipped (needs sanding)', 'Damaged or needs repairs'],
+    { id: 'cab_condition', kind: 'multi', label: 'What shape are they in?', summary: 'Condition', hint: 'Choose all that apply.', exclusive: ['Good'], options: ['Good', 'Worn or chipped (needs sanding)', 'Damaged or needs repairs'],
       images: { Good: C('finish-painted'), 'Worn or chipped (needs sanding)': C('cond-worn'), 'Damaged or needs repairs': C('cond-damaged') } },
     { id: 'cab_color', kind: 'choice', label: 'What color are you thinking?', summary: 'New color', options: ['White or off-white', 'A color', 'Two-tone (island different)', 'Not decided yet'] },
     { id: 'cab_extras', kind: 'multi', label: 'Anything else?', summary: 'Extras', hint: 'Choose any, or skip.', optional: true, options: ['Island', 'Glass-front doors', 'New hardware', 'Inside of boxes'] },
@@ -106,7 +107,7 @@ export const branches: Record<ProjectType, Question[]> = {
     { id: 'fence_length', kind: 'choice', label: 'Roughly how long is it?', summary: 'Length', hint: 'A normal step is about 2½ ft.', options: ['Under 50 ft', '50–100 ft', '100–200 ft', '200–300 ft', 'Over 300 ft', 'Not sure'] },
     { id: 'fence_height', kind: 'choice', label: 'How tall?', summary: 'Height', options: ['4 ft or less', '5–6 ft', 'Over 6 ft'] },
     { id: 'fence_sides', kind: 'choice', label: 'One side or both?', summary: 'Sides', options: ['One side', 'Both sides'] },
-    { id: 'fence_condition', kind: 'choice', label: 'What shape is it in?', summary: 'Condition', options: ['Good', 'Weathered or gray', 'Peeling paint or stain', 'Damaged or loose boards'],
+    { id: 'fence_condition', kind: 'multi', label: 'What shape is it in?', summary: 'Condition', hint: 'Choose all that apply.', exclusive: ['Good'], options: ['Good', 'Weathered or gray', 'Peeling paint or stain', 'Damaged or loose boards'],
       images: { Good: '/estimate/types/fence.webp', 'Weathered or gray': F('cond-weathered'), 'Peeling paint or stain': F('cond-peeling'), 'Damaged or loose boards': F('cond-damaged') } },
     { id: 'fence_finish', kind: 'choice', label: 'Paint or stain?', summary: 'Finish', options: ['Paint', 'Solid stain', 'Semi-transparent stain', 'Clear sealer', 'Not sure'],
       images: { Paint: F('finish-paint'), 'Solid stain': F('finish-solid'), 'Semi-transparent stain': F('finish-semi'), 'Clear sealer': F('finish-sealer') } },
@@ -124,4 +125,8 @@ export const legacyOptions: Record<string, string[]> = {
   int_height: ['Vaulted or stairway', 'Very tall (12 ft+ or two-storey)'],
   int_color: ['Same or similar colour', 'Light to light'],
   ext_siding: ['Vinyl or aluminium'],
+  cab_room: ['Kitchen and bathroom', 'Other (laundry, built-ins)'],
 };
+
+/** Answers saved as one value before a question allowed several (Dec 2026) still read as a list. */
+export const asList = (v: string | string[] | undefined) => (Array.isArray(v) ? v : v ? [v] : []);

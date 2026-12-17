@@ -140,6 +140,13 @@ describe('remind me later', () => {
     await assertSucceeds(setDoc(doc(own, 'settings/photoReminders'), ok));
     await assertFails(setDoc(doc(own, 'settings/photoReminders'), { ...ok, maxReminders: 50 }));
     await assertFails(setDoc(doc(env.authenticatedContext('c1', tok('crew')).firestore(), 'settings/photoReminders'), { ...ok, updatedBy: 'c1' }));
+    // Website theme: anyone reads it, owners set it, only plain colors get in.
+    const th = { preset: 'logo', colors: { background: '#f4f8fc', cards: '#ffffff', text: '#0f1d33', dark: '#133a6b', blue: '#347ac4' }, updatedAt: serverTimestamp(), updatedBy: 'o1' };
+    await assertSucceeds(setDoc(doc(own, 'settings/theme'), th));
+    await assertSucceeds(getDoc(doc(env.unauthenticatedContext().firestore(), 'settings/theme')));
+    await assertFails(setDoc(doc(own, 'settings/theme'), { ...th, colors: { ...th.colors, blue: 'red;}body{display:none' } }));
+    await assertFails(setDoc(doc(own, 'settings/theme'), { ...th, colors: { ...th.colors, extra: '#000000' } }));
+    await assertFails(setDoc(doc(env.authenticatedContext('c1', tok('crew')).firestore(), 'settings/theme'), { ...th, updatedBy: 'c1' }));
   });
 });
 

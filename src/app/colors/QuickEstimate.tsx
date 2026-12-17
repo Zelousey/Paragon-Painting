@@ -44,7 +44,7 @@ export function toEstimate(scene: Scene, cats: string[], extra: { storeys: strin
     const surfaces = [has('Walls', 'Other') && 'Walls', has('Ceiling') && 'Ceilings', has('Trim', 'Windows') && 'Trim', has('Doors') && 'Doors'].filter(Boolean) as string[];
     if (surfaces.length) {
       types.add('interior');
-      Object.assign(answers, { int_rooms: extra.rooms, int_size: extra.roomSize, int_surfaces: surfaces, int_height: 'About 8 ft', int_condition: 'Good – ready for paint', int_color: 'Not decided yet', int_furniture: 'Some furniture, we can move it' });
+      Object.assign(answers, { int_rooms: extra.rooms, int_size: extra.roomSize, int_surfaces: surfaces, int_height: 'About 8 ft', int_condition: ['Good – ready for paint'], int_color: 'Not decided yet', int_furniture: 'Some furniture, we can move it' });
     }
     if (has('Cabinets')) { types.add('cabinets'); Object.assign(answers, { cab_size: 'Medium (20–35)', cab_finish: 'Not sure' }); }
   } else {

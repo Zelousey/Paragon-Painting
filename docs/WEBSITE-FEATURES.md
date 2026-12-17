@@ -33,7 +33,7 @@ until there's a domain name.
 | Service pages (10) | Works | Interior, exterior, cabinets, trim & doors, ceilings, deck & fence staining, power washing, etc. Pictures marked "Example" are not Paragon jobs. |
 | Commercial painting page | Partly built | There's no separate commercial page yet. Commercial work is a choice in the estimate (priced per sq ft). |
 | Our Work (portfolio) | Works | Real jobs with before/after sliders and filters. Edited in Dashboard → Projects & map. |
-| Areas served | Works | Map, plus a page for each town. |
+| Areas served | Works | Map with the Massachusetts service area shaded (stops at the CT line), towns grouped by distance, a page for each town. |
 | About, Contact | Works | Public contact is only (774) 452-5245 and paragonpainting@yahoo.com. |
 | Careers | Partly built | The application form shows "sent", but **doesn't send anything yet**. |
 | Customer reviews | Not built | No reviews section, and no request for a review after a job. |
@@ -99,6 +99,7 @@ until there's a domain name.
 | Estimates → Accuracy, Test estimates | Works | |
 | How busy are we? | Works | With reminders. |
 | Pricing settings | Works | Every rate is editable. New estimates use it right away. |
+| Website theme | Works | Settings → Website theme: 6 color themes (incl. the logo's blue) or your own colors. Preview (only you), then "Use for everyone". |
 | Invite someone (Owner or Staff) | Works | Settings → Invite someone. It shows a ready-to-paste message with the link (Copy message). They open it and choose a password. See `GUIDE-DAD-AND-BROTHER.md`. |
 | View as Owner / Staff / Customer | Works | For checking what each person sees. |
 | Checklist templates, Projects & map | Works | |

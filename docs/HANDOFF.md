@@ -211,7 +211,8 @@ owner's request: selection kept missing pieces and looked blotchy, and the model
 - **Test mode** for signed-in staff: a switch on the page (localStorage `paragon.estimateTest`, or `?test=1`).
   Test contact details, "Skip to the estimate", optional photos; the server returns `preview` (the emails it
   would send) and writes only to `testEstimates`.
-- Old option texts still accepted: `legacyOptions` (validation and `?q=` links).
+- Old option texts still accepted: `legacyOptions` (validation and `?q=` links). A single answer to a question that is now multi counts as a list (`asList`).
+- Multi questions (`exclusive` options such as "Good") wait for Continue, which pulses after 2.5 s. Taps are ignored for 650 ms after an auto-advance (double-tap skips).
 
 **Submission** (`src/lib/submitEstimate.ts` → `functions/src/submitEstimate.ts`):
 1. The visitor is signed in anonymously and photos upload to
@@ -482,3 +483,14 @@ NEXT_PUBLIC_USE_EMULATORS=1 npx next dev -p 3005   # site against the emulators
 - Notification email through the owner's own mailbox.
 - Colour tool is browser-only and Sherwin-Williams only.
 - Example photos only on service pages, labelled.
+
+
+## Themes, loader and map (2026-12-17)
+- **Themes:** `shared/theme.ts` (5 colors → all CSS variables; 6 presets incl. Logo Blue #347AC4). Saved in
+  `settings/theme` (public read; owner write, hex colors only). `src/components/ThemeApplier.tsx` reads it via
+  Firestore REST, caches it in localStorage `paragon.theme` (applied before paint by `THEME_BOOT` in the layout)
+  and applies an owner's preview (`paragon.themePreview`) with a "Previewing theme" bar. Edited in
+  Settings → Website theme (`src/app/admin/ThemeSettings.tsx`). Hard-coded whites in some sections stay white.
+- **Loader:** `RollerLoader` now paints the brush logo in (CSS mask sweep); the name stayed for its 45 uses.
+- **Map:** `serviceArea()` in `shared/towns.ts` (hull around the towns, cut at `STATE_LINE_LAT`), drawn by
+  `ServiceAreaMap`; Areas page groups towns by `tierLabel`.

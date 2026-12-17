@@ -6,7 +6,7 @@
 // the owner can tune it on the dashboard's Pricing page as real quotes come in. Rates approved by
 // the owner on 2026-12-09 ("we can use those prices for now").
 
-import type { ProjectType } from './estimateQuestions';
+import { asList, type ProjectType } from './estimateQuestions';
 
 export type PricingConfig = {
   version: number;
@@ -170,11 +170,14 @@ function interior(a: Answers, c: PricingConfig['interior'], lines: EstimateLine[
   const hp = h.startsWith('9') ? c.heightPct.nine : h.startsWith('10') ? c.heightPct.ten : h.startsWith('Vaulted') ? c.heightPct.vaulted : h.startsWith('Very tall') || h.startsWith('Stairway') ? c.heightPct.veryTall : 0;
   if (hp) lines.push({ label: `Ceiling height (${h})`, amount: pct(sub, hp) });
 
-  const cond = one(a, 'int_condition');
-  const cp = cond.includes('sanding') ? c.conditionPct.sanding : cond.includes('minor') ? c.conditionPct.minor : cond.includes('patching') ? c.conditionPct.patching : cond.includes('significant') ? c.conditionPct.significant
+  // Several conditions can apply (Dec 2026): the most work wins.
+  const conds = asList(a.int_condition);
+  const condPct = (cond: string) => cond.includes('sanding') ? c.conditionPct.sanding : cond.includes('minor') ? c.conditionPct.minor : cond.includes('patching') ? c.conditionPct.patching : cond.includes('significant') ? c.conditionPct.significant
     : cond.startsWith('Some nail') ? c.conditionPct.minor : cond.startsWith('Cracks') ? c.conditionPct.patching : cond.startsWith('Peeling') ? c.conditionPct.significant : 0;
-  if (cp) lines.push({ label: `Wall prep (${cond.toLowerCase()})`, amount: pct(sub, cp) });
-  if (cond.includes('significant') || cond.startsWith('Peeling')) visit.push('Significant wall repairs are best checked in person.');
+  const worst = conds.reduce((w, x) => (condPct(x) > condPct(w) ? x : w), '');
+  const cp = worst ? condPct(worst) : 0;
+  if (cp) lines.push({ label: `Wall prep (${worst.toLowerCase()})`, amount: pct(sub, cp) });
+  if (conds.some((x) => x.includes('significant') || x.startsWith('Peeling'))) visit.push('Significant wall repairs are best checked in person.');
 
   const col = one(a, 'int_color');
   if (col === 'Dark to light') lines.push({ label: 'Dark to light colour change (extra coat)', amount: pct(sub, c.darkToLightPct) });
@@ -225,9 +228,9 @@ function cabinets(a: Answers, c: PricingConfig['cabinets'], lines: EstimateLine[
   if (x.includes('Glass-front doors')) lines.push({ label: 'Glass-front doors', amount: c.glassDoors });
   if (x.includes('New hardware')) lines.push({ label: 'Installing new hardware', amount: c.hardware });
   if (x.includes('Inside of boxes')) lines.push({ label: 'Inside of cabinet boxes', amount: pct(base, c.insideBoxesPct) });
-  const cond = one(a, 'cab_condition');
-  if (cond.startsWith('Worn') && c.wornPct) lines.push({ label: 'Worn cabinets (extra sanding)', amount: pct(base, c.wornPct) });
-  if (cond.startsWith('Damaged')) visit.push('Cabinet repairs are priced after we see them.');
+  const cond = asList(a.cab_condition);
+  if (cond.some((x) => x.startsWith('Worn')) && c.wornPct) lines.push({ label: 'Worn cabinets (extra sanding)', amount: pct(base, c.wornPct) });
+  if (cond.some((x) => x.startsWith('Damaged'))) visit.push('Cabinet repairs are priced after we see them.');
 }
 
 function trimWork(a: Answers, c: PricingConfig['trim'], lines: EstimateLine[], visit: string[]) {
@@ -272,10 +275,10 @@ function fence(a: Answers, c: PricingConfig['fence'], lines: EstimateLine[], vis
   lines.push({ label: `Fence: about ${feet} ft, ${finish.toLowerCase()}`, amount: sub });
   if (one(a, 'fence_sides') === 'Both sides') { const x = pct(sub, c.bothSidesPct); lines.push({ label: 'Both sides', amount: x }); sub += x; }
   if (one(a, 'fence_height') === 'Over 6 ft' && c.tallPct) lines.push({ label: 'Tall fence', amount: pct(sub, c.tallPct) });
-  const cond = one(a, 'fence_condition');
-  if (cond.startsWith('Weathered') && c.weatheredPct) lines.push({ label: 'Weathered wood (cleaning and prep)', amount: pct(sub, c.weatheredPct) });
-  if (cond.startsWith('Peeling') && c.peelingPct) lines.push({ label: 'Scraping old paint or stain', amount: pct(sub, c.peelingPct) });
-  if (cond.startsWith('Damaged')) visit.push('Board repairs are priced after we see them.');
+  const cond = asList(a.fence_condition);
+  if (cond.some((x) => x.startsWith('Weathered')) && c.weatheredPct) lines.push({ label: 'Weathered wood (cleaning and prep)', amount: pct(sub, c.weatheredPct) });
+  if (cond.some((x) => x.startsWith('Peeling')) && c.peelingPct) lines.push({ label: 'Scraping old paint or stain', amount: pct(sub, c.peelingPct) });
+  if (cond.some((x) => x.startsWith('Damaged'))) visit.push('Board repairs are priced after we see them.');
 }
 
 const roundDown = (n: number) => Math.floor(n / 50) * 50;

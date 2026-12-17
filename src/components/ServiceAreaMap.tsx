@@ -4,7 +4,7 @@ import 'leaflet/dist/leaflet.css';
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type * as Leaflet from 'leaflet';
-import { towns } from '@/content/towns';
+import { serviceArea, STATE_LINE_LAT, towns } from '@/content/towns';
 import type { ProjectType } from '@/content/services';
 import { coverPhoto, type PublicProject } from '../../shared/projects';
 import styles from './ServiceAreaMap.module.css';
@@ -15,7 +15,6 @@ import styles from './ServiceAreaMap.module.css';
 // Markers sit at town centres, never at a customer's home.
 const TILES = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
 const ATTRIBUTION = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
-const AREA_KM = 32; // roughly 40 minutes' drive from Holland
 
 const filters: { id: 'all' | ProjectType; label: string }[] = [
   { id: 'all', label: 'All work' },
@@ -54,12 +53,16 @@ export function ServiceAreaMap({ projects, compact = false }: { projects: Public
         center: [home.lat, home.lon], zoom: 10, minZoom: 8, maxZoom: 15,
         scrollWheelZoom: false, // no page-scroll hijacking; click the map first
         dragging: !touch, touchZoom: !touch, tap: false,
-        maxBounds: lib.latLngBounds([41.3, -73.6], [42.95, -70.6]),
+        maxBounds: lib.latLngBounds([41.75, -73.2], [42.75, -71.2]),
         attributionControl: true,
       } as Leaflet.MapOptions);
       lib.tileLayer(TILES, { attribution: ATTRIBUTION, maxZoom: 19 }).addTo(m);
-      const area = lib.circle([home.lat, home.lon], { radius: AREA_KM * 1000, color: '#2a62c4', weight: 2, dashArray: '6 6', fillColor: '#2a62c4', fillOpacity: 0.07, interactive: false }).addTo(m);
-      m.fitBounds(area.getBounds().extend(lib.latLngBounds(towns.map((t) => [t.lat, t.lon] as [number, number]))), { padding: [12, 12] });
+      // The service area: the towns we serve, in Massachusetts only (stops at the Connecticut line).
+      const blue = getComputedStyle(document.documentElement).getPropertyValue('--brand-blue').trim() || '#2a62c4';
+      const area = lib.polygon(serviceArea(), { color: blue, weight: 2.5, fillColor: blue, fillOpacity: 0.12, interactive: false, smoothFactor: 1.5 }).addTo(m);
+      lib.polyline([[STATE_LINE_LAT, -72.75], [STATE_LINE_LAT, -71.6]], { color: '#5b6778', weight: 1.5, dashArray: '4 6', opacity: 0.7, interactive: false }).addTo(m)
+        .bindTooltip('MA / CT state line', { permanent: false, direction: 'bottom' });
+      m.fitBounds(area.getBounds(), { padding: [16, 16] });
       m.on('click', () => m.scrollWheelZoom.enable());
       m.on('mouseout', () => m.scrollWheelZoom.disable());
       layer.current = lib.layerGroup().addTo(m);
@@ -131,7 +134,7 @@ export function ServiceAreaMap({ projects, compact = false }: { projects: Public
                 <Link href={`/areas/${sel.slug}`}>Painting in {sel.name}</Link>
               </div>
             ) : (
-              <p className="muted">The dashed circle shows our regular service area, about 40 minutes from Holland. Select a town to learn more. Markers show the town, never a home address.</p>
+              <p className="muted">The shaded area is where we work: Holland and the towns around it in Massachusetts, up to about 40 minutes away. Select a town to learn more. Markers show the town, never a home address.</p>
             )}
           </aside>
         )}

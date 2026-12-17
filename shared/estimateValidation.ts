@@ -53,6 +53,8 @@ function cleanAnswer(q: Question, raw: unknown): string | string[] | undefined {
     case 'choice':
       return typeof raw === 'string' && (q.options.includes(raw) || legacyOptions[q.id]?.includes(raw)) ? raw : undefined;
     case 'multi': {
+      // A single answer (questions that used to allow only one, Dec 2026) counts as a list of one.
+      if (typeof raw === 'string') raw = [raw];
       if (!Array.isArray(raw)) return undefined;
       const picked = [...new Set(raw.filter((x): x is string => typeof x === 'string' && (q.options.includes(x) || !!legacyOptions[q.id]?.includes(x))))];
       return picked.length ? picked : undefined;
