@@ -8,6 +8,8 @@ const securityHeaders = [
 ];
 
 const config: NextConfig = {
+  // Only the website's code is type-checked here (tests and functions need packages App Hosting doesn't install).
+  typescript: { tsconfigPath: 'tsconfig.build.json' },
   poweredByHeader: false,
   async headers() {
     return [{ source: '/:path*', headers: securityHeaders }];
