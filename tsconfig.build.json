@@ -1,0 +1,7 @@
+{
+  // The website build checks only the website's own code. Tests and the Cloud Functions are checked by
+  // `npm run typecheck` (they need packages the website build machine doesn't install).
+  "extends": "./tsconfig.json",
+  "include": ["next-env.d.ts", "src/**/*.ts", "src/**/*.tsx", ".next/types/**/*.ts", ".next/dev/types/**/*.ts", "shared/**/*.ts"],
+  "exclude": ["node_modules", "functions", "tests"]
+}

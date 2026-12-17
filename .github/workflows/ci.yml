@@ -16,6 +16,10 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci
+      # Build the website the way Firebase App Hosting does: before the functions' packages exist.
+      # (A website file that needed them broke every App Hosting rollout from PR #36 to #38 while CI was green.)
+      - name: Build the website like App Hosting
+        run: npm run build
       - run: npm ci --prefix functions
       - run: npm run check
         env:

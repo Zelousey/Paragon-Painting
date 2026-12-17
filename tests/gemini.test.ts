@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { withModel } from '../functions/src/gemini';
+import { withModel } from '../shared/aiModels';
 
 describe('retired AI models', () => {
   it('skips models Google has retired and remembers the one that works', async () => {

@@ -625,3 +625,16 @@ NEXT_PUBLIC_USE_EMULATORS=1 npx next dev -p 3005   # site against the emulators
   questions without options get every room and "A separate extra".
 - "Still to answer": after organizing, every room's missing details as quick questions (surfaces, size and
   finish by tap, color by typing), applied straight to the room.
+
+## Website rollouts failed from PR #36 to #38 (fixed 2026-12-17)
+
+- The live website stayed on the PR #35 version: every Firebase App Hosting rollout after it failed with
+  "Build failed", while CI and the Deploy workflow (functions, rules) were green.
+- Cause: `next build` type-checked everything in tsconfig.json, including `tests/`. A test imported
+  `functions/src/gemini.ts`, which needs `firebase-functions` (installed only in functions/). App Hosting
+  doesn't install that, so its build failed; CI and local builds had it, so they passed.
+- Fix: the model fallback moved to `shared/aiModels.ts` (no server packages); the website build uses
+  `tsconfig.build.json` (website code only); CI builds the website before installing the functions'
+  packages, like App Hosting, so this can't pass CI again.
+- After merging, check the "App Hosting - Rollout" check run on the merge commit (it reports to GitHub),
+  not only the Deploy workflow.
