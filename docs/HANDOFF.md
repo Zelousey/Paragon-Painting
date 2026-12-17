@@ -536,3 +536,22 @@ NEXT_PUBLIC_USE_EMULATORS=1 npx next dev -p 3005   # site against the emulators
   surfaces are listed as priced separately.
 - Next: part 2 adds voice (browser speech-to-text on Android Chrome and iPad Safari) and Gemini turning
   speech into proposed changes that wait in a "To confirm" tray; part 3 adds the crew room sheet and tablet tiles.
+
+## Walk-throughs part 2: voice (2026-12-17)
+
+- **Tablet**: `src/lib/useSpeech.ts` uses the browser's speech recognizer (Chrome on Android, Safari on
+  iPad), restarting it after silences. `VoiceBar.tsx` sends what was said after a 2.5 s pause (or 700
+  characters) to `walkthroughParse`, with the rooms (including anything waiting to be confirmed) as context.
+  A "type instead" box does the same, also when the browser has no speech.
+- **Server**: `functions/src/walkthrough.ts` (`walkthroughParse`, us-east1, office roles only, 600 calls a
+  day per person). Gemini (`WALKTHROUGH_MODEL`, default gemini-2.5-flash via Vertex AI, like the makeover)
+  returns JSON "ops" in a fixed schema; `sanitizeOps` keeps only known actions, fields and values. With
+  `WALKTHROUGH_MODEL=fake` (emulators) the text is read as JSON ops, for tests. Nothing is saved there.
+- **Proposals** (`shared/walkthroughVoice.ts`): plain code decides the room (saved name or nickname);
+  several matches, unknown names or a model guess by unsaved words become questions. Changes to a value
+  already set show "from → to". "All rooms" changes skip rooms with their own value. One card per room
+  (`groupProposals`). The list waits in `walkthroughs/{id}.pending` (saved, survives a reload); ✓ applies,
+  ✕ drops, questions can be answered, saved for later or ignored. Answering with an existing room saves
+  the words used as a nickname.
+- The prompt (`VOICE_INSTRUCTIONS`) holds the rules: trim = baseboards + door trim + windows, "actually"
+  = correction, "same as the walls" = that room's wall color, never invent values.

@@ -93,7 +93,7 @@ until there's a domain name.
 | Room details | Works | Tap a room: name, nicknames ("TV room"), floor, size, ceiling height, each surface (yes/no, color, product, finish, coats), prep, instructions, customer requests, crew notes. Saves automatically. |
 | No duplicates | Works | Adding a room that already exists by name or nickname is blocked; a renamed room keeps its old name as a nickname. |
 | Estimate from rooms | Works | Uses your Pricing page rules, the same as the website estimate. |
-| Voice walk-through | Next | Talk through the job; changes wait for your OK before they're saved. |
+| Voice walk-through | Works (needs a real try) | Tap the microphone and talk like you would to the crew. Every few seconds what you said becomes proposed changes under "To confirm" (one card per room, with "from → to" when it changes something). Tap ✓ to apply, ✕ to drop, or "Apply all". When it isn't sure which room you mean, it asks. Works in Chrome on Android and Safari on iPad; you can also type. Uses Gemini in your Google project (well under a cent per walk-through). |
 | Crew room sheet | Next | Crew can already open the room map (read only). |
 
 ## E. Staff dashboard (Staff role)
