@@ -13,7 +13,9 @@ export function InstallHint() {
     const standalone = window.matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone;
     let dismissed = false;
     try { dismissed = localStorage.getItem('paragon.installHint') === 'no'; } catch { /* private mode */ }
-    if (standalone || dismissed || !window.matchMedia('(max-width: 860px)').matches) return;
+    // Not over the field tools, where it would cover what's being typed or said.
+    const busyPage = /^\/admin\/(walkthrough|rate|tablet)/.test(window.location.pathname);
+    if (standalone || dismissed || busyPage || !window.matchMedia('(max-width: 860px)').matches) return;
     const onPrompt = (e: Event) => { e.preventDefault(); setEvt(e as PromptEvent); setShow('android'); };
     window.addEventListener('beforeinstallprompt', onPrompt);
     if (/iphone|ipad|ipod/i.test(navigator.userAgent)) setShow('ios');
