@@ -67,6 +67,10 @@
 
 | 2026-12-16 | **Email only, no texting** (owner doesn't want to pay for SMS). Photo reminders by email. AI-made placeholder pictures for every estimate choice, to be replaced with real photos (docs/IMAGE-CHECKLIST.md). Central Mass starting prices for fences and commercial | Customer emails reply to paragonpainting@yahoo.com |
 
+| 2026-12-17 | Estimate: questions with several answers wait for Continue (which pulses after 2.5 s); "Good" answers are exclusive; wall/cabinet/fence condition and cabinet rooms allow several; taps right after the page moves on are ignored (double-tap skips) | Pricing: worst wall condition wins; fence conditions add |
+| 2026-12-17 | Loading animation: the logo painting in. Website themes in Settings (6 presets incl. Logo Blue #347AC4, custom colors, preview only for you, then "Use for everyone") | settings/theme, public read |
+| 2026-12-17 | Service-area map: a Massachusetts-only shape around the served towns (stops at the CT line) instead of a circle; towns grouped by distance | No new towns added |
+
 ## Still open
 - Domain name (check availability; short and spellable matters more than including "network")
 - The three crew members' employment status (W-2?)

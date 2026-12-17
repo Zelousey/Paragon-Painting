@@ -67,6 +67,12 @@ export function EstimateForm() {
   const [notesOpen, setNotesOpen] = useState(false);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const advance = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Taps right after the page moves on are ignored (double taps used to skip a question).
+  const lockUntil = useRef(0);
+  const lock = (ms: number) => { lockUntil.current = Date.now() + ms; };
+  const locked = () => Date.now() < lockUntil.current;
+  // When something is chosen but Continue isn't pressed, Continue pulses after a moment.
+  const [nudge, setNudge] = useState(false);
   const restored = useRef(false);
   const src = params.get('src');
 
@@ -133,6 +139,14 @@ export function EstimateForm() {
 
   const queue: Q[] = useMemo(() => [...types.flatMap((t) => branches[t].map((q) => ({ ...q, branch: t }))), ...COMMON], [types]);
   const cur = queue[Math.min(qi, queue.length - 1)];
+  useEffect(() => {
+    setNudge(false);
+    const waiting = stage === 0 ? types.length > 0 : stage === 2 && !!cur && cur.kind !== 'choice' && answered(cur, answers[cur.id]);
+    if (!waiting) return;
+    const t = setTimeout(() => setNudge(true), 2500);
+    return () => clearTimeout(t);
+  }, [stage, qi, types, answers]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const total = 2 + queue.length + 1;
   const pos = stage === 0 ? 0 : stage === 1 ? 1 : stage === 2 ? 2 + qi : stage === 3 ? 2 + queue.length : total;
   const pct = Math.round((pos / total) * 100);
@@ -165,11 +179,15 @@ export function EstimateForm() {
     go(2, 0);
   }
   function nextQuestion() {
+    if (locked()) return;
     setError('');
     if (!answered(cur, answers[cur.id]) && !cur.optional) return setError(cur.kind === 'multi' ? 'Choose at least one.' : cur.kind === 'number' ? 'Enter a number.' : 'Choose one to continue.');
+    lock(250);
     if (qi + 1 < queue.length) setQi(qi + 1); else go(3);
   }
   function back() {
+    if (locked()) return;
+    lock(250);
     setError('');
     if (stage === 2 && qi > 0) return setQi(qi - 1);
     if (stage === 2) return go(1);
@@ -178,13 +196,19 @@ export function EstimateForm() {
   }
   function setAnswer(id: string, v: string | string[]) { setAnswers((a) => ({ ...a, [id]: v })); }
   function pick(q: Q, o: string) {
+    if (locked()) return;
+    setNudge(false);
     if (q.kind === 'multi') {
       const arr = (Array.isArray(answers[q.id]) ? answers[q.id] : []) as string[];
-      return setAnswer(q.id, arr.includes(o) ? arr.filter((x) => x !== o) : [...arr, o]);
+      const excl = q.exclusive ?? [];
+      // "Good" and similar can't be combined: picking one clears the rest, and the other way round.
+      const next = arr.includes(o) ? arr.filter((x) => x !== o) : excl.includes(o) ? [o] : [...arr.filter((x) => !excl.includes(x)), o];
+      return setAnswer(q.id, next);
     }
     setAnswer(q.id, o);
     setError('');
     if (advance.current) clearTimeout(advance.current);
+    lock(650); // the next question appears where this finger is (at 320 ms): a double tap mustn't answer it too
     advance.current = setTimeout(() => { if (qi + 1 < queue.length) setQi(qi + 1); else go(3); }, 320); // a moment to see the choice land
   }
 
@@ -276,7 +300,7 @@ export function EstimateForm() {
                   );
                 })}
               </div>
-              <Nav error={error} onNext={nextFromProject} nextLabel={types.length ? `Continue with ${types.map((t) => branchTitles[t]).join(' + ')}` : 'Continue'} />
+              <Nav error={error} onNext={nextFromProject} pulse={nudge} nextLabel={types.length ? `Continue with ${types.map((t) => branchTitles[t]).join(' + ')}` : 'Continue'} />
             </section>
           )}
 
@@ -329,9 +353,10 @@ export function EstimateForm() {
             <section className={styles.panelIn} key={`q-${cur.id}`}>
               <p className={styles.kicker}>{cur.branch === 'common' ? 'Almost done' : branchTitles[cur.branch]} · question {qi + 1} of {queue.length}</p>
               <h1 ref={headingRef} tabIndex={-1} className={styles.qh}>{cur.label}</h1>
-              {cur.hint && <p className="muted">{cur.hint}</p>}
+              {cur.hint && <p className="muted">{cur.hint}{cur.kind === 'multi' ? ' Then tap Continue.' : ''}</p>}
+              {!cur.hint && cur.kind === 'multi' && <p className="muted">Choose all that apply, then tap Continue.</p>}
               <QuestionCard q={cur} value={answers[cur.id]} onPick={(o) => pick(cur, o)} onSet={(v) => setAnswer(cur.id, v)} onEnter={nextQuestion} />
-              <Nav error={error} onBack={back} onNext={cur.kind === 'choice' ? (answered(cur, answers[cur.id]) ? nextQuestion : undefined) : nextQuestion}
+              <Nav error={error} onBack={back} pulse={nudge} onNext={cur.kind === 'choice' ? (answered(cur, answers[cur.id]) ? nextQuestion : undefined) : nextQuestion}
                 nextLabel={answered(cur, answers[cur.id]) || !cur.optional ? 'Continue' : 'Skip'} />
             </section>
           )}
@@ -428,14 +453,14 @@ function Progress({ pct, stage }: { pct: number; stage: number }) {
   );
 }
 
-function Nav({ error, onBack, onNext, nextLabel, submit }: { error: string; onBack?: () => void; onNext?: () => void; nextLabel: string; submit?: boolean }) {
+function Nav({ error, onBack, onNext, nextLabel, submit, pulse }: { error: string; onBack?: () => void; onNext?: () => void; nextLabel: string; submit?: boolean; pulse?: boolean }) {
   return (
     <>
       {error && <p className={styles.err} role="alert">{error}</p>}
       <div className={styles.nav}>
         {onBack ? <button type="button" className="btn" onClick={onBack}>Back</button> : <span />}
         {submit ? <button type="submit" className="btn btn-primary">{nextLabel}</button>
-          : onNext ? <button type="button" className="btn btn-primary" onClick={onNext}>{nextLabel}</button> : <span />}
+          : onNext ? <button type="button" className={`btn btn-primary ${pulse ? styles.pulse : ''}`} onClick={onNext}>{nextLabel}</button> : <span />}
       </div>
     </>
   );

@@ -29,3 +29,36 @@ export const towns: Town[] = [
 ];
 
 export const townBySlug = (slug: string) => towns.find((t) => t.slug === slug);
+
+// The MA–CT line along the bottom of the service area (it runs nearly straight east–west here).
+export const STATE_LINE_LAT = 42.026;
+
+/**
+ * The service area as a map shape (owner, 2026-12-17: Massachusetts only, no circle into
+ * Connecticut): the outline around every served town, padded by `padKm`, cut at the state line.
+ */
+export function serviceArea(padKm = 6): [number, number][] {
+  const pts: [number, number][] = [];
+  for (const t of towns) {
+    const dLat = padKm / 111, dLon = padKm / (111 * Math.cos((t.lat * Math.PI) / 180));
+    for (let i = 0; i < 24; i++) { const a = (i / 24) * 2 * Math.PI; pts.push([t.lat + dLat * Math.sin(a), t.lon + dLon * Math.cos(a)]); }
+  }
+  // Convex hull (monotone chain) in lon/lat.
+  const p = [...pts].sort((a, b) => a[1] - b[1] || a[0] - b[0]);
+  const cross = (o: [number, number], a: [number, number], b: [number, number]) => (a[1] - o[1]) * (b[0] - o[0]) - (a[0] - o[0]) * (b[1] - o[1]);
+  const lower: [number, number][] = [], upper: [number, number][] = [];
+  for (const q of p) { while (lower.length >= 2 && cross(lower[lower.length - 2], lower[lower.length - 1], q) <= 0) lower.pop(); lower.push(q); }
+  for (const q of [...p].reverse()) { while (upper.length >= 2 && cross(upper[upper.length - 2], upper[upper.length - 1], q) <= 0) upper.pop(); upper.push(q); }
+  const hull = [...lower.slice(0, -1), ...upper.slice(0, -1)];
+  // Keep the part north of the state line (clip by one horizontal edge).
+  const out: [number, number][] = [];
+  for (let i = 0; i < hull.length; i++) {
+    const a = hull[i], b = hull[(i + 1) % hull.length];
+    const ina = a[0] >= STATE_LINE_LAT, inb = b[0] >= STATE_LINE_LAT;
+    if (ina) out.push(a);
+    if (ina !== inb) { const t = (STATE_LINE_LAT - a[0]) / (b[0] - a[0]); out.push([STATE_LINE_LAT, a[1] + t * (b[1] - a[1])]); }
+  }
+  return out;
+}
+
+export const tierLabel: Record<Tier, string> = { base: 'Home base', core: 'Close by (about 20 minutes)', standard: 'Also serving (up to about 40 minutes)' };

@@ -1,7 +1,7 @@
 import { PageHead } from '@/components/PageHead';
 import Link from 'next/link';
 import type { Metadata } from 'next';
-import { towns } from '@/content/towns';
+import { tierLabel, towns, type Tier } from '@/content/towns';
 import { ServiceAreaMap } from '@/components/ServiceAreaMap';
 import { getPublicProjects } from '@/lib/publicProjects';
 
@@ -13,15 +13,23 @@ export default async function AreasPage() {
   const projects = await getPublicProjects();
   return (
     <>
-    <PageHead title="Towns we serve" lede={<>We are based in Holland and work in towns within about 40 minutes. Not sure if you are in range? Send your request anyway and we will tell you.</>} />
+    <PageHead title="Towns we serve" lede={<>We’re based in Holland and paint homes and businesses in the Massachusetts towns around it, up to about 40 minutes away.</>} />
     <section className="section">
       <div className="wrap stack" style={{ '--gap': '20px' } as React.CSSProperties}>
         <ServiceAreaMap projects={projects} />
-        <ul style={{ columns: '3 180px', padding: 0, listStyle: 'none', marginTop: 32 }}>
-          {towns.map((t) => (
-            <li key={t.slug} style={{ padding: '6px 0' }}><Link href={`/areas/${t.slug}`}>Painting in {t.name}</Link></li>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))', gap: 24, marginTop: 32 }}>
+          {(['base', 'core', 'standard'] as Tier[]).map((tier) => (
+            <div key={tier}>
+              <h2 style={{ fontSize: '1.15rem', marginBottom: 10 }}>{tierLabel[tier]}</h2>
+              <ul style={{ padding: 0, listStyle: 'none', margin: 0, display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                {towns.filter((t) => t.tier === tier).map((t) => (
+                  <li key={t.slug}><Link href={`/areas/${t.slug}`} className="chip-link">{t.name}</Link></li>
+                ))}
+              </ul>
+            </div>
           ))}
-        </ul>
+        </div>
+        <p className="muted">All in Massachusetts. Just outside these towns? Send your request anyway and we’ll tell you honestly whether we can help.</p>
       </div>
     </section>
     </>

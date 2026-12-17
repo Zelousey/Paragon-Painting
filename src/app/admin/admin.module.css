@@ -223,3 +223,8 @@
 .inviteMade input { font-size: 0.9rem; }
 .inviteList { list-style: none; padding: 0; margin: 14px 0 0; display: grid; gap: 8px; }
 .inviteList li { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 0; border-top: 1px solid var(--line-soft); }
+.themeGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+.themeCard { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--card); }
+.themeCard[data-on] { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
+.themeCustom { display: grid; grid-template-columns: minmax(0, 1fr) 220px; gap: 16px; align-items: start; }
+@media (max-width: 720px) { .themeCustom { grid-template-columns: 1fr; } }

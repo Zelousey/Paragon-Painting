@@ -8,6 +8,7 @@ import { friendlyAuthError } from '@/lib/staff';
 import { StaffGate, AdminShell, type StaffUser } from '../StaffGate';
 import { MakeoverSettings } from '../MakeoverSettings';
 import { InviteStaff, StaffRoles } from '../AdminApp';
+import { ThemeSettings } from '../ThemeSettings';
 import { DEFAULT_PRICING, estimatePrice, mergePricing, type PricingConfig } from '../../../../shared/pricing';
 import styles from '../admin.module.css';
 
@@ -24,6 +25,7 @@ export default function SettingsPage() {
               <EmailSettings />
               <PricingSettings staff={staff} />
               <PhotoReminderSettings uid={staff.uid} />
+              <ThemeSettings uid={staff.uid} />
               <MakeoverSettings uid={staff.uid} />
             </div>
           ) : <p>Settings are for the owner and admins.</p>}

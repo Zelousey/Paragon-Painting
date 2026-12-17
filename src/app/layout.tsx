@@ -12,6 +12,7 @@ import { SiteHeader } from '@/components/SiteHeader';
 import { SiteFooter } from '@/components/SiteFooter';
 import { HideOnStaff } from '@/components/HideOnStaff';
 import { ScrollReveal } from '@/components/ScrollReveal';
+import { THEME_BOOT, ThemeApplier } from '@/components/ThemeApplier';
 import { site, isDraft } from '@/content/site';
 
 export const metadata: Metadata = {
@@ -24,8 +25,11 @@ export const viewport: Viewport = { themeColor: '#0a2148', width: 'device-width'
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <body>
+        {/* The website theme from the last visit, before anything paints (Settings → Website theme). */}
+        <script dangerouslySetInnerHTML={{ __html: THEME_BOOT }} />
+        <ThemeApplier />
         <a className="skip" href="#main">Skip to content</a>
         <HideOnStaff><SiteHeader /></HideOnStaff>
         {/* Page changes cross-fade with a slight rise (globals.css, "Page transitions"). */}
