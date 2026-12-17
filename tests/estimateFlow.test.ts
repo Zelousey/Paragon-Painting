@@ -56,14 +56,14 @@ describe('preliminary estimates', () => {
     await upload(user.uid, 'draft-est-real-01');
     const r = await call<Res>('submitEstimate', body('draft-est-real-01'));
     realId = r.id;
-    // 3 × (550 + 150) = 2100, +5% sanding = 2205, +10% priority = 2425.5 → range 2050–2800
+    // 3 × (475 + 125) = 1800, +5% sanding = 1890, +10% priority = 2079 → ±12% → range 1800–2350
     expect(r.estimate.priced).toBe(true);
-    expect(r.estimate.low).toBe(2050);
-    expect(r.estimate.high).toBe(2800);
+    expect(r.estimate.low).toBe(1800);
+    expect(r.estimate.high).toBe(2350);
     await env.withSecurityRulesDisabled(async (c) => {
       const all = await getDocs(collection(c.firestore(), 'estimateRequests'));
       const d = all.docs.find((x) => x.id === r.id)!.data();
-      expect(d.estimate.low).toBe(2050);
+      expect(d.estimate.low).toBe(1800);
       expect(d.priority).toBe(true);
     });
   });
@@ -157,7 +157,7 @@ describe('rules: staff review of a request', () => {
     // Off: a request that still says "priority" is priced and stored without it.
     await setPriority({ enabled: false, pct: 10, note: '', hideWhenFull: true });
     const off = await send('draft-est-prio-off');
-    expect(off.estimate.low).toBe(1850); // 2205 × 0.85 = 1874 → 1850: no priority charge
+    expect(off.estimate.low).toBe(1650); // 1890 × 0.88 = 1663 → 1650: no priority charge
     // On at 20%: the owner's % is used.
     await setPriority({ enabled: true, pct: 20, note: '', hideWhenFull: true });
     const on = await send('draft-est-prio-20');
@@ -166,7 +166,7 @@ describe('rules: staff review of a request', () => {
       expect(all.find((x) => x.id === off.id)!.data().priority).toBe(false);
       expect(all.find((x) => x.id === on.id)!.data().priority).toBe(true);
     });
-    expect(on.estimate.high).toBeGreaterThan(2800);
+    expect(on.estimate.high).toBe(2550); // 1890 × 1.2 = 2268 × 1.12 = 2540 → 2550
     await setPriority(null);
   });
 });

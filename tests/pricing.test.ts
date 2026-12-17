@@ -4,10 +4,10 @@ import { DEFAULT_PRICING, accuracyPct, estimatePrice, mergePricing } from '../sh
 describe('preliminary estimate', () => {
   it('prices interior rooms with surfaces, height and wall condition', () => {
     const e = estimatePrice(['interior'], { int_rooms: '3', int_size: 'Medium (bedroom)', int_surfaces: ['Walls', 'Ceilings'], int_height: '9 ft', int_condition: 'Needs patching (cracks, larger holes)' }, false);
-    // 3 × (550 + 150) = 2100; +10% height = 210; +15% patching = 315 → 2625
-    expect(e.total).toBe(2625);
-    expect(e.low).toBe(2200); // 2625 × 0.85 = 2231 → down to 2200
-    expect(e.high).toBe(3050); // 2625 × 1.15 = 3018.75 → up to 3050
+    // 3 × (475 + 125) = 1800; +10% height = 180; +15% patching = 270 → 2250
+    expect(e.total).toBe(2250);
+    expect(e.low).toBe(1950); // 2250 × 0.88 = 1980 → down to 1950
+    expect(e.high).toBe(2550); // 2250 × 1.12 = 2520 → up to 2550
     expect(e.priced).toBe(true);
     expect(e.lines.map((l) => l.label).join('|')).toMatch(/Wall prep/);
   });
@@ -101,5 +101,17 @@ describe('wallpaper removal', () => {
     expect(estimatePrice(['interior'], { ...base, int_wallpaper: 'Yes', int_wallpaper_remove: 'No, paint over it' }, false).total).toBe(plain);
     // never more wallpaper rooms than rooms
     expect(estimatePrice(['interior'], { ...base, int_wallpaper: 'Yes', int_wallpaper_remove: 'Yes, remove it', int_wallpaper_rooms: '9' }, false).total - plain).toBe(3 * DEFAULT_PRICING.wallpaper.medium);
+  });
+});
+
+describe('lowered starting prices (2026-12-17)', () => {
+  it('moves untouched old starting prices to the new ones and keeps the owner’s own prices', () => {
+    const saved = { ...DEFAULT_PRICING, spreadPct: 15, minimum: 500, interior: { ...DEFAULT_PRICING.interior, room: { small: 400, medium: 600, large: 750 } } };
+    const c = mergePricing(saved);
+    expect(c.spreadPct).toBe(12);
+    expect(c.minimum).toBe(450);
+    expect(c.interior.room).toEqual({ small: 350, medium: 600, large: 650 }); // 600 was the owner's own
+    expect(DEFAULT_PRICING.exterior.base.two).toBe(6500);
+    expect(DEFAULT_PRICING.fence.sealerPerFoot).toBe(4);
   });
 });

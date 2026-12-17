@@ -9,7 +9,7 @@ import { StaffGate, AdminShell, type StaffUser } from '../StaffGate';
 import { MakeoverSettings } from '../MakeoverSettings';
 import { InviteStaff, StaffRoles } from '../AdminApp';
 import { ThemeSettings } from '../ThemeSettings';
-import { DEFAULT_PRICING, estimatePrice, mergePricing, type PricingConfig } from '../../../../shared/pricing';
+import { DEFAULT_PRICING, estimatePrice, mergePricing, startingPrice, type PricingConfig } from '../../../../shared/pricing';
 import { cleanPriority, DEFAULT_PRIORITY, type PrioritySettings } from '../../../../shared/priority';
 import styles from '../admin.module.css';
 
@@ -209,6 +209,7 @@ function PricingSettings({ staff }: { staff: StaffUser }) {
         <div className="field" key={[...path, k].join('.')}>
           <label htmlFor={[...path, k].join('.')}>{LABELS[k] ?? k}</label>
           <input id={[...path, k].join('.')} type="number" inputMode="decimal" value={Number.isFinite(v) ? v : ''} onChange={(e) => setAt([...path, k], Number(e.target.value))} />
+          {startingPrice([...path, k].join('.')) !== v && <small className="muted" style={{ display: 'block', marginTop: 4 }}>Your price · starting price {startingPrice([...path, k].join('.'))}</small>}
         </div>
       ) : (
         <fieldset key={[...path, k].join('.')} style={{ gridColumn: '1 / -1', border: '1px solid var(--line-soft)', padding: 12, borderRadius: 8 }}>
@@ -227,6 +228,9 @@ function PricingSettings({ staff }: { staff: StaffUser }) {
       setCfg(config); setMsg(`Saved as pricing version ${config.version}. New estimates use it right away.`);
     } catch (e) { setMsg(friendlyAuthError(e)); } finally { setBusy(false); }
   }
+  const changed: string[] = [];
+  const walk = (t: Tree, path: string[] = []) => { for (const [k, v] of Object.entries(t)) { if (k === 'version' || k === 'priorityPct') continue; if (typeof v === 'number') { if (startingPrice([...path, k].join('.')) !== v) changed.push(LABELS[k] ?? k); } else walk(v, [...path, k]); } };
+  walk(cfg as unknown as Tree);
   const sample = estimatePrice(['interior'], { int_rooms: '3', int_size: 'Medium (bedroom)', int_surfaces: ['Walls', 'Ceilings'] }, false, cfg);
 
   return (
@@ -235,6 +239,11 @@ function PricingSettings({ staff }: { staff: StaffUser }) {
       <p className="muted" style={{ marginBottom: 14 }}>
         Customers see a range based on these numbers. Check the Estimates → Accuracy tab: if estimates keep coming in low or high, adjust here.
         Example with these numbers: 3 medium bedrooms, walls and ceilings = {`$${sample.low.toLocaleString()}–$${sample.high.toLocaleString()}`}.
+      </p>
+      <p style={{ marginBottom: 14 }}>
+        {changed.length === 0
+          ? 'You’re using the starting prices (lowered on 17 Dec 2026).'
+          : `${changed.length} price${changed.length === 1 ? ' is' : 's are'} your own (marked “Your price” below); the rest are the starting prices.`}
       </p>
       {fields(cfg as unknown as Tree)}
       <div className={styles.row} style={{ marginTop: 14 }}>

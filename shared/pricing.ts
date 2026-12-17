@@ -4,7 +4,7 @@
 // Deliberately simple: a base price per project type from the customer's answers, a few
 // percentage adjustments, then a range around the total. Every number lives in PricingConfig, so
 // the owner can tune it on the dashboard's Pricing page as real quotes come in. Rates approved by
-// the owner on 2026-12-09 ("we can use those prices for now").
+// the owner on 2026-12-09 ("we can use those prices for now"), lowered 2026-12-17.
 
 import { asList, type ProjectType } from './estimateQuestions';
 import { fenceFinish } from './recommend';
@@ -63,17 +63,20 @@ export type PricingConfig = {
   fence: { paintPerFoot: number; solidStainPerFoot: number; semiStainPerFoot: number; sealerPerFoot: number; bothSidesPct: number; tallPct: number; weatheredPct: number; peelingPct: number };
 };
 
+// Starting prices, lowered about 12-15% with a narrower range and a $450 minimum (owner approved
+// 2026-12-17: "lower and simplify pricing"). The previous starting prices are kept in
+// PREVIOUS_STARTING_PRICES so a saved price list that still holds one moves to the new price.
 export const DEFAULT_PRICING: PricingConfig = {
   version: 1,
-  spreadPct: 15,
-  minimum: 500,
+  spreadPct: 12,
+  minimum: 450,
   priorityPct: 10,
   interior: {
-    room: { small: 400, medium: 550, large: 750 },
-    ceilingPerRoom: 150,
-    trimPerRoom: 125,
-    doorPerRoom: 90,
-    closetPerRoom: 75,
+    room: { small: 350, medium: 475, large: 650 },
+    ceilingPerRoom: 125,
+    trimPerRoom: 110,
+    doorPerRoom: 75,
+    closetPerRoom: 60,
     moveFurniturePerRoom: 50,
     heightPct: { nine: 10, ten: 20, vaulted: 30, veryTall: 45 },
     conditionPct: { sanding: 5, minor: 10, patching: 15, significant: 25 },
@@ -81,7 +84,7 @@ export const DEFAULT_PRICING: PricingConfig = {
     lightToDarkPct: 10,
   },
   exterior: {
-    base: { one: 4500, cape: 5500, two: 7500, three: 10500 },
+    base: { one: 3900, cape: 4800, two: 6500, three: 9200 },
     sizePct: { small: -20, large: 30, veryLarge: 60 },
     shinglePct: 15,
     vinylPct: -10,
@@ -91,16 +94,16 @@ export const DEFAULT_PRICING: PricingConfig = {
     mildewWash: 300,
     trimOnlyPct: 35,
     sidingOnlyPct: 80,
-    doors: 200,
-    shutters: 400,
-    garageDoor: 250,
-    deckOrPorch: 1200,
+    doors: 175,
+    shutters: 300,
+    garageDoor: 200,
+    deckOrPorch: 1000,
     windows: 0,
     railings: 0,
     accessPct: 5,
   },
   cabinets: {
-    base: { small: 3500, medium: 5500, large: 7500, vanity: 800 },
+    base: { small: 3000, medium: 4700, large: 6400, vanity: 650 },
     stainedPct: 15,
     laminatePct: 20,
     island: 600,
@@ -109,22 +112,46 @@ export const DEFAULT_PRICING: PricingConfig = {
     insideBoxesPct: 25,
     wornPct: 0,
   },
-  trim: { door: 90, roomOfTrim: 250, stainedPct: 25, wornPct: 10, crownPerRoom: 0, wainscotingPerRoom: 0 },
+  trim: { door: 75, roomOfTrim: 210, stainedPct: 25, wornPct: 10, crownPerRoom: 0, wainscotingPerRoom: 0 },
   // Starting rates for Central Massachusetts (owner, 2026-12-16: "autofill the fence and commercial prices
   // with general prices"). Commercial is per square foot of floor space; fences per foot of fence, one
   // side, up to 6 ft tall. bothSidesPct 100 = the second side is the same work again.
-  commercial: { interiorPerSqFt: 2.5, exteriorPerSqFt: 2, repairsPct: 15 },
+  commercial: { interiorPerSqFt: 2.25, exteriorPerSqFt: 1.85, repairsPct: 15 },
   wallpaper: { small: 300, medium: 450, large: 650 },
-  fence: { paintPerFoot: 10, solidStainPerFoot: 8, semiStainPerFoot: 7, sealerPerFoot: 5, bothSidesPct: 100, tallPct: 25, weatheredPct: 15, peelingPct: 30 },
+  fence: { paintPerFoot: 9, solidStainPerFoot: 7, semiStainPerFoot: 6, sealerPerFoot: 4, bothSidesPct: 100, tallPct: 25, weatheredPct: 15, peelingPct: 30 },
 };
+
+/** The starting prices before 2026-12-17, by path. A saved value equal to one of these was never
+ *  changed by the owner, so it takes the new starting price; prices the owner set stay as they are. */
+export const PREVIOUS_STARTING_PRICES: Record<string, number> = {
+  spreadPct: 15, minimum: 500,
+  'interior.room.small': 400, 'interior.room.medium': 550, 'interior.room.large': 750,
+  'interior.ceilingPerRoom': 150, 'interior.trimPerRoom': 125, 'interior.doorPerRoom': 90, 'interior.closetPerRoom': 75,
+  'exterior.base.one': 4500, 'exterior.base.cape': 5500, 'exterior.base.two': 7500, 'exterior.base.three': 10500,
+  'exterior.doors': 200, 'exterior.shutters': 400, 'exterior.garageDoor': 250, 'exterior.deckOrPorch': 1200,
+  'cabinets.base.small': 3500, 'cabinets.base.medium': 5500, 'cabinets.base.large': 7500, 'cabinets.base.vanity': 800,
+  'trim.door': 90, 'trim.roomOfTrim': 250,
+  'commercial.interiorPerSqFt': 2.5, 'commercial.exteriorPerSqFt': 2,
+  'fence.paintPerFoot': 10, 'fence.solidStainPerFoot': 8, 'fence.semiStainPerFoot': 7, 'fence.sealerPerFoot': 5,
+};
+
+/** The starting price at a path such as 'interior.room.small' (undefined for groups). */
+export function startingPrice(path: string): number | undefined {
+  let o: unknown = DEFAULT_PRICING;
+  for (const k of path.split('.')) o = o && typeof o === 'object' ? (o as Record<string, unknown>)[k] : undefined;
+  return typeof o === 'number' ? o : undefined;
+}
 
 /** Saved overrides (from Firestore) on top of the defaults, so a missing field never breaks pricing. */
 export function mergePricing(saved: unknown): PricingConfig {
-  const merge = (base: unknown, over: unknown): unknown => {
-    if (typeof base === 'number') return typeof over === 'number' && Number.isFinite(over) ? over : base;
+  const merge = (base: unknown, over: unknown, path = ''): unknown => {
+    if (typeof base === 'number') {
+      if (typeof over !== 'number' || !Number.isFinite(over)) return base;
+      return PREVIOUS_STARTING_PRICES[path] === over ? base : over; // an untouched old starting price
+    }
     if (base && typeof base === 'object') {
       const o = (over && typeof over === 'object' ? over : {}) as Record<string, unknown>;
-      return Object.fromEntries(Object.entries(base).map(([k, v]) => [k, merge(v, o[k])]));
+      return Object.fromEntries(Object.entries(base).map(([k, v]) => [k, merge(v, o[k], path ? `${path}.${k}` : k)]));
     }
     return base;
   };
