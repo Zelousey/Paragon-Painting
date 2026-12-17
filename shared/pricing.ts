@@ -326,8 +326,23 @@ const roundUp = (n: number) => Math.ceil(n / 50) * 50;
 
 /** The preliminary estimate for a request. Anything whose rate the owner hasn't set is priced after a visit. */
 export function estimatePrice(types: ProjectType[], answers: Answers, priority: boolean, c: PricingConfig = DEFAULT_PRICING): PreliminaryEstimate {
+  return estimateParts([{ types, answers }], priority, c);
+}
+
+/** Several parts priced with the same rules, then one priority charge, minimum and range for the whole
+ *  job (used by walk-throughs: one part per room). A label prefixes that part's lines. */
+export function estimateParts(parts: { label?: string; types: ProjectType[]; answers: Answers }[], priority: boolean, c: PricingConfig = DEFAULT_PRICING): PreliminaryEstimate {
   const lines: EstimateLine[] = [];
   const visit: string[] = [];
+  for (const part of parts) {
+    const start = lines.length;
+    partLines(part.types, part.answers, c, lines, visit);
+    if (part.label) for (let i = start; i < lines.length; i++) lines[i] = { ...lines[i], label: `${part.label}: ${lines[i].label}` };
+  }
+  return finishEstimate(lines, visit, priority, c);
+}
+
+function partLines(types: ProjectType[], answers: Answers, c: PricingConfig, lines: EstimateLine[], visit: string[]) {
   if (types.includes('interior')) interior(answers, c.interior, lines, visit, c.wallpaper);
   if (types.includes('wallpaper')) wallpaperLine(num(answers, 'wp_rooms') || 1, one(answers, 'wp_size'), c.wallpaper, lines, visit, { layers: one(answers, 'wp_layers'), walls: one(answers, 'wp_walls') });
   if (types.includes('exterior')) exterior(answers, c.exterior, lines, visit);
@@ -335,7 +350,9 @@ export function estimatePrice(types: ProjectType[], answers: Answers, priority: 
   if (types.includes('trim')) trimWork(answers, c.trim, lines, visit);
   if (types.includes('commercial')) commercial(answers, c.commercial, lines, visit);
   if (types.includes('other')) fence(answers, c.fence, lines, visit);
+}
 
+function finishEstimate(lines: EstimateLine[], visit: string[], priority: boolean, c: PricingConfig): PreliminaryEstimate {
   let total = lines.reduce((s, l) => s + l.amount, 0);
   const priced = total > 0;
   if (priced && priority) { const p = pct(total, c.priorityPct); lines.push({ label: `Priority scheduling (+${c.priorityPct}%)`, amount: p }); total += p; }

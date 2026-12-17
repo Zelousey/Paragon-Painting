@@ -83,6 +83,7 @@ const NAV: { href: string; label: string; show: (role: string) => boolean }[] = 
   { href: '/admin/leads', label: 'Leads', show: isOwnerRole },
   { href: '/admin/estimates', label: 'Estimates', show: isOwnerRole },
   { href: '/admin/jobs', label: 'Jobs', show: () => true },
+  { href: '/admin/walkthroughs', label: 'Walk-throughs', show: () => true },
   { href: '/admin/photos', label: 'Before & After', show: () => true },
   { href: '/admin/calendar', label: 'Calendar', show: () => true },
   { href: '/admin/checklists', label: 'Checklist templates', show: isOwnerRole },

@@ -263,6 +263,26 @@ service cloud.firestore {
     }
 
     // Reusable checklist templates: all staff can read; office staff create and edit.
+    // Walk-throughs (room maps): office staff create and edit; crew read them for colors and prep.
+    // Prices are never stored here (worked out from settings/pricing when shown to office staff).
+    function validWalkthrough(d) {
+      return d.keys().hasOnly(['title', 'customerName', 'address', 'townSlug', 'leadId', 'jobId', 'customerId', 'propertyId',
+                               'rooms', 'transcript', 'status', 'createdAt', 'createdBy', 'updatedAt', 'updatedBy'])
+        && d.title is string && d.title.size() >= 1 && d.title.size() <= 120
+        && str(d, 'customerName', 100) && str(d, 'address', 200) && str(d, 'townSlug', 40)
+        && d.rooms is list && d.rooms.size() <= 60
+        && str(d, 'transcript', 60000)
+        && d.status in ['draft', 'ready', 'archived']
+        && d.updatedAt == request.time && d.updatedBy == request.auth.uid;
+    }
+    match /walkthroughs/{id} {
+      allow read: if isOffice() || isCrew();
+      allow create: if isOffice() && validWalkthrough(request.resource.data) && request.resource.data.createdBy == request.auth.uid;
+      allow update: if isOffice() && validWalkthrough(request.resource.data)
+        && request.resource.data.createdBy == resource.data.createdBy && request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if role() in ['owner', 'admin'] && staffSignIn();
+    }
+
     match /checklistTemplates/{templateId} {
       allow read: if isAnyStaff();
       allow create, update: if isOffice()
