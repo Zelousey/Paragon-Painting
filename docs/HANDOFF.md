@@ -555,3 +555,17 @@ NEXT_PUBLIC_USE_EMULATORS=1 npx next dev -p 3005   # site against the emulators
   the words used as a nickname.
 - The prompt (`VOICE_INSTRUCTIONS`) holds the rules: trim = baseboards + door trim + windows, "actually"
   = correction, "same as the walls" = that room's wall color, never invent values.
+
+## Walk-throughs part 3: crew room sheet and tablet mode (2026-12-17)
+
+- **Room sheet** (`src/app/admin/walkthrough/RoomSheet.tsx`): rooms by floor with a paint table (surface,
+  color, finish, product, coats), "don't paint", prep and notes; unknown values say "ask". Shown in the
+  job page's **Rooms** section (crew included, no prices) and printable at `/admin/walkthrough/sheet?id=`
+  (print hides the dashboard menu and buttons).
+- A walk-through started from a request before the job existed is found through the job's `leadId`
+  (`findWalkthroughForJob`) and linked to the job (`jobId`) the first time office staff open it from the job.
+- **Tablet mode** (`/admin/tablet`): full-screen cream tiles. Office: New walk-through, Saved walk-throughs,
+  Customers & requests, Today & schedule, Jobs. Crew: Today, Jobs, Room sheets, Before & after. Recent
+  walk-throughs underneath. On a touch screen of 600 px or more, Today offers it; "Open this on start"
+  (per device, `paragon.tabletMode` in localStorage) goes straight there; "Full dashboard" skips it for the
+  rest of the visit. Customer rating comes with the reviews stage.

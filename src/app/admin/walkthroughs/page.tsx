@@ -27,6 +27,8 @@ function List({ staff }: { staff: StaffUser }) {
   const [name, setName] = useState('');
   const [address, setAddress] = useState('');
   const [busy, setBusy] = useState(false);
+  // From tablet mode's "New walk-through": ready to type the customer's name.
+  useEffect(() => { if (new URLSearchParams(window.location.search).get('new') === '1') document.querySelector<HTMLInputElement>('input[aria-label="Customer name"]')?.focus(); }, []);
 
   useEffect(() => onSnapshot(query(collection(firebase().db, 'walkthroughs'), orderBy('updatedAt', 'desc'), limit(100)),
     (s) => setRows(s.docs.map((d) => ({ ...(d.data() as Omit<Row, 'id'>), id: d.id })).filter((r) => r.status !== 'archived')),

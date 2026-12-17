@@ -94,7 +94,8 @@ until there's a domain name.
 | No duplicates | Works | Adding a room that already exists by name or nickname is blocked; a renamed room keeps its old name as a nickname. |
 | Estimate from rooms | Works | Uses your Pricing page rules, the same as the website estimate. |
 | Voice walk-through | Works (needs a real try) | Tap the microphone and talk like you would to the crew. Every few seconds what you said becomes proposed changes under "To confirm" (one card per room, with "from → to" when it changes something). Tap ✓ to apply, ✕ to drop, or "Apply all". When it isn't sure which room you mean, it asks. Works in Chrome on Android and Safari on iPad; you can also type. Uses Gemini in your Google project (well under a cent per walk-through). |
-| Crew room sheet | Next | Crew can already open the room map (read only). |
+| Crew room sheet | Works | On each job (Rooms): colors, finishes, coats, what not to paint, prep and notes for every room, with "ask" where something isn't decided. Print room sheet for paper. No prices. |
+| Tablet mode | Works | Big tiles for the field (Dashboard → Tablet mode, or offered on a tablet). Tick "Open this on start" so the tablet always opens there. |
 
 ## E. Staff dashboard (Staff role)
 

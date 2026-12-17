@@ -12,3 +12,15 @@ export function newWalkthroughDoc(base: Partial<Walkthrough>, uid: string) {
   };
 }
 
+
+/** The walk-through for a job: linked to the job, or to the lead the job came from. */
+export async function findWalkthroughForJob(job: { id: string; leadId: string | null }) {
+  const { collection, getDocs, limit, query, where } = await import('firebase/firestore');
+  const { firebase } = await import('./firebase');
+  const db = firebase().db;
+  const byJob = await getDocs(query(collection(db, 'walkthroughs'), where('jobId', '==', job.id), limit(1)));
+  if (!byJob.empty) return { id: byJob.docs[0].id, linked: true };
+  if (!job.leadId) return null;
+  const byLead = await getDocs(query(collection(db, 'walkthroughs'), where('leadId', '==', job.leadId), limit(1)));
+  return byLead.empty ? null : { id: byLead.docs[0].id, linked: false };
+}
