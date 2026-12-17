@@ -69,7 +69,7 @@ jobs:
         if: ${{ !cancelled() }}
         run: |
           gcloud auth activate-service-account --key-file="$GOOGLE_APPLICATION_CREDENTIALS" --quiet
-          for s in submitestimate claimowner setstaffrole markportalsession estimatefollowup savemailsettings mailstatus makeoverphoto sendsignincode verifysignincode photorequestaction addestimatephotos staffinvites acceptinvite runphotoreminders walkthroughparse; do
+          for s in submitestimate claimowner setstaffrole markportalsession estimatefollowup savemailsettings mailstatus makeoverphoto sendsignincode verifysignincode photorequestaction addestimatephotos staffinvites acceptinvite runphotoreminders walkthroughparse submitrating reviewinfo submitreview moderatereview; do
             if gcloud run services add-iam-policy-binding "$s" --region us-east1 --project paragon-611c8 \
               --member=allUsers --role=roles/run.invoker --quiet >/dev/null; then echo "public invoker set on $s"
             else echo "::error::Could not make $s callable from the website"; failed=1; fi

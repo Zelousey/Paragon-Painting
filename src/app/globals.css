@@ -199,3 +199,12 @@ button img, .btn img, [role='radio'] img, [role='checkbox'] img, a img { -webkit
 @media print {
   .no-print, header[role='banner'], footer, nav[aria-label='Dashboard'], [data-no-print] { display: none !important; }
 }
+
+/* Colour pickers: a plain rounded swatch everywhere (iPhone Safari otherwise draws a rainbow ring). */
+input[type='color'] {
+  -webkit-appearance: none; appearance: none; inline-size: 56px; block-size: 40px; padding: 3px; cursor: pointer;
+  border: 1px solid var(--line, #ccc); border-radius: 10px; background: var(--surface, #fff);
+}
+input[type='color']::-webkit-color-swatch-wrapper { padding: 0; }
+input[type='color']::-webkit-color-swatch { border: 0; border-radius: 7px; }
+input[type='color']::-moz-color-swatch { border: 0; border-radius: 7px; }

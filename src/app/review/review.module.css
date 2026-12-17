@@ -1,0 +1,7 @@
+.stars { display: flex; gap: 6px; }
+.star { width: 56px; height: 56px; font-size: 2.6rem; line-height: 1; border: 0; background: transparent; color: var(--line, #ccc); cursor: pointer; border-radius: 12px; }
+.star[data-on='true'] { color: #e0a43a; }
+.star:focus-visible { outline: 3px solid var(--accent, #2b4f7a); }
+.consent { display: flex; gap: 12px; align-items: flex-start; }
+.consent input { width: 24px; height: 24px; flex: none; margin-top: 2px; }
+.error { color: #b3261e; }

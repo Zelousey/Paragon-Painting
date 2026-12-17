@@ -7,3 +7,4 @@ export { sendSignInCode, verifySignInCode } from './signInCode';
 export { runPhotoReminders, photoRequestAction, addEstimatePhotos } from './photoRequests';
 export { staffInvites, acceptInvite } from './invites';
 export { walkthroughParse } from './walkthrough';
+export { submitRating, reviewInfo, submitReview, moderateReview } from './reviews';

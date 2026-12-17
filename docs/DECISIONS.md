@@ -80,6 +80,7 @@
 | 2026-12-17 | Living-room (couch) photo only under Our Work; estimate page opens on a cream screen with the logo (no flash of the page bottom); microphone allowed for voice notes | |
 | 2026-12-17 | **Lower, simpler prices** (owner approved): about 12–15% lower, range ±12% (was ±15%), minimum $450 (was $500). E.g. medium room $475 (was $550), 2-story exterior $6,500 (was $7,500), medium kitchen cabinets $4,700 (was $5,500), fence paint $9/ft, commercial inside $2.25/sq ft | Saved old starting prices move to the new ones; the owner's own prices stay |
 | 2026-12-17 | **Voice walk-through** (owner brief): built in 3 parts. Speech-to-text from the tablet's browser (Android Chrome and iPad Safari, both used); Gemini in our own Google project turns speech into proposed changes the owner confirms; rooms have official names plus nicknames; prices only from the existing rules | Part 1: room map, data, estimate |
+| 2026-12-17 | **Ratings and reviews**: rating on a staff tablet (stars, optional email), opt-in emailed link to write a review, owner approval; the website shows only approved reviews the customer agreed to, with first name, last initial and town | No review is ever invented or shown without approval |
 
 ## Still open
 - Domain name (check availability; short and spellable matters more than including "network")

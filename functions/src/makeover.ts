@@ -5,11 +5,12 @@ import { GoogleGenAI, Modality } from '@google/genai';
 import { db, FieldValue } from './admin';
 import { checkMakeover, makeoverPrompt, makeoverRefusal, mergeMakeover, type MakeoverUsage } from '../../shared/makeover';
 import { emailKey, sessionEmail } from './signInCode';
+import { IMAGE_MODELS, withModel } from './gemini';
 
 // The image model and where it runs (Vertex AI, billed to the Firebase project's Google Cloud account;
 // no API key: the function's own service account signs the call). "fake" returns the photo unchanged,
 // for the local emulators and tests.
-const MODEL = defineString('MAKEOVER_MODEL', { default: 'gemini-2.5-flash-image' });
+const MODEL = defineString('MAKEOVER_MODEL', { default: 'gemini-3.1-flash-image' });
 const LOCATION = defineString('MAKEOVER_LOCATION', { default: 'global' });
 const STAFF = ['owner', 'admin', 'estimator', 'crew'];
 
@@ -74,18 +75,18 @@ export const makeoverPhoto = onCall(
       const project = process.env.GCLOUD_PROJECT ?? process.env.GOOGLE_CLOUD_PROJECT;
       const ai = new GoogleGenAI({ vertexai: true, project, location: LOCATION.value() });
       const t0 = Date.now();
-      const res = await ai.models.generateContent({
-        model: MODEL.value(),
+      const { result: res, model } = await withModel('makeover', [MODEL.value(), ...IMAGE_MODELS], (m) => ai.models.generateContent({
+        model: m,
         contents: [{ role: 'user', parts: [{ inlineData: { mimeType: r.mime, data: r.image } }, { text: makeoverPrompt(r) }] }],
         config: { responseModalities: [Modality.IMAGE, Modality.TEXT], temperature: 0.4 },
-      });
+      }));
       const img = res.candidates?.[0]?.content?.parts?.find((p) => p.inlineData?.data)?.inlineData;
       if (!img?.data) {
         logger.warn('makeover: no image returned', { finish: res.candidates?.[0]?.finishReason, text: res.text?.slice(0, 200) });
         throw new HttpsError('unavailable', 'We couldn’t make a new look from that photo. Try another photo, or fewer parts at once.');
       }
-      logger.info('makeover done', { ms: Date.now() - t0, scene: r.scene, parts: r.choices.map((c) => c.part) });
-      return { image: img.data, mime: img.mimeType ?? 'image/png', model: MODEL.value(), left };
+      logger.info('makeover done', { model, ms: Date.now() - t0, scene: r.scene, parts: r.choices.map((c) => c.part) });
+      return { image: img.data, mime: img.mimeType ?? 'image/png', model, left };
     } catch (e) {
       await giveBack().catch(() => undefined);
       if (e instanceof HttpsError) throw e;

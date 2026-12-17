@@ -3,6 +3,8 @@ import { mainPhone } from '@/content/site';
 import { BeforeAfter } from '@/components/BeforeAfter';
 import { IconArrow, IconCalc, IconHouse, IconPhone, serviceIcon } from '@/components/Icons';
 import { getShowcaseProjects } from '@/lib/publicProjects';
+import { getPublicReviews } from '@/lib/publicReviews';
+import { ReviewsSection } from '@/components/Reviews';
 import { ServiceAreaMap } from '@/components/ServiceAreaMap';
 import { towns } from '@/content/towns';
 import { PORTFOLIO_NOTE } from '@/content/site';
@@ -24,7 +26,7 @@ const strip = [
 ];
 
 export default async function Home() {
-  const projects = await getShowcaseProjects();
+  const [projects, reviews] = await Promise.all([getShowcaseProjects(), getPublicReviews()]);
   // The owner's real before/after photos: the chosen three first, then featured ones.
   const pick = (slug: string) => HOME_WORK_SLUGS.indexOf(slug) === -1 ? 99 : HOME_WORK_SLUGS.indexOf(slug);
   const pairs = projects
@@ -93,6 +95,8 @@ export default async function Home() {
           <p className={styles.growing}>{PORTFOLIO_NOTE}</p>
         </div>
       </section>
+
+      <ReviewsSection reviews={reviews} />
 
       <section data-reveal className={styles.colorSec} aria-labelledby="color-h">
         <div className={`wrap ${styles.colorGrid}`}>

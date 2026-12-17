@@ -73,7 +73,7 @@ export function ThemeSettings({ uid }: { uid: string }) {
               <div className="field" key={k}>
                 <label htmlFor={`th-${k}`}>{LABELS[k]}</label>
                 <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                  <input id={`th-${k}`} type="color" value={custom.colors[k]} onChange={(e) => setCustom({ ...custom, colors: { ...custom.colors, [k]: e.target.value } })} style={{ width: 56, height: 40, padding: 2 }} />
+                  <input id={`th-${k}`} type="color" value={custom.colors[k]} onChange={(e) => setCustom({ ...custom, colors: { ...custom.colors, [k]: e.target.value } })} />
                   <code>{custom.colors[k]}</code>
                   {k === 'blue' && custom.colors.blue !== LOGO_BLUE && <button className="btn" style={{ minHeight: 34 }} onClick={() => setCustom({ ...custom, colors: { ...custom.colors, blue: LOGO_BLUE } })}>Logo blue</button>}
                 </div>

@@ -1,0 +1,33 @@
+.page {
+  min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; padding: 72px 18px 28px; position: relative;
+  background: #2b2a26 url('/projects/office-accent-walls/after-1.webp') center / cover no-repeat; color: #2b2a26;
+}
+.page::before { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(40, 30, 15, 0.15), rgba(40, 30, 15, 0.35)); }
+.staffBar { position: absolute; top: 12px; left: 12px; right: 12px; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; z-index: 1; font-size: 0.9rem; }
+.staffBar label { display: inline-flex; align-items: center; white-space: nowrap; }
+.staffBar a, .staffBar label { color: #fff; background: rgba(30, 24, 14, 0.45); padding: 8px 14px; border-radius: 999px; text-decoration: none; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+.staffBar select { margin-left: 6px; max-width: 46vw; min-height: 32px; }
+.panel {
+  position: relative; z-index: 1; width: min(560px, 100%); padding: clamp(22px, 4vw, 40px); border-radius: 28px; text-align: center;
+  background: rgba(250, 246, 238, 0.72); border: 1px solid rgba(255, 255, 255, 0.85); box-shadow: 0 30px 80px rgba(20, 14, 5, 0.35);
+  -webkit-backdrop-filter: blur(22px) saturate(1.2); backdrop-filter: blur(22px) saturate(1.2);
+}
+.brand { margin: 0; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; font-size: 0.85rem; color: #2b4f7a; }
+.panel h1 { margin: 6px 0 10px; font-size: clamp(2rem, 6vw, 2.8rem); }
+.stars { display: flex; justify-content: center; gap: clamp(4px, 1.5vw, 12px); }
+.star { width: clamp(54px, 13vw, 76px); height: clamp(54px, 13vw, 76px); font-size: clamp(2.4rem, 9vw, 3.6rem); line-height: 1; border: 0; background: transparent; color: rgba(60, 50, 30, 0.25); cursor: pointer; border-radius: 16px; transition: transform 120ms ease, color 120ms ease; }
+.star[data-on='true'] { color: #e0a43a; }
+.star:active { transform: scale(0.9); }
+.star:focus-visible { outline: 3px solid #2b4f7a; }
+.word { margin: 4px 0 18px; min-height: 1.4em; font-weight: 700; color: #6d685c; }
+.fields { display: grid; gap: 10px; }
+.fields input { min-height: 54px; font-size: 1.1rem; border-radius: 14px; border: 1px solid rgba(60, 50, 30, 0.18); padding: 0 16px; background: rgba(255, 255, 255, 0.85); }
+.optin { display: flex; gap: 12px; align-items: center; text-align: left; margin: 14px 0 4px; min-height: 48px; }
+.optin input { width: 26px; height: 26px; flex: none; }
+.optin input:disabled + span { opacity: 0.5; }
+.primary { margin-top: 16px; width: 100%; min-height: 60px; border: 0; border-radius: 999px; background: #2b4f7a; color: #fff; font: inherit; font-weight: 700; font-size: 1.2rem; cursor: pointer; }
+.primary:disabled { opacity: 0.45; cursor: default; }
+.small { margin: 12px 0 0; font-size: 0.88rem; color: #6d685c; }
+.error { color: #a33; }
+.thanks p { font-size: 1.15rem; }
+@media (prefers-reduced-motion: reduce) { .star { transition: none; } }

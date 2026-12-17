@@ -97,6 +97,15 @@ until there's a domain name.
 | Crew room sheet | Works | On each job (Rooms): colors, finishes, coats, what not to paint, prep and notes for every room, with "ask" where something isn't decided. Print room sheet for paper. No prices. |
 | Tablet mode | Works | Big tiles for the field (Dashboard → Tablet mode, or offered on a tablet). Tick "Open this on start" so the tablet always opens there. |
 
+## D3. Ratings and reviews
+
+| Feature | Status | Notes |
+|---|---|---|
+| Customer rating on the tablet | Works | Tablet mode → Customer rating (or the button on a job). Stars, optional name and email, optional link to write a review. Never required. |
+| Review page | Works (email needs the mailbox set up) | From the emailed link, no account. The customer chooses whether it may appear on the website. |
+| Approving reviews | Works | Dashboard → Reviews: approve for the website (only with the customer's OK) or hide. You get an email for each new review. |
+| Reviews on the website | Works | "What customers say" on the home page and a Reviews page, approved reviews only. Hidden until the first one is approved. |
+
 ## E. Staff dashboard (Staff role)
 
 | Feature | Status | Notes |

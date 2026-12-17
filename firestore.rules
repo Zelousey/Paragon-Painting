@@ -324,6 +324,9 @@ service cloud.firestore {
       allow create, update: if isEditor() && validProject(request.resource.data);
       allow delete: if isEditor();
     }
+    // Reviews: written only by the functions (rating on a staff tablet, review by emailed link, owner
+    // approval). The private copy holds the customer's email; the public copy only what they agreed to show.
+    match /reviews/{id}        { allow read: if isOffice(); allow write: if false; }
     match /publicReviews/{id}  { allow read: if true; allow write: if false; }
   }
 }
