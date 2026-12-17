@@ -98,7 +98,8 @@ describe('when it isn’t sure, it asks', () => {
   });
   it('a room name nobody has used asks “new room or one of these?”, and remembers the answer as a nickname', () => {
     const [q] = toProposals(rooms, [op({ action: 'update', spoken: 'the den', surface: 'walls', color: 'Tan' })]);
-    expect(q.question!.options[0]).toMatchObject({ addNew: 'The Den' });
+    expect(q.question!.options.find((o) => o.addNew)).toMatchObject({ addNew: 'The Den' });
+    expect(q.question!.options.find((o) => o.addExtra)).toMatchObject({ addExtra: 'The Den' });
     const [p] = answerQuestion(rooms, q.question!, { roomId: 'kitchen' });
     const after = acceptAll(rooms, [p]);
     expect(after[2]).toMatchObject({ aliases: ['the den'] });
@@ -174,5 +175,46 @@ describe('talking through the whole job', () => {
   });
   it('the AI is told a recording covers many rooms', () => {
     expect(voicePrompt([], '', '', 'x')).toContain('WHOLE house in one go');
+  });
+});
+
+describe('extras and add-ons (the basement door)', () => {
+  it('an add-on becomes an extra, not a question', async () => {
+    const ps = toProposals([room('Kitchen')], [
+      op({ action: 'add_room', newName: 'Basement Door', extra: true, heard: 'also the basement door' }),
+      op({ action: 'update', spoken: 'basement door', surface: 'doors', color: 'White', sheen: 'Semi-gloss' }),
+    ]);
+    const { groupProposals } = await import('../shared/walkthroughVoice');
+    const g = groupProposals(ps);
+    expect(g.map((p) => p.title)).toEqual(['New extra: Basement Door']);
+    const after = acceptAll([room('Kitchen')], g);
+    expect(after[1]).toMatchObject({ name: 'Basement Door', extra: true });
+    expect(after[1].surfaces.doors).toMatchObject({ include: true, color: 'White', sheen: 'Semi-gloss' });
+    const { roomStatus, estimateWalkthrough } = await import('../shared/walkthrough');
+    expect(roomStatus(after[1])).toBe('ready'); // no room size needed for an extra
+    const { DEFAULT_PRICING } = await import('../shared/pricing');
+    expect(estimateWalkthrough([after[1]], DEFAULT_PRICING).lines[0]).toMatchObject({ label: 'Basement Door: Interior: 1 room (doors)', amount: DEFAULT_PRICING.interior.doorPerRoom });
+  });
+  it('“which room?” always lists every room plus “Add as an extra” and “New room”', () => {
+    const rooms = [room('Kitchen'), room('Living Room')];
+    const [q] = toProposals(rooms, [op({ action: 'update', surface: 'doors', color: 'White', heard: 'paint the basement door white' })]);
+    expect(q.question!.options.map((o) => o.label)).toEqual(['Kitchen', 'Living Room', 'Add as an extra: Doors', 'New room: Doors']);
+    const [q2] = toProposals(rooms, [op({ action: 'update', spoken: 'basement door', surface: 'doors', color: 'White' })]);
+    expect(q2.question!.options.map((o) => o.label)).toEqual(['Kitchen', 'Living Room', 'Add as an extra: Basement Door', 'New room: Basement Door']);
+    const [p] = answerQuestion(rooms, q2.question!, q2.question!.options[2]);
+    const after = acceptAll(rooms, [p]);
+    expect(after[2]).toMatchObject({ name: 'Basement Door', extra: true });
+    expect(after[2].surfaces.doors?.color).toBe('White');
+  });
+  it('even with no rooms yet, a question has choices', () => {
+    const [q] = toProposals([], [op({ action: 'update', spoken: 'basement door', surface: 'doors', color: 'White' })]);
+    expect(q.question!.options.map((o) => o.label)).toEqual(['Add as an extra: Basement Door', 'New room: Basement Door']);
+  });
+  it('the AI’s own question gets every room and “a separate extra” when it gave no choices', () => {
+    const [q] = toProposals([room('Kitchen')], [op({ action: 'ask', question: 'Which room does the basement door belong to?' })]);
+    expect(q.question!.options.map((o) => o.label)).toEqual(['Kitchen', 'A separate extra (not in a room)']);
+  });
+  it('the AI is told about extras', () => {
+    expect(voicePrompt([], '', '', 'x')).toContain('EXTRAS');
   });
 });

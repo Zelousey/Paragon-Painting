@@ -137,18 +137,21 @@ function RoomMap({ id, staff }: { id: string; staff: StaffUser }) {
   if (error && !w) return <div className={styles.page}><p role="alert">{error}</p><Link href="/admin/walkthroughs">← Walk-throughs</Link></div>;
   if (!w) return <RollerLoader label="Loading the room map" />;
 
-  const addRoom = (name: string) => {
+  const addRoom = (name: string, extra = false) => {
     const n = name.trim();
     if (!n) return;
     if (nameTaken(w.rooms, n)) { const m = findRooms(w.rooms, n)[0]; return setAddMsg(m && m.name.toLowerCase() !== n.toLowerCase() ? `“${n}” is already on the map: it’s the ${m.name}.` : `“${n}” is already on the map.`); }
     if (w.rooms.length >= MAX_ROOMS) return setAddMsg(`A walk-through holds up to ${MAX_ROOMS} rooms.`);
-    const r = newRoom(n, w.rooms.length);
+    const r = { ...newRoom(n, w.rooms.length), ...(extra ? { extra: true } : {}) };
+    // An extra with a door in its name is a door to paint.
+    if (extra && /door/i.test(n)) r.surfaces = { doors: { include: true, color: '', product: '', sheen: '', coats: null } };
     change((rooms) => [...rooms, r]);
     setNewName(''); setAddMsg('');
     setOpen(r.id);
   };
 
-  const floors = [...new Set(w.rooms.map((r) => r.floor || ''))].sort(floorSort);
+  const floors = [...new Set(w.rooms.filter((r) => !r.extra).map((r) => r.floor || ''))].sort(floorSort);
+  const extras = w.rooms.filter((r) => r.extra);
   const est = office && pricing ? estimateWalkthrough(w.rooms, pricing) : null;
   const notes = office ? unpriced(w.rooms) : [];
   const current = w.rooms.find((r) => r.id === open) ?? null;
@@ -171,8 +174,9 @@ function RoomMap({ id, staff }: { id: string; staff: StaffUser }) {
           <span className={styles.label} style={{ margin: 0 }}>Add a room</span>
           {COMMON.filter((n) => !nameTaken(w.rooms, n)).slice(0, 8).map((n) => <button key={n} type="button" className={styles.chip} onClick={() => addRoom(n)}>+ {n}</button>)}
           <form onSubmit={(e) => { e.preventDefault(); addRoom(newName); }} style={{ display: 'flex', gap: 8, flex: '1 1 260px' }}>
-            <input aria-label="Room name" placeholder="Another room, e.g. Sunroom" value={newName} onChange={(e) => setNewName(e.target.value)} maxLength={60} />
-            <button className="btn btn-primary" disabled={!newName.trim()}>Add</button>
+            <input aria-label="Room name" placeholder="Another room, or an extra like Basement door" value={newName} onChange={(e) => setNewName(e.target.value)} maxLength={60} />
+            <button className="btn btn-primary" disabled={!newName.trim()}>Add room</button>
+            <button type="button" className={styles.chip} disabled={!newName.trim()} onClick={() => addRoom(newName, true)}>Add as extra</button>
           </form>
           {addMsg && <p className={styles.error} role="alert" style={{ width: '100%', margin: 0 }}>{addMsg}</p>}
         </div>
@@ -184,10 +188,17 @@ function RoomMap({ id, staff }: { id: string; staff: StaffUser }) {
         <section key={f || 'none'} aria-label={f || 'Floor not set'}>
           <div className={styles.floor}><h2>{f || 'Floor not set'}</h2></div>
           <div className={styles.grid}>
-            {w.rooms.filter((r) => (r.floor || '') === f).map((r) => <RoomCard key={r.id} r={r} onOpen={() => setOpen(r.id)} />)}
+            {w.rooms.filter((r) => !r.extra && (r.floor || '') === f).map((r) => <RoomCard key={r.id} r={r} onOpen={() => setOpen(r.id)} />)}
           </div>
         </section>
       ))}
+
+      {extras.length > 0 && (
+        <section aria-label="Extras and add-ons">
+          <div className={styles.floor}><h2>Extras &amp; add-ons</h2><span className={styles.aka}>Not in a room: doors, railings and the like</span></div>
+          <div className={styles.grid}>{extras.map((r) => <RoomCard key={r.id} r={r} onOpen={() => setOpen(r.id)} />)}</div>
+        </section>
+      )}
 
       {est && w.rooms.length > 0 && (
         <section className={`${styles.glass} ${styles.estimate}`} aria-label="Estimate">

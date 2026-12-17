@@ -11,15 +11,22 @@ const PREP_LABEL = Object.fromEntries(PREP.map((p) => [p.id, p.label]));
 
 export function RoomSheet({ rooms }: { rooms: Room[] }) {
   if (!rooms.length) return <p className="muted">No rooms on the walk-through yet.</p>;
-  const floors = [...new Set(rooms.map((r) => r.floor || ''))].sort((a, b) => floorRank(a) - floorRank(b));
+  const floors = [...new Set(rooms.filter((r) => !r.extra).map((r) => r.floor || ''))].sort((a, b) => floorRank(a) - floorRank(b));
+  const extras = rooms.filter((r) => r.extra);
   return (
     <div className={styles.sheet}>
       {floors.map((f) => (
         <section key={f || 'none'} className={styles.floor}>
           <h3 className={styles.floorName}>{f || 'Floor not set'}</h3>
-          {rooms.filter((r) => (r.floor || '') === f).map((r) => <RoomBlock key={r.id} r={r} />)}
+          {rooms.filter((r) => !r.extra && (r.floor || '') === f).map((r) => <RoomBlock key={r.id} r={r} />)}
         </section>
       ))}
+      {extras.length > 0 && (
+        <section className={styles.floor}>
+          <h3 className={styles.floorName}>Extras &amp; add-ons</h3>
+          {extras.map((r) => <RoomBlock key={r.id} r={r} />)}
+        </section>
+      )}
     </div>
   );
 }

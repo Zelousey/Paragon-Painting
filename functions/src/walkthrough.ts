@@ -24,7 +24,7 @@ const SCHEMA = {
         type: Type.OBJECT,
         properties: {
           action: { type: Type.STRING, enum: [...ACTIONS] },
-          room: str, spoken: str, newName: str, aliases: { type: Type.ARRAY, items: str }, allRooms: { type: Type.BOOLEAN },
+          room: str, spoken: str, newName: str, aliases: { type: Type.ARRAY, items: str }, allRooms: { type: Type.BOOLEAN }, extra: { type: Type.BOOLEAN },
           floor: str, location: str, size: str, height: str, measurements: str,
           surface: str, include: str, color: str, product: str, sheen: str, coats: { type: Type.INTEGER },
           prepAdd: { type: Type.ARRAY, items: str }, prepRemove: { type: Type.ARRAY, items: str },
@@ -47,7 +47,7 @@ function cleanRooms(raw: unknown): Room[] {
     const s = (v: unknown, n: number) => (typeof v === 'string' ? v.slice(0, n) : '');
     const room = newRoom(s(o.name, 60) || `Room ${i + 1}`, i, s(o.id, 20) || `r${i}`);
     room.aliases = Array.isArray(o.aliases) ? o.aliases.map((a) => s(a, 40)).filter(Boolean).slice(0, 12) : [];
-    room.floor = s(o.floor, 30); room.size = s(o.size, 10);
+    room.floor = s(o.floor, 30); room.size = s(o.size, 10); if (o.extra === true) room.extra = true;
     room.prep = Array.isArray(o.prep) ? (o.prep.map((p) => s(p, 20)).filter(Boolean).slice(0, 10) as Room['prep']) : [];
     if (o.surfaces && typeof o.surfaces === 'object') {
       for (const [k, v] of Object.entries(o.surfaces as Record<string, unknown>).slice(0, 12)) {
@@ -76,6 +76,7 @@ export const walkthroughParse = onCall(
     const text = typeof d.text === 'string' ? d.text.trim().slice(0, 6000) : '';
     const recent = typeof d.recent === 'string' ? d.recent.slice(-2000) : '';
     const lastRoom = typeof d.lastRoom === 'string' ? d.lastRoom.slice(0, 20) : '';
+    const hint = typeof d.hint === 'string' ? d.hint.replace(/[\u0000-\u001f]/g, ' ').slice(0, 80) : '';
     if (!id || !text) throw new HttpsError('invalid-argument', 'Nothing to understand yet.');
     if (!(await db.doc(`walkthroughs/${id}`).get()).exists) throw new HttpsError('not-found', 'That walk-through was not found.');
     await takeDailyQuota('walkthrough', [req.auth.uid], 600).catch((e) => {
@@ -95,7 +96,7 @@ export const walkthroughParse = onCall(
       const t0 = Date.now();
       const { result: res, model } = await withModel('walkthrough', [MODEL.value(), ...TEXT_MODELS], (m) => ai.models.generateContent({
         model: m,
-        contents: [{ role: 'user', parts: [{ text: voicePrompt(rooms, recent, lastRoom, text) }] }],
+        contents: [{ role: 'user', parts: [{ text: voicePrompt(rooms, recent, lastRoom, text, hint) }] }],
         config: { responseMimeType: 'application/json', responseSchema: SCHEMA, temperature: 0.1, maxOutputTokens: 16384 },
       }));
       let parsed: unknown = [];

@@ -20,6 +20,7 @@ export type VoiceOp = {
   newName: string; // add_room: the official name; rename: the new name
   aliases: string[]; // nicknames to add
   allRooms: boolean; // "all ceilings are white"
+  extra: boolean; // add_room: an add-on that isn't a room (basement door, railing, shed)
   floor: string; location: string; size: string; height: string; measurements: string;
   surface: SurfaceId | ''; include: 'yes' | 'no' | ''; color: string; product: string; sheen: string; coats: number;
   prepAdd: PrepId[]; prepRemove: PrepId[];
@@ -48,7 +49,7 @@ export function sanitizeOps(raw: unknown): VoiceOp[] {
     out.push({
       action,
       room: S(o.room, 20), spoken: S(o.spoken, 60), newName: S(o.newName, 60), aliases: strs(o.aliases, 6, 40),
-      allRooms: o.allRooms === true,
+      allRooms: o.allRooms === true, extra: o.extra === true,
       floor: S(o.floor, 30), location: S(o.location, 80), size: caseOf(o.size, SIZES), height: caseOf(o.height, HEIGHTS), measurements: S(o.measurements, 80),
       surface: oneOf(o.surface, SURFACE_IDS), include: oneOf(o.include, ['yes', 'no'] as const),
       color: S(o.color, 80), product: S(o.product, 80), sheen: caseOf(o.sheen, SHEENS), coats: Number.isInteger(coats) && coats >= 1 && coats <= 4 ? coats : 0,
@@ -71,6 +72,9 @@ export type Edit =
   | { kind: 'alias'; add: string[]; label: string }
   | { kind: 'note'; field: NoteField; text: string; label: string };
 
+/** One answer to a question: a room, a new room, a new extra, or words for the AI. */
+export type Option = { label: string; roomId?: string; addNew?: string; addExtra?: string };
+
 export type Proposal = {
   id: string;
   kind: 'add' | 'change' | 'remove' | 'question';
@@ -79,7 +83,7 @@ export type Proposal = {
   rooms: { roomId: string; roomName: string; newRoom?: Room; remove?: boolean; edits: Edit[] }[];
   replaces: boolean; // changes something already set: shown as from → to
   skipped: string[]; // "Kitchen kept: ceiling already Beige"
-  question?: { text: string; options: { label: string; roomId?: string; addNew?: string }[]; op: VoiceOp; later?: boolean };
+  question?: { text: string; options: Option[]; op: VoiceOp; later?: boolean };
 };
 
 const pid = () => Math.random().toString(36).slice(2, 10);
@@ -185,11 +189,15 @@ function target(work: Room[], op: VoiceOp): { rooms: Room[]; unsure?: Room } {
 export function toProposals(rooms: Room[], ops: VoiceOp[]): Proposal[] {
   let work = rooms.map((r) => ({ ...r }));
   const out: Proposal[] = [];
-  const ask = (op: VoiceOp, text: string, options: { label: string; roomId?: string; addNew?: string }[]) =>
+  const ask = (op: VoiceOp, text: string, options: Option[]) =>
     out.push({ id: pid(), kind: 'question', title: 'Question', heard: op.heard, rooms: [], replaces: false, skipped: [], question: { text, options, op } });
 
   for (const op of ops) {
-    if (op.action === 'ask') { if (op.question) ask(op, op.question, op.options.map((label) => ({ label }))); continue; }
+    if (op.action === 'ask') {
+      // The AI's own question: its options, else every room, and always "a separate extra"; the answer goes back to it.
+      if (op.question) ask(op, op.question, [...(op.options.length ? op.options : work.slice(0, 10).map((r) => r.name)), 'A separate extra (not in a room)'].map((label) => ({ label })));
+      continue;
+    }
 
     if (op.action === 'add_room') {
       const name = op.newName || op.spoken;
@@ -200,12 +208,12 @@ export function toProposals(rooms: Room[], ops: VoiceOp[]): Proposal[] {
         for (const m of more) { out.push(m); work = forward(work, m); }
         continue;
       }
-      if (existing.length > 1) { ask(op, `Is “${name}” one of these rooms, or a new one?`, [...existing.map((r) => ({ label: r.name, roomId: r.id })), { label: `New room: ${name}`, addNew: name }]); continue; }
+      if (existing.length > 1) { ask(op, `Is “${name}” one of these, or a new one?`, [...existing.map((r) => ({ label: r.name, roomId: r.id })), op.extra ? { label: `New extra: ${cap(name)}`, addExtra: cap(name) } : { label: `New room: ${cap(name)}`, addNew: cap(name) }]); continue; }
       if (work.length >= MAX_ROOMS) continue;
-      const fresh = newRoom(cap(name), work.length);
+      const fresh: Room = { ...newRoom(cap(name), work.length), ...(op.extra ? { extra: true } : {}) };
       const aliases = op.aliases.filter((a) => !nameTaken(work, a) && a.toLowerCase() !== fresh.name.toLowerCase());
       const edits = editsFor(fresh, { ...op, aliases });
-      const p: Proposal = { id: pid(), kind: 'add', title: `New room: ${fresh.name}`, heard: op.heard, rooms: [{ roomId: fresh.id, roomName: fresh.name, newRoom: fresh, edits }], replaces: false, skipped: [] };
+      const p: Proposal = { id: pid(), kind: 'add', title: `${fresh.extra ? 'New extra' : 'New room'}: ${fresh.name}`, heard: op.heard, rooms: [{ roomId: fresh.id, roomName: fresh.name, newRoom: fresh, edits }], replaces: false, skipped: [] };
       out.push(p); work = forward(work, p);
       continue;
     }
@@ -228,11 +236,11 @@ export function toProposals(rooms: Room[], ops: VoiceOp[]): Proposal[] {
 
     const { rooms: hits, unsure } = target(work, op);
     const spoken = POINTING.test(op.spoken) ? '' : op.spoken;
-    if (!hits.length && unsure) { ask(op, `By “${spoken}”, did you mean the ${unsure.name}?`, [{ label: `Yes, the ${unsure.name}`, roomId: unsure.id }, { label: `No, a new room: ${cap(spoken)}`, addNew: cap(spoken) }]); continue; }
+    if (!hits.length && unsure) { ask(op, `By “${spoken}”, did you mean the ${unsure.name}?`, [{ label: `Yes, the ${unsure.name}`, roomId: unsure.id }, ...choices(work, spoken, op).filter((o) => o.roomId !== unsure.id)]); continue; }
     if (hits.length > 1) { ask(op, `Which room did you mean by “${spoken}”?`, hits.slice(0, 5).map((r) => ({ label: r.name, roomId: r.id }))); continue; }
     if (!hits.length) {
-      if (!spoken) { ask(op, 'Which room was that for?', work.slice(0, 5).map((r) => ({ label: r.name, roomId: r.id }))); continue; }
-      ask(op, `“${spoken}” isn’t on the map yet. Is it a new room, or one of these?`, [{ label: `New room: ${cap(spoken)}`, addNew: cap(spoken) }, ...work.slice(0, 5).map((r) => ({ label: r.name, roomId: r.id }))]);
+      if (!spoken) { ask(op, 'Which room was that for?', choices(work, extraName(op), op)); continue; }
+      ask(op, `“${spoken}” isn’t on the map yet. Is it a new room, an extra, or one of these?`, choices(work, spoken, op));
       continue;
     }
     const room = hits[0];
@@ -274,7 +282,8 @@ export function groupProposals(list: Proposal[]): Proposal[] {
 }
 
 /** The owner picked an answer to a question: the op it came from becomes a normal proposal. */
-export function answerQuestion(rooms: Room[], q: NonNullable<Proposal['question']>, choice: { roomId?: string; addNew?: string }): Proposal[] {
+export function answerQuestion(rooms: Room[], q: NonNullable<Proposal['question']>, choice: Omit<Option, 'label'>): Proposal[] {
+  if (choice.addExtra) return toProposals(rooms, [{ ...q.op, action: 'add_room', newName: choice.addExtra, spoken: '', room: '', extra: true }]);
   if (choice.addNew) {
     const base: VoiceOp = { ...q.op, action: 'add_room', newName: choice.addNew, spoken: '', room: '' };
     return toProposals(rooms, [base]);
@@ -290,6 +299,23 @@ export function answerQuestion(rooms: Room[], q: NonNullable<Proposal['question'
   return [];
 }
 
+/** A name for something said without a room: "Basement door" from the words, or the surface. */
+function extraName(op: VoiceOp): string {
+  const words = (op.newName || op.spoken || '').trim();
+  if (words) return cap(words);
+  return op.surface ? SURFACE_LABEL[op.surface] : 'Extra item';
+}
+
+/** Answers for "which room?": every room, a new extra, a new room. Never a question with nothing to pick. */
+function choices(work: Room[], label: string, op: VoiceOp): Option[] {
+  const name = cap(label || extraName(op));
+  return [
+    ...work.slice(0, 12).map((r) => ({ label: r.name, roomId: r.id })),
+    { label: `Add as an extra: ${name}`, addExtra: name },
+    ...(op.extra ? [] : [{ label: `New room: ${name}`, addNew: name }]),
+  ];
+}
+
 function forward(work: Room[], p?: Proposal): Room[] { return p ? applyProposal(work, p).rooms : work; }
 const cap = (s: string) => s.trim().replace(/\s+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
 
@@ -297,7 +323,7 @@ const cap = (s: string) => s.trim().replace(/\s+/g, ' ').replace(/\b\w/g, (c) =>
 /** A short summary of the rooms for the model (ids, names, nicknames and what's set). */
 export function roomsForModel(rooms: Room[]) {
   return rooms.slice(0, MAX_ROOMS).map((r) => ({
-    id: r.id, name: r.name, aliases: r.aliases, floor: r.floor, size: r.size,
+    id: r.id, name: r.name, aliases: r.aliases, floor: r.floor, size: r.size, ...(r.extra ? { extra: true } : {}),
     surfaces: Object.fromEntries(Object.entries(r.surfaces).filter(([, s]) => s && s.include != null).map(([k, s]) => [k, [s!.include ? 'painted' : 'not painted', s!.color, s!.sheen].filter(Boolean).join(', ')])),
     prep: r.prep,
   }));
@@ -334,18 +360,21 @@ Rules:
   "Same color as the walls" = use that room's current wall color as the color.
   "A warmer gray" = color "Warmer gray" (the owner picks the exact color later).
 - Customer wishes go in noteField "customerRequests"; things for the crew in "crewNotes"; other instructions in "instructions".
+- Add-ons that aren't inside a room (a basement door, the front door, a railing, a shed, a bulkhead, porch posts)
+  are EXTRAS: action "add_room" with extra true and a short newName ("Basement Door"), plus update ops for what
+  to paint on it (a door = surface "doors"; railings or posts = surface "other"). Don't ask which room they belong to.
 - Renaming a room = action "rename" with "newName". Removing = "remove_room".
 - If you can't tell which room or what was meant, use action "ask" with a short "question" and up to 4 "options".
 - "heard": the few words each op came from.`;
 
 /** The text sent to the model for one chunk of speech. */
-export function voicePrompt(rooms: Room[], recent: string, lastRoom: string, text: string) {
+export function voicePrompt(rooms: Room[], recent: string, lastRoom: string, text: string, hint = '') {
   return `${VOICE_INSTRUCTIONS}
 
 ROOMS: ${JSON.stringify(roomsForModel(rooms))}
 ROOM TALKED ABOUT LAST: ${lastRoom || 'none'}
 RECENT SPEECH (context only): ${JSON.stringify(recent.slice(-1500))}
-NEW SPEECH: ${JSON.stringify(text)}`;
+${hint ? `THIS PART IS ABOUT: ${JSON.stringify(hint)} (add it with add_room if it isn't on the map, then put every detail from this part into it)\n` : ''}NEW SPEECH: ${JSON.stringify(text)}`;
 }
 
 /** Splits a long recording into parts for the model, at sentence ends when there are any, else at words. */

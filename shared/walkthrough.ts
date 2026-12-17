@@ -51,6 +51,7 @@ export type Room = {
   customerRequests: string;
   crewNotes: string;
   completed: boolean;
+  extra?: boolean; // an add-on that isn't a room: basement door, front door, railing, shed
   order: number;
 };
 
@@ -88,7 +89,7 @@ export function missingInfo(r: Room): string[] {
   const out: string[] = [];
   const included = SURFACES.filter((s) => r.surfaces[s.id]?.include === true);
   if (!included.length) out.push('Which surfaces are painted');
-  if (!r.size && !r.measurements) out.push('Room size');
+  if (!r.extra && !r.size && !r.measurements) out.push('Room size');
   for (const s of included) {
     const v = r.surfaces[s.id]!;
     if (!v.color) out.push(`${s.label} color`);
@@ -105,7 +106,7 @@ export function roomStatus(r: Room): RoomStatus {
   const missing = missingInfo(r);
   if (!missing.length) return 'ready';
   // Enough to price (size and surfaces) but colors or finishes still open.
-  return SURFACES.some((s) => r.surfaces[s.id]?.include === true) && (r.size || r.measurements) ? 'captured' : 'needs_info';
+  return SURFACES.some((s) => r.surfaces[s.id]?.include === true) && (r.size || r.measurements || r.extra) ? 'captured' : 'needs_info';
 }
 
 // ---------- Finding a room by what someone called it ----------
@@ -164,7 +165,7 @@ export function unpriced(rooms: Room[]): string[] {
   for (const r of rooms) {
     const painted = (roomAnswers(r).int_surfaces as string[]).length > 0;
     if (!painted && !r.prep.includes('wallpaper')) { if (SURFACES.some((s) => r.surfaces[s.id]?.include)) out.push(`${r.name}: priced after a visit (cabinets or other surfaces)`); else out.push(`${r.name}: no surfaces chosen yet`); continue; }
-    if (!r.size) out.push(`${r.name}: size not said, priced as medium`);
+    if (!r.size && !r.extra) out.push(`${r.name}: size not said, priced as medium`);
     if (r.surfaces.cabinets?.include) out.push(`${r.name}: cabinets priced separately`);
   }
   return out;

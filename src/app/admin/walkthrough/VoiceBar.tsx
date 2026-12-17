@@ -5,12 +5,14 @@
 // in parts if long), and shared/walkthroughVoice turns the answers into proposals grouped by room that
 // wait in "To confirm". Rooms change only when the owner applies them.
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { httpsCallable } from 'firebase/functions';
 import { firebase } from '@/lib/firebase';
 import { friendlyAuthError } from '@/lib/staff';
 import { useSpeech } from '@/lib/useSpeech';
-import { missingInfo, roomStatus, type Room } from '../../../../shared/walkthrough';
-import { answerQuestion, applyProposal, groupProposals, splitSpeech, toProposals, type Edit, type Proposal, type VoiceOp } from '../../../../shared/walkthroughVoice';
+import { findRooms, missingInfo, newSurface, roomStatus, SHEENS, SIZES, SURFACES, type Room, type SurfaceId } from '../../../../shared/walkthrough';
+import { prompts, splitByRoom, type LivePart } from '../../../../shared/liveRooms';
+import { answerQuestion, applyProposal, groupProposals, sanitizeOps, splitSpeech, toProposals, type Edit, type Proposal, type VoiceOp } from '../../../../shared/walkthroughVoice';
 import styles from './walkthrough.module.css';
 
 type Props = {
@@ -50,21 +52,26 @@ export function VoiceBar({ id, rooms, transcript, pending, update }: Props) {
     setDraft((d) => (d ? `${d}${/[.!?]$/.test(d) ? ' ' : '. '}${part}` : part.charAt(0).toUpperCase() + part.slice(1)));
   }, []));
 
-  /** Sends everything said to the AI (in parts if it's long) and adds what it found to "To confirm". */
+  /** Sends what was said to the AI one room at a time (the app finds the rooms in the words itself), and
+   *  adds what it found to "To confirm". A room that was named always appears, even if the AI missed it. */
   const organize = useCallback(async (text: string) => {
-    const parts = splitSpeech(text);
+    const start = previewRooms(latest.current.rooms, latest.current.pending);
+    const parts = splitByRoom(text, start).flatMap((r) => splitSpeech(r.text).map((t) => ({ t, name: r.name, extra: r.extra })));
     if (!parts.length) return;
     setPhase('organizing'); setError(''); setNote('');
     const call = httpsCallable<unknown, { ops: VoiceOp[] }>(firebase().functions, 'walkthroughParse');
     let found: Proposal[] = [];
     let recent = latest.current.transcript.slice(-1500);
     try {
-      for (const [i, t] of parts.entries()) {
-        setProgress(parts.length > 1 ? `Organizing part ${i + 1} of ${parts.length}…` : 'Organizing…');
+      for (const [i, { t, name, extra }] of parts.entries()) {
+        setProgress(`Organizing ${name || 'what you said'}${parts.length > 1 ? ` (${i + 1} of ${parts.length})` : ''}…`);
         const view = previewRooms(latest.current.rooms, [...latest.current.pending, ...found]);
-        const res = await call({ id, text: t, recent, lastRoom: lastRoom.current, rooms: view.map(({ id: rid, name, aliases, floor, size, prep, surfaces }) => ({ id: rid, name, aliases, floor, size, prep, surfaces })) });
+        const res = await call({ id, text: t, recent, lastRoom: lastRoom.current, hint: name ? `${name}${extra ? ' (an extra, not a room)' : ''}` : '', rooms: view.map(({ id: rid, name, aliases, floor, size, prep, surfaces, extra }) => ({ id: rid, name, aliases, floor, size, prep, surfaces, extra: !!extra })) });
         const props = toProposals(view, res.data.ops);
         found = [...found, ...props];
+        if (name && !findRooms(previewRooms(latest.current.rooms, [...latest.current.pending, ...found]), name).length) {
+          found = [...found, ...toProposals(previewRooms(latest.current.rooms, [...latest.current.pending, ...found]), sanitizeOps([{ action: 'add_room', newName: name, extra, heard: t.slice(0, 120) }]))];
+        }
         recent = `${recent} ${t}`.slice(-1500);
         const last = [...props].reverse().find((p) => p.rooms.length);
         if (last) { lastRoom.current = last.rooms[last.rooms.length - 1].roomId; setFocus(lastRoom.current); }
@@ -104,7 +111,7 @@ export function VoiceBar({ id, rooms, transcript, pending, update }: Props) {
     update((s) => ({ ...s, rooms: applyAll(s.rooms, s.pending).rs, pending: s.pending.filter((p) => p.kind === 'question') }));
   };
   const answer = (p: Proposal, o: NonNullable<Proposal['question']>['options'][number]) => {
-    if (!o.roomId && !o.addNew) { // the AI's own question: the answer goes back to it as words
+    if (!o.roomId && !o.addNew && !o.addExtra) { // the AI's own question: the answer goes back to it as words
       update((s) => ({ ...s, pending: s.pending.filter((x) => x.id !== p.id) }));
       void organize(`${p.question!.text} ${o.label}.`);
       return;
@@ -166,7 +173,11 @@ export function VoiceBar({ id, rooms, transcript, pending, update }: Props) {
         )}
       </div>
 
-      {phase === 'recording' ? <Checklist /> : (rooms.length === 0 || pending.length > 0 || focus) && <Guide rooms={previewRooms(rooms, pending)} focus={focus} />}
+      {phase === 'recording' && (
+        <TalkPanel words={`${draft} ${speech.interim}`.trim()} rooms={previewRooms(rooms, pending)} interrupted={speech.state === 'interrupted'}
+          onKeepTalking={speech.start} onDone={() => void doneTalking()} />
+      )}
+      {phase !== 'recording' && rooms.length === 0 && pending.length === 0 && <Guide rooms={[]} focus={focus} />}
 
       {(speech.error || error) && <p className={styles.error} role="alert">{speech.error || error} {error && draft && 'Your words are still in the box: tap “Organize it into rooms” to try again.'}</p>}
       {note && <p className="muted" role="status" style={{ margin: '8px 0 0' }}>{note}</p>}
@@ -223,6 +234,9 @@ export function VoiceBar({ id, rooms, transcript, pending, update }: Props) {
         </div>
       )}
 
+      {phase === 'idle' && <StillToAnswer rooms={rooms} hasCards={ready.length > 0}
+        onSet={(roomId, fn) => update((st) => ({ ...st, rooms: st.rooms.map((r) => (r.id === roomId ? fn(r) : r)) }))} />}
+
       {transcript && (
         <details className={styles.transcript}>
           <summary>What you said</summary>
@@ -245,22 +259,6 @@ function MicIcon() {
     <svg width="34" height="34" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
       <rect x="9" y="2" width="6" height="12" rx="3" /><path d="M5 11a7 7 0 0 0 14 0" /><path d="M12 18v4" />
     </svg>
-  );
-}
-
-/** While recording: what to mention for every room. */
-function Checklist() {
-  return (
-    <div className={styles.guide} aria-label="What to cover">
-      <strong>For each room, mention:</strong>
-      <ul>
-        <li>The room and floor (“kitchen, first floor”)</li>
-        <li>Walls, ceiling, trim, doors: color and finish</li>
-        <li>Size, and ceilings if they’re high</li>
-        <li>Prep: sanding, patching, wallpaper</li>
-        <li>What the customer asked for, notes for the crew</li>
-      </ul>
-    </div>
   );
 }
 
@@ -308,6 +306,99 @@ function Guide({ rooms, focus }: { rooms: Room[]; focus: string }) {
           <li>Anything the customer asked for, and notes for the crew</li>
         </ul>
       </details>
+    </div>
+  );
+}
+
+/** The pop-up while talking: your words, the rooms as they're named, and what to say next for the room
+ *  you're on (ticked off as you mention it). */
+function TalkPanel({ words, rooms, interrupted, onKeepTalking, onDone }: { words: string; rooms: Room[]; interrupted: boolean; onKeepTalking: () => void; onDone: () => void }) {
+  const parts = splitByRoom(words, rooms).filter((p) => p.name);
+  const now: LivePart | undefined = parts[parts.length - 1];
+  const tail = words.length > 420 ? `…${words.slice(-420)}` : words;
+  const todo = now ? prompts(now) : [];
+  // Drawn on the page body: inside the frosted card it would be clipped to the card (and under the tab bar).
+  if (typeof document === 'undefined') return null;
+  return createPortal(
+    <div className={`${styles.talkScrim} ${styles.page}`} style={{ borderRadius: 0, minHeight: 0, background: 'rgba(40, 32, 18, 0.35)' }}>
+      <div className={styles.talkPanel} role="dialog" aria-modal="true" aria-label="Talking">
+        <div className={styles.talkHead}>
+          {interrupted
+            ? <button type="button" className={styles.keep} onClick={onKeepTalking}>The phone stopped listening. Tap to keep talking</button>
+            : <span className={styles.rec}><span aria-hidden="true" /> Listening</span>}
+          <button type="button" className={styles.done} onClick={onDone}>Done talking</button>
+        </div>
+        <div className={styles.talkRooms} aria-label="Rooms so far">
+          {parts.length === 0 ? <span className="muted">Rooms appear here as you name them.</span> : parts.map((p) => {
+            const keys = (Object.keys(p.covered) as (keyof LivePart['covered'])[]).filter((k) => !(p.extra && k === 'size'));
+            const n = keys.filter((k) => p.covered[k]).length;
+            return <span key={p.name} className={styles.talkRoom} data-now={p === now}>{p.name}{p.extra ? ' (extra)' : ''} <small>{n}/{keys.length}</small></span>;
+          })}
+        </div>
+        <div className={styles.talkNow}>
+          {!now ? (
+            <><strong>Start with a room.</strong><p>“Living room. Walls light gray, eggshell. Ceiling white, flat. Some sanding by the windows.” Then “Now the kitchen…”</p></>
+          ) : todo.length ? (
+            <><strong>{now.name}: you haven’t said</strong><ul>{todo.map((t) => <li key={t}>{t}</li>)}</ul><p className={styles.guideMore}>Or skip it: you can answer later. Name the next room when you’re ready.</p></>
+          ) : (
+            <><strong>{now.name}: covered.</strong><p>Name the next room, or add notes for the crew or what the customer asked for.</p></>
+          )}
+        </div>
+        <p className={styles.talkWords} aria-live="polite">{tail || 'Start talking…'}</p>
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
+const TRIM: SurfaceId[] = ['baseboards', 'doorTrim', 'windows'];
+const surfaceOf = (label: string) => SURFACES.find((s) => s.label === label)?.id;
+
+/** After organizing: every room's missing details as quick questions, answered with a tap or a few words. */
+function StillToAnswer({ rooms, hasCards, onSet }: { rooms: Room[]; hasCards: boolean; onSet: (roomId: string, fn: (r: Room) => Room) => void }) {
+  const open = rooms.map((r) => ({ r, items: missingInfo(r) })).filter((x) => x.items.length && !x.r.completed);
+  const total = open.reduce((n, x) => n + x.items.length, 0);
+  if (!open.length) return null;
+  const setSurface = (r: Room, id: SurfaceId, patch: Partial<NonNullable<Room['surfaces'][SurfaceId]>>) =>
+    onSet(r.id, (x) => ({ ...x, surfaces: { ...x.surfaces, [id]: { ...(x.surfaces[id] ?? newSurface()), ...patch } } }));
+  return (
+    <div className={styles.still} aria-label="Still to answer">
+      <h2>Still to answer ({total})</h2>
+      {hasCards && <p className="muted" style={{ margin: '0 0 6px' }}>Apply the cards above first: some of these may already be in them.</p>}
+      {open.map(({ r, items }, i) => (
+        <details key={r.id} className={styles.stillRoom} open={i < 3}>
+          <summary><strong>{r.name}</strong> <span className="muted">{items.length} to answer</span></summary>
+          {items.map((item) => {
+            if (item === 'Which surfaces are painted') return (
+              <div key={item} className={styles.stillItem}><span>What’s being painted?</span>
+                <div className={styles.row}>
+                  {(['walls', 'ceiling', 'doors'] as SurfaceId[]).map((id) => <button key={id} type="button" className={styles.chip} onClick={() => setSurface(r, id, { include: true })}>{SURFACES.find((s) => s.id === id)!.label}</button>)}
+                  <button type="button" className={styles.chip} onClick={() => onSet(r.id, (x) => ({ ...x, surfaces: { ...x.surfaces, ...Object.fromEntries(TRIM.map((id) => [id, { ...(x.surfaces[id] ?? newSurface()), include: true }])) } }))}>Trim</button>
+                </div>
+              </div>
+            );
+            if (item === 'Room size') return (
+              <div key={item} className={styles.stillItem}><span>How big is it?</span>
+                <div className={styles.row}>{SIZES.map((sz) => <button key={sz} type="button" className={styles.chip} onClick={() => onSet(r.id, (x) => ({ ...x, size: sz }))}>{sz}</button>)}</div>
+              </div>
+            );
+            const m = item.match(/^(.*) (color|finish)$/);
+            const id = m ? surfaceOf(m[1]) : undefined;
+            if (m && id && m[2] === 'finish') return (
+              <div key={item} className={styles.stillItem}><span>{m[1]} finish?</span>
+                <div className={styles.row}>{SHEENS.map((sh) => <button key={sh} type="button" className={styles.chip} onClick={() => setSurface(r, id, { sheen: sh })}>{sh}</button>)}</div>
+              </div>
+            );
+            if (m && id) return (
+              <form key={item} className={styles.stillItem} onSubmit={(e) => { e.preventDefault(); const v = String(new FormData(e.currentTarget).get('c') ?? '').trim(); if (v) setSurface(r, id, { color: v.slice(0, 80) }); }}>
+                <span>{m[1]} color?</span>
+                <div className={styles.row} style={{ flexWrap: 'nowrap' }}><input name="c" aria-label={`${r.name} ${m[1]} color`} placeholder="e.g. SW Agreeable Gray" maxLength={80} style={{ flex: 1, minWidth: 0, minHeight: 44 }} /><button className={styles.chip}>Save</button></div>
+              </form>
+            );
+            return <div key={item} className={styles.stillItem}><span>{item}</span></div>;
+          })}
+        </details>
+      ))}
     </div>
   );
 }

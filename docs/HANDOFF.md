@@ -609,3 +609,19 @@ NEXT_PUBLIC_USE_EMULATORS=1 npx next dev -p 3005   # site against the emulators
 - The install tip is hidden on the walk-through, rating and tablet screens.
 - Tested with a stand-in recognizer that behaves like Safari (unfinished phrases, stops by itself, refuses to
   restart without a tap): every word of three rooms kept, then organized into three rooms.
+
+## Voice: rooms found while talking, talk pop-up, extras, still to answer (2026-12-17)
+
+- Owner's test: a ramble covering living room, kitchen and bathroom came back with only the living room.
+  Now `shared/liveRooms.ts` finds room names in the words as they come in (saved names and nicknames
+  first, then common room words), splits the talk into one part per room, and checks which details each
+  part mentions. After "Done talking" each room's part goes to the AI on its own with a hint naming the
+  room, and a room that was named is always added, even if the AI returns nothing for it.
+- Talk pop-up (drawn on the page body so nothing clips it): your words, room chips with "3/5 covered",
+  and "Kitchen: you haven't said · Size? · Any prep?" for the room you're on.
+- Extras: add-ons that aren't rooms (`Room.extra`: basement door, front door, railings) show in an
+  "Extras & add-ons" section on the map and room sheet, need no size, and are priced with the same rules.
+  Every "which room?" question lists all rooms plus "Add as an extra" and "New room"; the AI's own
+  questions without options get every room and "A separate extra".
+- "Still to answer": after organizing, every room's missing details as quick questions (surfaces, size and
+  finish by tap, color by typing), applied straight to the room.
