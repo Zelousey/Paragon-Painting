@@ -4,7 +4,7 @@ import type { Metadata } from 'next';
 import { services, serviceBySlug } from '@/content/services';
 import { Photo } from '@/components/Photo';
 import { ProjectCard, ProjectImage } from '@/components/ProjectCard';
-import { getPublicProjects } from '@/lib/publicProjects';
+import { getShowcaseProjects } from '@/lib/publicProjects';
 import { coverPhoto } from '../../../../shared/projects';
 import { EXAMPLE_NOTE, serviceExamples, serviceHeroExamples } from '@/content/examples';
 import { ExamplePair } from '@/components/ExamplePair';
@@ -25,7 +25,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 export default async function ServicePage({ params }: { params: Promise<{ slug: string }> }) {
   const s = serviceBySlug((await params).slug);
   if (!s) notFound();
-  const all = await getPublicProjects();
+  const all = await getShowcaseProjects();
   const related = all.filter((p) => p.services?.includes(s.slug)).slice(0, 3);
   // The owner picks some services' main picture (2026-12-16): interior painting shows the office accent walls.
   const heroProject = all.find((p) => p.slug === HERO_PROJECT[s.slug] && p.services?.includes(s.slug)) ?? related[0];

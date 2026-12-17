@@ -145,6 +145,10 @@ export const crewPhotos: ProjectPhoto[] = [
 // The three projects in the home page's "Our Work" row, in order (owner, 2026-12-14: keep the
 // office and the deck, show the boiler room instead of the bay-window living room). Any slug that
 // isn't published falls back to the featured projects.
+// Projects shown only under Our Work (/work), never on the home, services, areas or colour pages
+// (owner brief 2026-12-17: the living-room photo with the messy couch belongs in Our Work only).
+export const OUR_WORK_ONLY_SLUGS = ['living-room-and-bay-window-nook'];
+
 export const HOME_WORK_SLUGS = ['office-accent-walls', 'boiler-room-floor', 'lakefront-deck'];
 
 export function coverPhoto(pr: PublicProject): ProjectPhoto | undefined {

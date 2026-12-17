@@ -25,7 +25,7 @@ import styles from './colors.module.css';
 const SAMPLES: { src: string; label: string; scene: MakeoverScene }[] = [
   { src: '/examples/exterior-painting/before.webp', label: 'House', scene: 'house' },
   { src: '/projects/lakefront-deck/before-1.webp', label: 'Deck', scene: 'deck' },
-  { src: '/projects/living-room-bay-nook/after-1.webp', label: 'Living room', scene: 'room' },
+  { src: '/projects/office-accent-walls/after-1.webp', label: 'Room', scene: 'room' },
 ];
 
 const SCENES: { id: MakeoverScene; label: string }[] = [

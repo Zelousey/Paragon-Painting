@@ -10,8 +10,10 @@ import { sendEstimate, photoContentType, type SendResult } from '@/lib/submitEst
 import { useStaff } from '@/lib/staff';
 import { EstimateResult } from './EstimateResult';
 import { MAX_PHOTOS, MAX_PHOTO_MB as MAX_MB, PHOTO_TYPES, CONTACT_PREFS } from '../../../shared/estimateValidation';
-import { branches, branchTitles, legacyOptions, projectTypes, timelines, type ProjectType, type Question } from '../../../shared/estimateQuestions';
+import { applies, branches, branchTitles, legacyOptions, projectTypes, timelines, type ProjectType, type Question } from '../../../shared/estimateQuestions';
 import { recommendations } from '../../../shared/recommend';
+import { usePriority } from '@/lib/priority';
+import { isPriorityAnswer, priorityOptions } from '../../../shared/priority';
 import styles from './estimate.module.css';
 
 // The estimate as a short journey (owner's brief 2026-12-16): pick the project, add photos (or be
@@ -33,7 +35,6 @@ const EMPTY_CONTACT: Contact = { first: '', last: '', email: '', phone: '', addr
 const COMMON: Q[] = [
   { id: '_built', branch: 'common', kind: 'choice', label: 'When was the building built?', summary: 'Built', hint: 'Homes built before 1978 may have lead paint, so we plan the work differently.', options: ['Before 1978', '1978 or later', 'Not sure'] },
   { id: '_timeline', branch: 'common', kind: 'choice', label: 'When would you like it done?', summary: 'Timing', options: timelines },
-  { id: '_priority', branch: 'common', kind: 'choice', label: 'Want priority scheduling?', summary: 'Scheduling', hint: 'Get on our schedule sooner. It adds about 10% to the estimate.', options: ['Regular scheduling', 'Priority (sooner, about +10%)'] },
   { id: '_notes', branch: 'common', kind: 'text', label: 'Anything else we should know?', summary: 'Notes', hint: 'Optional: colors you have in mind, timing, pets, access…', optional: true },
 ];
 
@@ -138,7 +139,15 @@ export function EstimateForm() {
   }, [qi]);
   useEffect(() => () => { if (advance.current) clearTimeout(advance.current); }, []);
 
-  const queue: Q[] = useMemo(() => [...types.flatMap((t) => branches[t].map((q) => ({ ...q, branch: t }))), ...COMMON], [types]);
+  // Priority is asked only when the owner offers it (Settings → Priority service).
+  const priority = usePriority();
+  const queue: Q[] = useMemo(() => {
+    const pq: Q[] = priority?.offered
+      ? [{ id: '_priority', branch: 'common', kind: 'choice', label: 'Want priority scheduling?', summary: 'Scheduling', hint: `${priority.settings.note} It adds about ${priority.settings.pct}% to the estimate.`, options: priorityOptions(priority.settings.pct) }]
+      : [];
+    const common = [...COMMON.slice(0, 2), ...pq, ...COMMON.slice(2)];
+    return [...types.flatMap((t) => branches[t].filter((q) => applies(q, answers)).map((q) => ({ ...q, branch: t }))), ...common];
+  }, [types, priority, answers]);
   const cur = queue[Math.min(qi, queue.length - 1)];
   useEffect(() => {
     setNudge(false);
@@ -227,13 +236,13 @@ export function EstimateForm() {
     setError(''); setState('sending');
     if (!firebaseConfigured) { setTimeout(() => setState('done'), 1200); return; }
     const built = answers._built === 'Before 1978' ? 'before-1978' : answers._built === '1978 or later' ? '1978-or-later' : 'unsure';
-    const projectAnswers = Object.fromEntries(Object.entries(answers).filter(([k]) => !k.startsWith('_')));
+    const projectAnswers = Object.fromEntries(Object.entries(answers).filter(([k]) => !k.startsWith('_') && queue.some((q) => q.id === k)));
     try {
       const r = await sendEstimate(
         {
           projectTypes: types, built, answers: projectAnswers, notes: String(answers._notes ?? ''),
           contact: { name: `${c.first.trim()} ${c.last.trim()}`, email: c.email, phone: c.phone, address: c.address, town: c.town, contactPref: c.contactPref as (typeof CONTACT_PREFS)[number], timeline: String(answers._timeline ?? 'Flexible'), heard: src ? '' : c.heard },
-          smsConsent: c.smsOk, source: src, priority: answers._priority === 'Priority (sooner, about +10%)', photosLater: photos.length ? null : later, test: testMode,
+          smsConsent: c.smsOk, source: src, priority: !!priority?.offered && isPriorityAnswer(answers._priority), photosLater: photos.length ? null : later, test: testMode,
         },
         photos.map((p) => p.file),
         setProgress,

@@ -29,3 +29,8 @@
   .paint { animation: none; -webkit-mask-image: none; mask-image: none; }
   .brush { display: none; }
 }
+.full { position: fixed; inset: 0; z-index: 300; display: grid; place-items: center; background: var(--paper); }
+/* Covers the page (header too) for ~0.5 s while it settles, then fades away and lets clicks through. */
+.cover { position: fixed; inset: 0; z-index: 300; display: grid; place-items: center; background: var(--paper); animation: coverOut 260ms 480ms ease forwards; }
+@keyframes coverOut { to { opacity: 0; visibility: hidden; } }
+@media (prefers-reduced-motion: reduce) { .cover { animation-duration: 1ms; animation-delay: 150ms; } }

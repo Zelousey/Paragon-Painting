@@ -75,6 +75,9 @@
 | 2026-12-17 | Estimate result: compact price summary, "What we'd recommend", **Save as image** (branded, big boxed disclaimer), and a color pop-up only when the answers mention a color change | Pop-up is a small card under the price on phones |
 | 2026-12-17 | **Themes v2**: 7 presets with light/dark mode and 4 styles (Classic, Crisp, Warm, Bold) changing corners, spacing, shadows, header and headings; ~200 hard-coded colors replaced by theme variables; the dashboard keeps the standard look | Contrast checked in tests |
 | 2026-12-17 | No sideways scrolling (overflow-x: clip), no accidental selection on buttons, menus, cards and labels | Text and form fields stay selectable |
+| 2026-12-17 | **Priority scheduling is optional**: Settings → Priority (on/off, extra %, hide when fully booked, customer note). When off it isn't asked; the server re-checks before adding the charge | settings/priority, public read |
+| 2026-12-17 | **Wallpaper removal**: interior asks "Is there wallpaper?" then "Remove it?"; also its own service. $300 / $450 / $650 per room (small / medium / large); several layers or plaster are confirmed on site | Owner approved the rates |
+| 2026-12-17 | Living-room (couch) photo only under Our Work; estimate page opens on a cream screen with the logo (no flash of the page bottom); microphone allowed for voice notes | |
 
 ## Still open
 - Domain name (check availability; short and spellable matters more than including "network")

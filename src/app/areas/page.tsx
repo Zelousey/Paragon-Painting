@@ -3,14 +3,14 @@ import Link from 'next/link';
 import type { Metadata } from 'next';
 import { tierLabel, towns, type Tier } from '@/content/towns';
 import { ServiceAreaMap } from '@/components/ServiceAreaMap';
-import { getPublicProjects } from '@/lib/publicProjects';
+import { getShowcaseProjects } from '@/lib/publicProjects';
 
 export const revalidate = 60;
 
 export const metadata: Metadata = { title: 'Areas we serve' };
 
 export default async function AreasPage() {
-  const projects = await getPublicProjects();
+  const projects = await getShowcaseProjects();
   return (
     <>
     <PageHead title="Towns we serve" lede={<>We’re based in Holland and paint homes and businesses in the Massachusetts towns around it, up to about 40 minutes away.</>} />

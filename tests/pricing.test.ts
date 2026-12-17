@@ -83,3 +83,23 @@ describe('preliminary estimate', () => {
     expect(estimatePrice(['other'], { fence_material: 'Something else' }, false, cfg).priced).toBe(false);
   });
 });
+
+describe('wallpaper removal', () => {
+  it('prices the standalone service per room by size', () => {
+    const e = estimatePrice(['wallpaper'], { wp_rooms: '2', wp_size: 'Large (living room, open plan)', wp_layers: 'One layer', wp_walls: 'Drywall' }, false);
+    expect(e.lines[0]).toEqual({ label: 'Wallpaper removal: 2 rooms', amount: 2 * DEFAULT_PRICING.wallpaper.large });
+    expect(e.needsVisit ?? []).toEqual([]);
+    const plaster = estimatePrice(['wallpaper'], { wp_rooms: '1', wp_size: 'Small (bathroom, office)', wp_walls: 'Plaster' }, false);
+    expect(plaster.lines[0].amount).toBe(DEFAULT_PRICING.wallpaper.small);
+    expect(JSON.stringify(plaster)).toMatch(/plaster/i);
+  });
+  it('adds removal to interior painting only when the customer asks for it', () => {
+    const base = { int_rooms: '3', int_size: 'Medium (bedroom)', int_surfaces: ['Walls'] };
+    const plain = estimatePrice(['interior'], base, false).total;
+    const removed = estimatePrice(['interior'], { ...base, int_wallpaper: 'Yes', int_wallpaper_remove: 'Yes, remove it', int_wallpaper_rooms: '2' }, false).total;
+    expect(removed - plain).toBe(2 * DEFAULT_PRICING.wallpaper.medium);
+    expect(estimatePrice(['interior'], { ...base, int_wallpaper: 'Yes', int_wallpaper_remove: 'No, paint over it' }, false).total).toBe(plain);
+    // never more wallpaper rooms than rooms
+    expect(estimatePrice(['interior'], { ...base, int_wallpaper: 'Yes', int_wallpaper_remove: 'Yes, remove it', int_wallpaper_rooms: '9' }, false).total - plain).toBe(3 * DEFAULT_PRICING.wallpaper.medium);
+  });
+});

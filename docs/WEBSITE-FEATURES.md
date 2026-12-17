@@ -43,7 +43,9 @@ until there's a domain name.
 | Feature | Status | Notes |
 |---|---|---|
 | Step-by-step estimate | Works | Project type → Photos → Project details → Contact → Your estimate!, with a progress bar and %. Questions come one at a time, with picture choices. A single-choice answer moves on by itself. |
-| Six project types | Works | Interior, Exterior, Cabinets, Trim & doors, Commercial, Something else (fence). Each has its own questions, and people can pick more than one type. |
+| Seven project types | Works | Interior, Exterior, Cabinets, Trim & doors, Wallpaper removal, Commercial, Something else (fence). Each has its own questions, and people can pick more than one type. |
+| Wallpaper | Works | Interior asks "Is there wallpaper?", then "Remove it or paint over it?" and how many rooms. Removal is also its own service. $300 / $450 / $650 a room (Settings → Pricing). Several layers or plaster walls are confirmed on site. |
+| Priority scheduling | Works | Optional (Settings → Priority): turn it on or off, set the extra %, hide it when you're fully booked, and write the note customers see. When it's off the question isn't asked and the server won't charge it. |
 | "Your project" notes | Works | A notepad beside the questions (or a fold-out on phones) fills in as they answer. Tapping a line goes back to that question. Answers are saved on the phone, so a reload doesn't lose them. |
 | Photos | Works | Up to 30 photos, 25 MB each, kept private. |
 | "Remind me later" (photos) | Works | People can skip photos. They get an email with a private link to add them, then a reminder every few days (Settings → Photo reminders: every 2 days, 3 at most, by default), sent when an owner opens Today. The lead shows "Photos requested — awaiting customer" until photos arrive. They can stop the reminders. |

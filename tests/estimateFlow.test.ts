@@ -143,4 +143,30 @@ describe('rules: staff review of a request', () => {
     await assertFails(setDoc(doc(env.unauthenticatedContext().firestore(), 'settings/availability'), av('anon')));
     await assertFails(getDocs(collection(own, 'privateSettings')));
   });
+  it('priority follows the owner setting, checked on the server', async () => {
+    const setPriority = (v: Record<string, unknown> | null) => env.withSecurityRulesDisabled(async (c) => {
+      const d = doc(c.firestore(), 'settings/priority');
+      if (v) await setDoc(d, v); else await setDoc(d, { enabled: true, pct: 10, note: '', hideWhenFull: true });
+    });
+    const send = async (draft: string) => {
+      await signOut(getAuth(app));
+      const { user } = await signInAnonymously(getAuth(app));
+      await upload(user.uid, draft);
+      return call<Res>('submitEstimate', body(draft));
+    };
+    // Off: a request that still says "priority" is priced and stored without it.
+    await setPriority({ enabled: false, pct: 10, note: '', hideWhenFull: true });
+    const off = await send('draft-est-prio-off');
+    expect(off.estimate.low).toBe(1850); // 2205 × 0.85 = 1874 → 1850: no priority charge
+    // On at 20%: the owner's % is used.
+    await setPriority({ enabled: true, pct: 20, note: '', hideWhenFull: true });
+    const on = await send('draft-est-prio-20');
+    await env.withSecurityRulesDisabled(async (c) => {
+      const all = (await getDocs(collection(c.firestore(), 'estimateRequests'))).docs;
+      expect(all.find((x) => x.id === off.id)!.data().priority).toBe(false);
+      expect(all.find((x) => x.id === on.id)!.data().priority).toBe(true);
+    });
+    expect(on.estimate.high).toBeGreaterThan(2800);
+    await setPriority(null);
+  });
 });

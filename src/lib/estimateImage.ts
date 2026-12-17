@@ -74,7 +74,7 @@ export async function drawEstimate(e: EstimateImage): Promise<HTMLCanvasElement>
     const val = wrap(ctx, v, 520)[0] + (wrap(ctx, v, 520).length > 1 ? '…' : '');
     ctx.fillText(val, W - P, y); ctx.textAlign = 'left';
   }
-  if (e.notIncluded.length) { y += 46; ctx.fillStyle = muted; ctx.font = `italic 400 25px ${sans}`; for (const l of wrap(ctx, `Not included: ${e.notIncluded.join(' ')}`, W - 2 * P).slice(0, 2)) { ctx.fillText(l, P, y); y += 32; } }
+  if (e.notIncluded.length) { y += 46; ctx.fillStyle = muted; ctx.font = `italic 400 25px ${sans}`; for (const l of wrap(ctx, `Checked on site: ${e.notIncluded.join(' ')}`, W - 2 * P).slice(0, 2)) { ctx.fillText(l, P, y); y += 32; } }
 
   // The disclaimer: big, boxed, impossible to miss.
   ctx.font = `400 27px ${sans}`;

@@ -45,7 +45,7 @@ export function LeadReview({ id, req, uid }: { id: string; req: DocumentData; ui
             <ul className={styles.lines}>{est.lines.map((l, i) => <li key={i}><span>{l.label}</span><span>{money(l.amount)}</span></li>)}</ul>
           </>
         ) : <p>No automatic price: {est.needsVisit.join(' ')}</p>}
-        {est && est.priced && est.needsVisit.length > 0 && <p className={styles.preview} style={{ marginTop: 8 }}>Not included: {est.needsVisit.join(' ')}</p>}
+        {est && est.priced && est.needsVisit.length > 0 && <p className={styles.preview} style={{ marginTop: 8 }}>Checked on site: {est.needsVisit.join(' ')}</p>}
         {fu && (
           <p className={styles.preview} style={{ marginTop: 12 }}>
             <strong>Customer asked for {fu.choice === 'inspection' ? 'an in-person inspection' : 'a more accurate estimate'}</strong>

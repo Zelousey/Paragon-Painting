@@ -1,4 +1,4 @@
-export type ProjectType = 'interior' | 'exterior' | 'cabinets' | 'trim' | 'commercial' | 'other';
+export type ProjectType = 'interior' | 'exterior' | 'cabinets' | 'trim' | 'wallpaper' | 'commercial' | 'other';
 
 // The estimate's questions, per project type (owner's brief 2026-12-16: one question at a time,
 // picture choices, a branch of its own for every type). To add or change a question, edit it here:
@@ -10,23 +10,31 @@ export type ProjectType = 'interior' | 'exterior' | 'cabinets' | 'trim' | 'comme
 // - `labels`: what the customer sees, when it differs from the stored option text.
 // - `exclusive` (multi only): an option that can't be combined with others, like "Good".
 // - `optional`: the customer may skip it.
+// - `showIf`: asked only when an earlier answer is one of these (e.g. "Remove the wallpaper?" only after "Yes").
 export type Question =
-  | { id: string; kind: 'choice'; label: string; summary: string; hint?: string; options: string[]; images?: Record<string, string>; labels?: Record<string, string>; optional?: boolean }
-  | { id: string; kind: 'multi'; label: string; summary: string; hint?: string; options: string[]; images?: Record<string, string>; exclusive?: string[]; optional?: boolean }
-  | { id: string; kind: 'number'; label: string; summary: string; hint?: string; min?: number; max?: number; image?: string; optional?: boolean }
-  | { id: string; kind: 'text'; label: string; summary: string; hint?: string; optional?: boolean };
+  | { id: string; kind: 'choice'; label: string; summary: string; hint?: string; options: string[]; images?: Record<string, string>; labels?: Record<string, string>; optional?: boolean; showIf?: ShowIf }
+  | { id: string; kind: 'multi'; label: string; summary: string; hint?: string; options: string[]; images?: Record<string, string>; exclusive?: string[]; optional?: boolean; showIf?: ShowIf }
+  | { id: string; kind: 'number'; label: string; summary: string; hint?: string; min?: number; max?: number; image?: string; optional?: boolean; showIf?: ShowIf }
+  | { id: string; kind: 'text'; label: string; summary: string; hint?: string; optional?: boolean; showIf?: ShowIf };
+
+export type ShowIf = { id: string; is: string[] };
+
+/** Whether a question applies, given the answers so far. */
+export const applies = (q: { showIf?: ShowIf }, a: Record<string, string | string[] | undefined>) =>
+  !q.showIf || (typeof a[q.showIf.id] === 'string' && q.showIf.is.includes(a[q.showIf.id] as string));
 
 export const projectTypes: { id: ProjectType; label: string; hint: string; image: string }[] = [
   { id: 'interior', label: 'Interior', hint: 'Rooms, ceilings, hallways', image: '/estimate/types/interior.webp' },
   { id: 'exterior', label: 'Exterior', hint: 'Siding, trim, doors, decks', image: '/estimate/types/exterior.webp' },
   { id: 'cabinets', label: 'Cabinets', hint: 'Kitchen or bathroom', image: '/estimate/types/cabinets.webp' },
   { id: 'trim', label: 'Trim & doors', hint: 'Baseboards, casings, doors', image: '/estimate/types/trim.webp' },
+  { id: 'wallpaper', label: 'Wallpaper removal', hint: 'Stripped and ready for paint', image: '/estimate/types/wallpaper.webp' },
   { id: 'commercial', label: 'Commercial', hint: 'Offices, shops, rentals', image: '/estimate/types/commercial.webp' },
   { id: 'other', label: 'Something else', hint: 'Fences and more', image: '/estimate/types/fence.webp' },
 ];
 
 export const branchTitles: Record<ProjectType, string> = {
-  interior: 'Interior', exterior: 'Exterior', cabinets: 'Cabinets', trim: 'Trim & doors', commercial: 'Commercial', other: 'Fence & other',
+  interior: 'Interior', exterior: 'Exterior', cabinets: 'Cabinets', trim: 'Trim & doors', wallpaper: 'Wallpaper removal', commercial: 'Commercial', other: 'Fence & other',
 };
 
 const I = (f: string) => `/estimate/interior/${f}.webp`;
@@ -50,6 +58,10 @@ export const branches: Record<ProjectType, Question[]> = {
     { id: 'int_condition', kind: 'multi', label: 'What shape are the walls in?', summary: 'Wall condition', hint: 'Choose all that apply. Your photos help us check.', exclusive: ['Good – ready for paint'],
       options: ['Good – ready for paint', 'Needs sanding', 'Needs minor repairs (nail holes, small dents)', 'Needs patching (cracks, larger holes)', 'Needs significant repairs (peeling, water damage)'],
       images: { 'Good – ready for paint': I('cond-good'), 'Needs sanding': I('cond-sanding'), 'Needs minor repairs (nail holes, small dents)': I('cond-minor'), 'Needs patching (cracks, larger holes)': I('cond-patching'), 'Needs significant repairs (peeling, water damage)': I('cond-significant') } },
+    // Wallpaper (owner, 2026-12-17): asked of every interior job; removal only if they say so.
+    { id: 'int_wallpaper', kind: 'choice', label: 'Is there wallpaper on any of the walls?', summary: 'Wallpaper', options: ['No', 'Yes'], images: { Yes: I('wallpaper-yes') } },
+    { id: 'int_wallpaper_remove', kind: 'choice', label: 'Would you like us to remove the wallpaper?', summary: 'Remove wallpaper', hint: 'Painting over wallpaper often shows seams and can peel later, so we usually recommend removing it.', options: ['Yes, remove it', 'No, paint over it'], showIf: { id: 'int_wallpaper', is: ['Yes'] } },
+    { id: 'int_wallpaper_rooms', kind: 'number', label: 'How many of the rooms have wallpaper?', summary: 'Rooms with wallpaper', min: 1, max: 40, showIf: { id: 'int_wallpaper_remove', is: ['Yes, remove it'] } },
     { id: 'int_color', kind: 'choice', label: 'Are you changing the color?', summary: 'Color change', options: ['Same or similar color', 'Light to dark', 'Dark to light', 'Not decided yet'],
       images: { 'Same or similar color': I('color-c'), 'Light to dark': I('color-a'), 'Dark to light': I('color-b') } },
     { id: 'int_furniture', kind: 'choice', label: 'Will there be furniture in the rooms?', summary: 'Furniture', options: ['Rooms will be empty', 'Some furniture, we can move it', 'Furnished, please move it'],
@@ -93,6 +105,14 @@ export const branches: Record<ProjectType, Question[]> = {
     { id: 'trim_current', kind: 'choice', label: 'What is the trim like now?', summary: 'Current trim', options: ['Painted, good shape', 'Painted, yellowed or chipped', 'Stained wood', 'Not sure'] },
     { id: 'trim_finish', kind: 'choice', label: 'Any finish preference?', summary: 'Finish', hint: 'Most people let us choose: we use a hard-wearing semi-gloss enamel.', options: ['Recommend for me', 'Semi-gloss (shinier, easiest to wipe)', 'Satin (softer shine)'] },
     { id: 'trim_color', kind: 'choice', label: 'Which color?', summary: 'Color', options: ['Same color', 'White', 'A new color', 'Not decided yet'] },
+  ],
+  wallpaper: [
+    { id: 'wp_rooms', kind: 'number', label: 'How many rooms have wallpaper to remove?', summary: 'Rooms', min: 1, max: 40, image: I('wallpaper-yes') },
+    { id: 'wp_size', kind: 'choice', label: 'What size are the rooms?', summary: 'Room size', hint: 'Pick the typical one.', options: ['Small (bathroom, office)', 'Medium (bedroom)', 'Large (living room, open plan)'],
+      images: { 'Small (bathroom, office)': I('size-small'), 'Medium (bedroom)': I('size-medium'), 'Large (living room, open plan)': I('size-large') } },
+    { id: 'wp_layers', kind: 'choice', label: 'How many layers of wallpaper?', summary: 'Layers', options: ['One layer', 'More than one', 'Not sure'] },
+    { id: 'wp_walls', kind: 'choice', label: 'What are the walls under it?', summary: 'Walls', hint: 'Older homes often have plaster.', options: ['Drywall', 'Plaster', 'Not sure'] },
+    { id: 'wp_paint', kind: 'choice', label: 'Painting afterwards?', summary: 'After removal', hint: 'To have us paint too, also choose Interior painting.', options: ['We’ll paint it ourselves', 'Paragon will paint it', 'Not sure yet'] },
   ],
   commercial: [
     { id: 'com_kind', kind: 'choice', label: 'What kind of property?', summary: 'Property', options: ['Office', 'Retail', 'Apartment turnover', 'Common areas', 'Medical or school', 'Warehouse or industrial', 'Other'],

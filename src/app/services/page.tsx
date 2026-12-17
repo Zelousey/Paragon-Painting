@@ -5,7 +5,7 @@ import type { Metadata } from 'next';
 import { services } from '@/content/services';
 import { Photo } from '@/components/Photo';
 import { ProjectImage } from '@/components/ProjectCard';
-import { getPublicProjects } from '@/lib/publicProjects';
+import { getShowcaseProjects } from '@/lib/publicProjects';
 import { coverPhoto } from '../../../shared/projects';
 
 export const revalidate = 60;
@@ -13,7 +13,7 @@ export const revalidate = 60;
 export const metadata: Metadata = { title: 'Services' };
 
 export default async function ServicesPage() {
-  const projects = await getPublicProjects();
+  const projects = await getShowcaseProjects();
   const photoFor = (slug: string) => { const p = projects.find((x) => x.services?.includes(slug)); return p ? coverPhoto(p) : undefined; };
   return (
     <>
